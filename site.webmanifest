@@ -1,0 +1,33 @@
+{
+  "name": "MintFind",
+  "short_name": "MintFind",
+  "description": "Clothing, footwear and accessory deals of at least 30% off. Launching soon in the UK.",
+  "start_url": "/",
+  "display": "browser",
+  "background_color": "#0E0E0C",
+  "theme_color": "#0E0E0C",
+  "lang": "en-GB",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/favicon-32.png",
+      "sizes": "32x32",
+      "type": "image/png"
+    },
+    {
+      "src": "/assets/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "/assets/logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
