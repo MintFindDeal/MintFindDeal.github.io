@@ -1,6 +1,6 @@
 # MintFind
 
-Static marketing site for MintFind, a UK iOS and Android app (launching soon) that lists clothing, footwear and accessory deals of at least 30% off, new and used.
+Static marketing site for MintFind, a UK iOS and Android app (launching soon) that lists deals of at least 30% off, new and used, across nine categories. Clothing includes shoes and accessories.
 
 The site is plain HTML, CSS and JavaScript in the repository root. There is no build step and no server. The public domain is `mintfind.co.uk` (`CNAME` is already in the root). It can later be hosted on GitHub Pages from the root of `main` in `MintFindDeal/MintFindDeal.github.io`. Do not publish until the pages have been reviewed.
 
@@ -21,10 +21,10 @@ Open `http://127.0.0.1:47321/`. Root-relative links such as `/css/styles.css` ne
 `js/config.js` is the only place the contact address is set. It currently says:
 
 ```js
-CONTACT_EMAIL: "hello@mintfind.co.uk"
+CONTACT_EMAIL: "CONTACT_EMAIL"
 ```
 
-The public contact address is `hello@mintfind.co.uk`. Every contact link, the footer, and the launch-note form read that value.
+Replace `CONTACT_EMAIL` with a real address you control. Every contact link, the footer, and the launch-note form read that value. Until you change it, the site shows the token `CONTACT_EMAIL` and a yellow Placeholder note.
 
 There is no other contact address on the site. No postal address or company number is invented here. If you trade as a limited company, add the registered name, number and office to the privacy policy and the terms before you rely on them.
 
