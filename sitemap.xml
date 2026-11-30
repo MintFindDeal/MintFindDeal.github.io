@@ -2,7 +2,11 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://mintfind.co.uk/</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-11-28</lastmod>
+  </url>
+  <url>
+    <loc>https://mintfind.co.uk/deals/</loc>
+    <lastmod>2026-11-28</lastmod>
   </url>
   <url>
     <loc>https://mintfind.co.uk/about/</loc>

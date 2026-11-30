@@ -8,7 +8,7 @@
   <link rel="canonical" href="https://mintfind.co.uk/">
   <meta name="robots" content="index, follow">
   <meta name="theme-color" content="#0E0E0C">
-  <meta name="color-scheme" content="light">
+  <meta name="color-scheme" content="dark light">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="author" content="MintFind">
   <meta property="og:title" content="MintFind — Deals, 30% off and above">
@@ -30,6 +30,7 @@
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
   <link rel="manifest" href="/site.webmanifest">
   <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml">
+  <script>(function(){var t="dark";try{var s=localStorage.getItem("mintfind.theme");if(s==="light"||s==="dark"){t=s}}catch(e){}document.documentElement.setAttribute("data-theme",t);})();</script>
   <link rel="stylesheet" href="/css/styles.css">
   <script type="application/ld+json">
   {
@@ -39,6 +40,7 @@
         "@type": "WebSite",
         "name": "MintFind",
         "url": "https://mintfind.co.uk/",
+        "potentialAction": {"@type": "SearchAction", "target": "https://mintfind.co.uk/deals/?q={search_term_string}", "query-input": "required name=search_term_string"},
         "description": "UK app for deals of at least 30% off across nine categories, new and used.",
         "publisher": {
           "@type": "Organization",
@@ -67,21 +69,24 @@
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header">
-  <div class="wrap header-inner">
-    <a class="brand" href="/"><svg class="logo" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><path fill="#3EB489" d="M8 11.2c0-2.3 1.9-4.2 4.2-4.2h11.2c1.1 0 2.2.5 2.9 1.3l7.6 8c1.6 1.6 1.5 4.3-.1 5.9l-8.2 7.9c-1.6 1.5-4.1 1.5-5.7-.1L9.3 21.4a4.2 4.2 0 0 1-1.3-3V11.2z"/><circle cx="15.4" cy="15.2" r="2.15" fill="#F3EFE6"/><path fill="#F3EFE6" d="M21.2 28.4c.3-4.1 3.1-7.4 7-8.4-.7 3.3-2.5 6-5.1 7.6-1 .7-1.9 1-1.9.8z"/><path d="M22.6 26.8c1.5-1.7 3-3.7 3.7-5.5" fill="none" stroke="#E7F6EF" stroke-width="1.15" stroke-linecap="round"/></svg><span>MINTFIND</span></a>
-    <details class="nav-details">
-      <summary class="nav-toggle">
-        <span class="nav-toggle-bars" aria-hidden="true"></span>
-        <span class="when-closed">Menu</span>
-        <span class="when-open">Close</span>
-      </summary>
-      <nav class="site-nav" aria-label="Primary">
-        <ul>
-          <li><a href="/#categories">Categories</a></li><li><a href="/#how-it-works">How it works</a></li><li><a href="/#deals">Sample deals</a></li><li><a href="/#features">Features</a></li><li><a href="/#faq">FAQ</a></li><li><a href="/about/">About</a></li><li><a class="nav-cta" href="/#waitlist">Launch note</a></li>
-        </ul>
-      </nav>
+  <div class="wrap bar">
+    <a class="brand" href="/" aria-label="MintFind home"><img class="brand-mark" src="/assets/mark.svg" alt="" width="40" height="40"><span class="wordmark">MINTFIND</span></a>
+    <form class="search" role="search" action="/deals/" method="get">
+      <label class="visually-hidden" for="site-search">Search deals</label>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.500-3.500"/></svg>
+      <input id="site-search" name="q" type="search" placeholder="Search deals, brands, retailers" autocomplete="off" enterkeyhint="search" maxlength="60">
+    </form>
+    <nav class="util" aria-label="Primary">
+      <a href="/deals/">Deals</a><a href="/#how-it-works">How it works</a><a href="/about/">About</a>
+    </nav>
+    <a class="icon-btn saved-link" href="/deals/?saved=1" aria-label="Saved deals"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg><span class="saved-count" hidden aria-hidden="true">0</span></a>
+    <button class="icon-btn theme-toggle" type="button" aria-label="Switch to light mode" aria-pressed="false"><svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.900 4.900l1.400 1.400M17.700 17.700l1.400 1.400M2 12h2M20 12h2M4.900 19.100l1.400-1.400M17.700 6.300l1.400-1.400"/></svg><svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12.800A9 9 0 1 1 11.200 3a7 7 0 0 0 9.800 9.800z"/></svg></button>
+    <details class="menu">
+      <summary class="icon-btn" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg></summary>
+      <div class="menu-panel"><a href="/deals/">Deals</a><a href="/#how-it-works">How it works</a><a href="/about/">About</a><a href="/#faq">FAQ</a><a href="/#waitlist">Launch note</a></div>
     </details>
   </div>
+  <nav class="cats" aria-label="Categories"><ul><li><a data-cat="all" href="/deals/" aria-current="false">All deals</a></li><li><a data-cat="clothing" href="/deals/?category=clothing" aria-current="false">Clothing</a></li><li><a data-cat="home" href="/deals/?category=home" aria-current="false">Home</a></li><li><a data-cat="electricals" href="/deals/?category=electricals" aria-current="false">Electricals</a></li><li><a data-cat="jewellery" href="/deals/?category=jewellery" aria-current="false">Jewellery &amp; Watches</a></li><li><a data-cat="outdoor" href="/deals/?category=outdoor" aria-current="false">Outdoor &amp; Camping</a></li><li><a data-cat="travel" href="/deals/?category=travel" aria-current="false">Travel &amp; Holiday</a></li><li><a data-cat="sports" href="/deals/?category=sports" aria-current="false">Sports &amp; Fitness</a></li><li><a data-cat="beauty" href="/deals/?category=beauty" aria-current="false">Beauty &amp; Hair</a></li><li><a data-cat="office" href="/deals/?category=office" aria-current="false">Office</a></li></ul></nav>
 </header>
 <main id="main">
   <section class="hero" aria-labelledby="hero-heading">
@@ -90,64 +95,56 @@
         <p class="eyebrow">UK · Nine categories · Launching soon</p>
         <h1 id="hero-heading">The shortlist starts at 30% off.</h1>
         <p class="lede">MintFind finds UK deals at least 30% off, new and used, across clothing and shoes, home and furniture, electricals, jewellery and watches, outdoor and camping, travel, sports and fitness, beauty and hair, and office. Filter by what you want, save favourites, then buy from the retailer.</p>
+        <p class="hero-actions"><a class="btn" href="/deals/">Browse all deals</a><a class="btn ghost" href="#how-it-works">How it works</a></p>
         <p class="coming-soon">Coming soon to the App Store and Google Play.</p>
         <ul class="store-badges">
-          <li>
-            <span class="store-kicker">Coming soon</span>
-            <span class="store-name">App Store</span>
-          </li>
-          <li>
-            <span class="store-kicker">Coming soon</span>
-            <span class="store-name">Google Play</span>
-          </li>
+          <li><span class="store-kicker">Coming soon</span><span class="store-name">App Store</span></li>
+          <li><span class="store-kicker">Coming soon</span><span class="store-name">Google Play</span></li>
         </ul>
         <p class="micro">The app is launching soon. Check back here for download links.</p>
       </div>
-      <figure class="hero-figure">
-        <div class="device" aria-hidden="true">
-          <div class="device-screen">
-            <div class="device-top"><span>MINTFIND</span><span>Preview</span></div>
-            <div class="device-tabs"><span class="is-on">All</span><span>New</span><span>Used</span></div>
-            <div class="device-chips"><span>Size</span><span>Brand</span><span>30%+</span></div>
-            <div class="mini-deal"><div class="swatch"></div><div><p class="mini-kicker">Example, 40% off</p><p class="mini-title">Merino crew</p><p class="mini-price">£48 <s>£80</s></p><span class="mini-cta">View Deal</span></div></div>
-            <div class="mini-deal"><div class="swatch sand"></div><div><p class="mini-kicker">Example, 55% off</p><p class="mini-title">Waxed jacket</p><p class="mini-price">£72 <s>£160</s></p><span class="mini-cta">View Deal</span></div></div>
-          </div>
-        </div>
-        <figcaption>A layout preview with example listings. Not a live feed.</figcaption>
-      </figure>
+      <div class="hero-emblem"><img src="/assets/mark.svg" alt="MintFind: a gold letter M inside a gold ring" width="340" height="340"><p>Deals · 30% off and above</p></div>
     </div>
   </section>
   <div class="facts-wrap">
-    <div class="wrap">
-      <ul class="facts">
-        <li><strong>30%+</strong><span>Minimum discount before a deal is listed</span></li>
-        <li><strong>6 hours</strong><span>How often the deal list refreshes</span></li>
-        <li><strong>Nine</strong><span>Categories, from clothing to office, new and used</span></li>
-        <li><strong>On device</strong><span>Favourites stay on your phone, not in an account</span></li>
-      </ul>
-    </div>
+    <ul class="facts">
+      <li><strong>30%+</strong><span>Minimum discount before a deal is listed</span></li>
+      <li><strong>6 hours</strong><span>How often the deal list refreshes</span></li>
+      <li><strong>Nine</strong><span>Categories, from clothing to office, new and used</span></li>
+      <li><strong>On device</strong><span>Favourites stay on your phone or browser, not in an account</span></li>
+    </ul>
   </div>
-  <section id="categories" class="section" aria-labelledby="categories-heading">
+  <section id="deals" class="section" aria-labelledby="deals-heading">
+    <div class="wrap">
+      <div class="section-head row">
+        <div><p class="eyebrow">Top deals</p><h2 id="deals-heading">The biggest markdowns right now.</h2></div>
+        <a class="more-link" href="/deals/">All deals</a>
+      </div>
+      <ul id="top-deals" class="deal-grid" aria-live="polite"></ul>
+      <noscript><p class="notice">Deals load on this page with JavaScript. <a href="/deals/">Open the deals page</a>, or wait for the app.</p></noscript>
+    </div>
+  </section>
+  <section id="categories" class="section section-alt" aria-labelledby="categories-heading">
     <div class="wrap">
       <div class="section-head">
         <p class="eyebrow">Categories</p>
-        <h2 id="categories-heading">Nine rooms. One rule.</h2>
+        <h2 id="categories-heading">Shop by category.</h2>
         <p>The same floor applies everywhere: at least 30% off, new and used, for shoppers in the UK. Prices are in pounds.</p>
       </div>
-      <ol class="category-list">
-        <li><span>01</span><div><h3>Clothing</h3><p>Including shoes and accessories.</p></div></li>
-        <li><span>02</span><div><h3>Home</h3><p>Furniture, textiles and the rest of the house.</p></div></li>
-        <li><span>03</span><div><h3>Electricals</h3><p>Household and personal electronics.</p></div></li>
-        <li><span>04</span><div><h3>Jewellery &amp; Watches</h3><p>Pieces marked down by at least 30%.</p></div></li>
-        <li><span>05</span><div><h3>Outdoor &amp; Camping</h3><p>Kit for being outside.</p></div></li>
-        <li><span>06</span><div><h3>Travel &amp; Holiday</h3><p>Luggage and what you pack in it.</p></div></li>
-        <li><span>07</span><div><h3>Sports &amp; Fitness</h3><p>Equipment and training gear.</p></div></li>
-        <li><span>08</span><div><h3>Beauty &amp; Hair</h3><p>Products, not treatments.</p></div></li>
-        <li><span>09</span><div><h3>Office</h3><p>The things a desk actually needs.</p></div></li>
-      </ol>
+      <ul class="tiles">
+        <li><a class="tile" href="/deals/?category=clothing"><img src="/assets/categories/clothing.jpg" alt="" width="640" height="800" loading="lazy" decoding="async"><span class="tile-shade"><span class="tile-label">Clothing</span><span class="tile-arrow" aria-hidden="true">→</span></span></a></li>
+        <li><a class="tile" href="/deals/?category=home"><img src="/assets/categories/home.jpg" alt="" width="640" height="800" loading="lazy" decoding="async"><span class="tile-shade"><span class="tile-label">Home</span><span class="tile-arrow" aria-hidden="true">→</span></span></a></li>
+        <li><a class="tile" href="/deals/?category=electricals"><img src="/assets/categories/electricals.jpg" alt="" width="640" height="800" loading="lazy" decoding="async"><span class="tile-shade"><span class="tile-label">Electricals</span><span class="tile-arrow" aria-hidden="true">→</span></span></a></li>
+        <li><a class="tile" href="/deals/?category=jewellery"><img src="/assets/categories/jewellery.jpg" alt="" width="640" height="800" loading="lazy" decoding="async"><span class="tile-shade"><span class="tile-label">Jewellery &amp; Watches</span><span class="tile-arrow" aria-hidden="true">→</span></span></a></li>
+        <li><a class="tile" href="/deals/?category=outdoor"><img src="/assets/categories/outdoor.jpg" alt="" width="640" height="800" loading="lazy" decoding="async"><span class="tile-shade"><span class="tile-label">Outdoor &amp; Camping</span><span class="tile-arrow" aria-hidden="true">→</span></span></a></li>
+        <li><a class="tile" href="/deals/?category=travel"><img src="/assets/categories/travel.jpg" alt="" width="640" height="800" loading="lazy" decoding="async"><span class="tile-shade"><span class="tile-label">Travel &amp; Holiday</span><span class="tile-arrow" aria-hidden="true">→</span></span></a></li>
+        <li><a class="tile" href="/deals/?category=sports"><img src="/assets/categories/sports.jpg" alt="" width="640" height="800" loading="lazy" decoding="async"><span class="tile-shade"><span class="tile-label">Sports &amp; Fitness</span><span class="tile-arrow" aria-hidden="true">→</span></span></a></li>
+        <li><a class="tile" href="/deals/?category=beauty"><img src="/assets/categories/beauty.jpg" alt="" width="640" height="800" loading="lazy" decoding="async"><span class="tile-shade"><span class="tile-label">Beauty &amp; Hair</span><span class="tile-arrow" aria-hidden="true">→</span></span></a></li>
+        <li><a class="tile" href="/deals/?category=office"><img src="/assets/categories/office.jpg" alt="" width="640" height="800" loading="lazy" decoding="async"><span class="tile-shade"><span class="tile-label">Office</span><span class="tile-arrow" aria-hidden="true">→</span></span></a></li>
+      </ul>
     </div>
   </section>
-  <section id="how-it-works" class="section section-alt" aria-labelledby="how-heading">
+  <section id="how-it-works" class="section" aria-labelledby="how-heading">
     <div class="wrap">
       <div class="section-head">
         <p class="eyebrow">How it works</p>
@@ -173,7 +170,7 @@
       </ol>
     </div>
   </section>
-  <section id="qualify" class="section" aria-labelledby="qualify-heading">
+  <section id="qualify" class="section section-alt" aria-labelledby="qualify-heading">
     <div class="wrap">
       <div class="section-head">
         <p class="eyebrow">The 30% rule</p>
@@ -195,79 +192,7 @@
       <p class="callout">Prices move. The figure in the app is from the last six-hour refresh, not a promise that checkout will still match. Check the retailer before you pay.</p>
     </div>
   </section>
-  <section id="deals" class="section" aria-labelledby="deals-heading">
-    <div class="wrap">
-      <div class="section-head">
-        <p class="eyebrow">Sample deals</p>
-        <h2 id="deals-heading">What a listing looks like.</h2>
-        <p>Six clothing cards, so you can see the layout. They are one category, not the whole app. The labels are fictional. The prices were picked to show a 40%, 50% or 55% markdown.</p>
-      </div>
-      <p class="notice">Illustrative only. These are not live offers, not advertisements for real stock, and not a claim that MintFind works with any shop. View Deal is shown as it appears in the app and is switched off.</p>
-      <div class="deal-grid">
-        <article class="deal">
-        <div class="deal-art art-1"><svg viewBox="0 0 200 160" aria-hidden="true"><g fill="#F3EFE6"><path d="M64 66 L24 46 L16 64 L56 86 Z"/><path d="M136 66 L176 46 L184 64 L144 86 Z"/><rect x="60" y="56" width="80" height="90" rx="12"/></g><circle cx="100" cy="62" r="13" fill="#121210"/><path d="M76 136h48" stroke="#121210" stroke-width="4" stroke-linecap="round"/></svg><p class="example-pill">Example</p></div>
-        <div class="deal-body">
-          <h3>Merino crew jumper</h3>
-          <p class="deal-meta">Linden Thread, fictional label. New. Size M.</p>
-          <p class="price-row"><span class="price-now">£48</span> <s class="price-was">£80</s> <span class="off">40% off</span></p>
-          <p class="deal-source">Shown as a generic retailer listing.</p>
-          <button type="button" class="view-deal" disabled>View Deal<span class="visually-hidden">, preview only, not a link</span></button>
-        </div>
-      </article>
-        <article class="deal">
-        <div class="deal-art art-2"><svg viewBox="0 0 200 160" aria-hidden="true"><path fill="#F3EFE6" d="M34 96 V62 h22 v34z"/><path fill="#F3EFE6" d="M48 78 C70 70 96 48 132 58 C160 66 178 80 176 98 L168 104 H52 Z"/><rect x="26" y="100" width="156" height="14" rx="7" fill="#F3EFE6"/><path d="M86 74c18-8 36-6 48 4" fill="none" stroke="#121210" stroke-width="4" stroke-linecap="round"/></svg><p class="example-pill">Example</p></div>
-        <div class="deal-body">
-          <h3>Leather court shoes</h3>
-          <p class="deal-meta">Nimble Last, fictional label. New. UK 6.</p>
-          <p class="price-row"><span class="price-now">£72</span> <s class="price-was">£120</s> <span class="off">40% off</span></p>
-          <p class="deal-source">Shown as a generic retailer listing.</p>
-          <button type="button" class="view-deal" disabled>View Deal<span class="visually-hidden">, preview only, not a link</span></button>
-        </div>
-      </article>
-        <article class="deal">
-        <div class="deal-art art-3"><svg viewBox="0 0 200 160" aria-hidden="true"><g fill="#F3EFE6"><rect x="8" y="42" width="64" height="22" rx="10" transform="rotate(-38 40 53)"/><rect x="128" y="42" width="64" height="22" rx="10" transform="rotate(38 160 53)"/><rect x="58" y="50" width="84" height="96" rx="8"/></g><path d="M84 54 L100 76 L116 54 Z" fill="#121210"/></svg><p class="example-pill">Example</p></div>
-        <div class="deal-body">
-          <h3>Waxed cotton jacket</h3>
-          <p class="deal-meta">No brand. Illustrative marketplace listing. Used, good. Size L.</p>
-          <p class="price-row"><span class="price-now">£72</span> <s class="price-was">£160</s> <span class="off">55% off</span></p>
-          <p class="deal-source">Stands in for a marketplace listing such as eBay. Not a real item.</p>
-          <button type="button" class="view-deal" disabled>View Deal<span class="visually-hidden">, preview only, not a link</span></button>
-        </div>
-      </article>
-        <article class="deal">
-        <div class="deal-art art-4"><svg viewBox="0 0 200 160" aria-hidden="true"><rect x="58" y="36" width="84" height="14" rx="7" fill="#F3EFE6"/><rect x="58" y="42" width="16" height="96" rx="7" fill="#F3EFE6"/><rect x="126" y="42" width="16" height="104" rx="7" fill="#F3EFE6"/><g stroke="#121210" stroke-width="2"><path d="M62 128v12M66 128v14M70 128v12"/><path d="M130 136v12M134 136v14M138 136v12"/></g></svg><p class="example-pill">Example</p></div>
-        <div class="deal-body">
-          <h3>Cashmere scarf</h3>
-          <p class="deal-meta">Bracken Lane, fictional label. New. One size.</p>
-          <p class="price-row"><span class="price-now">£42</span> <s class="price-was">£70</s> <span class="off">40% off</span></p>
-          <p class="deal-source">Shown as a generic retailer listing.</p>
-          <button type="button" class="view-deal" disabled>View Deal<span class="visually-hidden">, preview only, not a link</span></button>
-        </div>
-      </article>
-        <article class="deal">
-        <div class="deal-art art-5"><svg viewBox="0 0 200 160" aria-hidden="true"><path fill="#F3EFE6" d="M40 102 V80 h16 v22z"/><path fill="#F3EFE6" d="M50 90 C78 82 104 72 140 76 C164 80 182 90 178 106 L170 112 H54 Z"/><rect x="22" y="108" width="164" height="18" rx="6" fill="#F3EFE6"/><path d="M92 92h18M92 100h24" fill="none" stroke="#121210" stroke-width="3" stroke-linecap="round"/></svg><p class="example-pill">Example</p></div>
-        <div class="deal-body">
-          <h3>Trail trainers</h3>
-          <p class="deal-meta">Paper Birch Co., fictional label. New. UK 9.</p>
-          <p class="price-row"><span class="price-now">£66</span> <s class="price-was">£110</s> <span class="off">40% off</span></p>
-          <p class="deal-source">Shown as a generic retailer listing.</p>
-          <button type="button" class="view-deal" disabled>View Deal<span class="visually-hidden">, preview only, not a link</span></button>
-        </div>
-      </article>
-        <article class="deal">
-        <div class="deal-art art-6"><svg viewBox="0 0 200 160" aria-hidden="true"><g fill="#F3EFE6"><path d="M62 46 L28 70 L48 82 L70 64 Z"/><path d="M138 46 L172 70 L152 82 L130 64 Z"/><path d="M70 40 L100 58 L130 40 L146 58 L130 74 V140 H70 V74 L54 58 Z"/></g><path d="M88 48 L100 60 L112 48" fill="none" stroke="#121210" stroke-width="3"/><g fill="#121210"><circle cx="100" cy="84" r="2.4"/><circle cx="100" cy="98" r="2.4"/><circle cx="100" cy="112" r="2.4"/><circle cx="100" cy="126" r="2.4"/></g></svg><p class="example-pill">Example</p></div>
-        <div class="deal-body">
-          <h3>Linen shirt</h3>
-          <p class="deal-meta">Halden Row, fictional label. Used, very good. Size S.</p>
-          <p class="price-row"><span class="price-now">£32</span> <s class="price-was">£64</s> <span class="off">50% off</span></p>
-          <p class="deal-source">Stands in for a pre-owned listing. Not a real item.</p>
-          <button type="button" class="view-deal" disabled>View Deal<span class="visually-hidden">, preview only, not a link</span></button>
-        </div>
-      </article>
-      </div>
-    </div>
-  </section>
-  <section id="features" class="section section-alt" aria-labelledby="features-heading">
+  <section id="features" class="section" aria-labelledby="features-heading">
     <div class="wrap">
       <div class="section-head">
         <p class="eyebrow">Features</p>
@@ -284,7 +209,7 @@
       </ul>
     </div>
   </section>
-  <section id="answers" class="section" aria-labelledby="answers-heading">
+  <section id="answers" class="section section-alt" aria-labelledby="answers-heading">
     <div class="wrap">
       <div class="section-head">
         <p class="eyebrow">Straight answers</p>
@@ -292,12 +217,12 @@
       </div>
       <ul class="answer-grid">
         <li><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="#C4A574" stroke-width="1.8" aria-hidden="true"><path d="M4 10h16v9H4z"/><path d="M3 10l2-5h14l2 5M9 19v-5h6v5" stroke-linejoin="round"/></svg></div><h3>Not the seller</h3><p>MintFind does not take payment, hold stock or handle your return. The shop or marketplace seller does.</p></li>
-        <li><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="#C4A574" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 15l2.5-3 2 2L16 9" stroke-linecap="round" stroke-linejoin="round"/></svg></div><h3>Examples are not offers</h3><p>Linden Thread, Nimble Last and the other names on this page were made up for the layout. They are not partners.</p></li>
+        <li><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="#C4A574" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 15l2.5-3 2 2L16 9" stroke-linecap="round" stroke-linejoin="round"/></svg></div><h3>Real listings only</h3><p>Deals on this site are read from the same list as the app. We do not make up listings, prices or reference prices to fill a gap. When there is nothing to show, the page says so.</p></li>
         <li><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="#C4A574" stroke-width="1.8" aria-hidden="true"><ellipse cx="12" cy="7" rx="7" ry="3"/><path d="M5 7v5c0 1.7 3.1 3 7 3s7-1.3 7-3V7M5 12v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"/></svg></div><h3>Commission, not a surcharge</h3><p>If you buy after tapping View Deal, MintFind may earn a fee from an affiliate link, including through Awin and the eBay Partner Network. That fee is not added to your price. <a href="/affiliate-disclosure/">Affiliate disclosure</a>.</p></li>
       </ul>
     </div>
   </section>
-  <section id="faq" class="section section-alt" aria-labelledby="faq-heading">
+  <section id="faq" class="section" aria-labelledby="faq-heading">
     <div class="wrap">
       <div class="section-head">
         <p class="eyebrow">FAQ</p>
@@ -321,8 +246,8 @@
           <p>From retailers and from marketplace listings, including eBay. Opening a deal takes you to that website. We do not publish a fixed roster of shops, and this site does not claim a partnership with any of them.</p>
         </details>
         <details>
-          <summary>Are the sample brands partners?</summary>
-          <p>No. Every card in the sample grid is labelled Example. The brand names are fictional and the buttons do nothing. They are there so you can see the layout.</p>
+          <summary>Are the retailers partners?</summary>
+          <p>We do not claim a partnership with any shop. A retailer or marketplace appearing in the list means a listing there cleared our 30% floor, nothing more. Some links are affiliate links, and they are labelled Ad. <a href="/affiliate-disclosure/">Affiliate disclosure</a>.</p>
         </details>
         <details>
           <summary>How often is the list updated?</summary>
@@ -330,16 +255,16 @@
         </details>
         <details>
           <summary>Where are favourites stored?</summary>
-          <p>On your device. The launch version does not ask you to create an account, and MintFind does not receive a copy of the list. Deleting the app, or clearing its data, removes them. Details are in the <a href="/privacy/">privacy policy</a>.</p>
+          <p>On your device. On this website that means in your browser; in the app it means on your phone. The launch version does not ask you to create an account, and MintFind does not receive a copy of the list. Deleting the app, or clearing its data, removes them. Details are in the <a href="/privacy/">privacy policy</a>.</p>
         </details>
         <details>
           <summary>What if a price is wrong?</summary>
-          <p>Email us and tell us the listing. We would rather correct a bad reference price than leave it up. Until the app is out, the only prices on this website are the examples above.</p>
+          <p>Email us and tell us the listing. We would rather correct a bad reference price than leave it up. Prices on this website are the last refreshed figures from the same list the app uses, so a fix reaches both.</p>
         </details>
       </div>
     </div>
   </section>
-  <section id="waitlist" class="section waitlist" aria-labelledby="waitlist-heading">
+  <section id="waitlist" class="section section-alt waitlist" aria-labelledby="waitlist-heading">
     <div class="wrap waitlist-grid">
       <div class="waitlist-copy">
         <p class="eyebrow">Launch note</p>
@@ -385,14 +310,19 @@
   <div class="wrap">
     <div class="footer-grid">
       <div>
-        <a class="footer-brand" href="/"><svg class="logo" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><path fill="#3EB489" d="M8 11.2c0-2.3 1.9-4.2 4.2-4.2h11.2c1.1 0 2.2.5 2.9 1.3l7.6 8c1.6 1.6 1.5 4.3-.1 5.9l-8.2 7.9c-1.6 1.5-4.1 1.5-5.7-.1L9.3 21.4a4.2 4.2 0 0 1-1.3-3V11.2z"/><circle cx="15.4" cy="15.2" r="2.15" fill="#F3EFE6"/><path fill="#F3EFE6" d="M21.2 28.4c.3-4.1 3.1-7.4 7-8.4-.7 3.3-2.5 6-5.1 7.6-1 .7-1.9 1-1.9.8z"/><path d="M22.6 26.8c1.5-1.7 3-3.7 3.7-5.5" fill="none" stroke="#E7F6EF" stroke-width="1.15" stroke-linecap="round"/></svg><span>MINTFIND</span></a>
-        <p class="footer-blurb">A UK app for deals of at least 30% off, new and used, across nine categories. Launching soon for iOS and Android.</p>
+        <a class="footer-brand" href="/" aria-label="MintFind home"><img class="brand-mark" src="/assets/mark.svg" alt="" width="34" height="34"><span class="wordmark">MINTFIND</span></a>
+        <p class="footer-blurb">A UK app for deals of at least 30% off, new and used, across nine categories. The app is launching soon for iOS and Android. Check back here for download links.</p>
         <p class="footer-email"><a data-contact-link href="mailto:CONTACT_EMAIL">CONTACT_EMAIL</a> <span class="placeholder-tag" data-contact-todo>Placeholder</span></p>
       </div>
+      <nav aria-label="Shop by category">
+        <p class="footer-title">Shop</p>
+        <ul class="footer-links"><li><a href="/deals/">All deals</a></li><li><a href="/deals/?category=clothing">Clothing</a></li><li><a href="/deals/?category=home">Home</a></li><li><a href="/deals/?category=electricals">Electricals</a></li><li><a href="/deals/?category=jewellery">Jewellery &amp; Watches</a></li><li><a href="/deals/?category=outdoor">Outdoor &amp; Camping</a></li><li><a href="/deals/?category=travel">Travel &amp; Holiday</a></li><li><a href="/deals/?category=sports">Sports &amp; Fitness</a></li><li><a href="/deals/?category=beauty">Beauty &amp; Hair</a></li><li><a href="/deals/?category=office">Office</a></li></ul>
+      </nav>
       <nav aria-label="Footer">
         <p class="footer-title">Site</p>
         <ul class="footer-links">
           <li><a href="/" aria-current="page">Home</a></li>
+          <li><a href="/#how-it-works">How it works</a></li>
           <li><a href="/about/">About</a></li>
           <li><a href="/#faq">FAQ</a></li>
           <li><a href="/#contact">Contact</a></li>
@@ -415,5 +345,6 @@
 </footer>
 <script src="/js/config.js" defer></script>
 <script src="/js/main.js" defer></script>
+<script src="/js/deals.js" defer></script>
 </body>
 </html>

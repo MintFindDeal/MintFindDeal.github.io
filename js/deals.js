@@ -1,0 +1,526 @@
+/* MintFind deals: reads the same public `deals` table as the app (Supabase, read-only anon key)
+   and draws the home-page strip and the browse page. Nothing is invented: with no rows,
+   it shows an empty state. Rows with source "seed" are developer test data and are never shown. */
+(function () {
+  "use strict";
+
+  var cfg = window.MINTFIND_CONFIG || {};
+  var favs = window.MintFindFavs;
+  var PAGE_SIZE = 24;
+
+  /* ---- Departments, mirrored from the app (src/lib/departments.ts) ---- */
+  var DEPARTMENTS = [
+    { key: "clothing", label: "Clothing", subs: [] },
+    { key: "home", label: "Home", subs: ["Furniture", "Beds & Mattresses", "Sofas & Chairs", "Bedding", "Curtains & Blinds", "Rugs & Flooring", "Lighting", "Kitchen & Dining", "Bathroom", "Storage", "Garden & Outdoor", "DIY & Tools", "Decor"] },
+    { key: "electricals", label: "Electricals", subs: ["Phones", "Laptops & Tablets", "TV & Audio", "Gaming", "Kitchen Appliances", "Smart Home", "Phone Accessories"] },
+    { key: "jewellery", label: "Jewellery & Watches", subs: ["Rings", "Necklaces", "Earrings", "Bracelets", "Watches", "Men's Jewellery"] },
+    { key: "outdoor", label: "Outdoor & Camping", subs: ["Tents", "Sleeping Bags & Mats", "Backpacks", "Camping Cooking", "Hiking Gear", "Torches & Lanterns", "Camping Furniture", "Outdoor Clothing & Footwear"] },
+    { key: "travel", label: "Travel & Holiday", subs: ["Suitcases", "Cabin Bags", "Travel Accessories", "Swimwear", "Beachwear", "Holiday Clothing"] },
+    { key: "sports", label: "Sports & Fitness", subs: ["Gym & Fitness", "Bikes & Cycling", "Football", "Golf", "Racket Sports", "Running", "Swimming", "Water Sports", "Sportswear"] },
+    { key: "beauty", label: "Beauty & Hair", subs: ["Hair Dryers", "Straighteners & Curlers", "Clippers & Trimmers", "Shavers", "Hair Care", "Skincare", "Makeup", "Fragrance"] },
+    { key: "office", label: "Office", subs: ["Office Chairs", "Desks", "Printers & Ink", "Monitors", "Keyboards & Mice", "Stationery", "Filing & Storage", "Shredders"] }
+  ];
+  var FURNITURE_TYPES = ["Bedside Tables", "Dining Tables", "Coffee Tables", "Side Tables", "Desks", "Wardrobes", "Chests of Drawers", "Shelving & Bookcases", "TV Units"];
+  var WATCH_TYPES = ["Smart", "Analogue", "Digital"];
+  var PHONE_ACC_TYPES = ["Chargers", "Cables & Leads", "Cases", "Screen Protectors", "Power Banks", "Headphones & Earbuds"];
+  var TRAVEL_APPAREL = ["Swimwear", "Beachwear", "Holiday Clothing"];
+  var TRAVEL_LUGGAGE = ["Suitcases", "Cabin Bags"];
+  var GENDERS = [["women", "Women"], ["men", "Men"], ["unisex", "Unisex"]];
+  var METALS = [["gold", "Gold"], ["silver", "Silver"], ["platinum", "Platinum"], ["other", "Other"]];
+  var PRICES = [[50, "Under £50"], [100, "Under £100"], [250, "Under £250"], [500, "Under £500"]];
+  var DISCOUNTS = [30, 40, 50, 70];
+  var SORTS = [
+    ["newest", "Newest", "created_at.desc,id.desc"],
+    ["discount", "Biggest discount", "discount_percent.desc.nullslast,id.desc"],
+    ["price-asc", "Price: low to high", "sale_price.asc.nullslast,id.desc"],
+    ["price-desc", "Price: high to low", "sale_price.desc.nullslast,id.desc"]
+  ];
+
+  function dept(key) { return DEPARTMENTS.filter(function (d) { return d.key === key; })[0] || null; }
+  function inList(list, v) { return !!v && list.indexOf(v) !== -1; }
+  function sizeMode(cat, sub) {
+    if (cat === "clothing") return "apparel";
+    if (cat === "travel" && inList(TRAVEL_APPAREL, sub)) return "apparel";
+    if (cat === "travel" && inList(TRAVEL_LUGGAGE, sub)) return "luggage";
+    if (cat === "sports" && sub === "Sportswear") return "apparel";
+    return null;
+  }
+  function showsGender(cat, sub) {
+    return cat === "clothing" || (cat === "travel" && inList(TRAVEL_APPAREL, sub)) || (cat === "sports" && sub === "Sportswear");
+  }
+  function typeOptions(cat, sub) {
+    if (cat === "home" && sub === "Furniture") return FURNITURE_TYPES;
+    if (cat === "electricals" && sub === "Phone Accessories") return PHONE_ACC_TYPES;
+    if (cat === "jewellery" && sub === "Watches") return WATCH_TYPES;
+    return null;
+  }
+
+  /* ---- Formatting (src/lib/format.ts) ---- */
+  var gbp = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
+  function amount(v) { if (v === null || v === undefined || v === "") return null; var n = Number(v); return isFinite(n) ? n : null; }
+  function price(v) { var n = amount(v); return n === null ? null : gbp.format(n); }
+  function mark(v) { var n = amount(v); return n === null || n <= 0 ? null : "-" + Math.round(n) + "%"; }
+  function safeUrl(u) { try { var x = new URL(u); return x.protocol === "https:" || x.protocol === "http:"; } catch (e) { return false; } }
+  function isTestUrl(u) { try { var h = new URL(u).hostname; return /(^|\.)example\.(com|org|net)$/.test(h); } catch (e) { return false; } }
+  function sortSizes(list) {
+    var L = ["xxs", "xs", "s", "m", "l", "xl", "xxl", "3xl"];
+    function rank(s) {
+      var k = String(s).trim().toLowerCase().replace(/[-_]+/g, " ").replace(/\s+/g, " ");
+      if (k === "one size" || k === "onesize") return [0, 0];
+      var c = k.replace(/\s/g, ""), i = L.indexOf(c);
+      if (i >= 0) return [1, i];
+      var m = k.match(/^uk\s*(\d+(?:\.\d+)?)$/);
+      if (m) return [2, Number(m[1])];
+      return [3, 0];
+    }
+    return list.slice().sort(function (a, b) {
+      var x = rank(a), y = rank(b);
+      return x[0] - y[0] || x[1] - y[1] || a.localeCompare(b, "en-GB");
+    });
+  }
+  function ago(iso) {
+    var t = new Date(iso).getTime();
+    if (!isFinite(t)) return null;
+    var m = Math.max(0, Math.round((Date.now() - t) / 60000));
+    if (m < 2) return "Price checked just now";
+    if (m < 60) return "Price checked " + m + " minutes ago";
+    var h = Math.round(m / 60);
+    if (h < 24) return h === 1 ? "Price checked 1 hour ago" : "Price checked " + h + " hours ago";
+    var d = Math.round(h / 24);
+    return d === 1 ? "Price checked 1 day ago" : "Price checked " + d + " days ago";
+  }
+
+  /* ---- DOM helper (text only: nothing from the database is ever parsed as HTML) ---- */
+  function h(tag, attrs, kids) {
+    var el = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) {
+      var v = attrs[k];
+      if (v === null || v === undefined || v === false) return;
+      if (k === "class") el.className = v;
+      else if (k === "text") el.textContent = v;
+      else if (k.slice(0, 2) === "on") el.addEventListener(k.slice(2), v);
+      else el.setAttribute(k, v === true ? "" : v);
+    });
+    (kids || []).forEach(function (c) { if (c) el.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
+    return el;
+  }
+  var SVG = "http://www.w3.org/2000/svg";
+  function heartSvg() {
+    var s = document.createElementNS(SVG, "svg");
+    s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); s.setAttribute("focusable", "false");
+    var p = document.createElementNS(SVG, "path");
+    p.setAttribute("d", "M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z");
+    s.appendChild(p);
+    return s;
+  }
+
+  /* ---- Data layer (PostgREST, read-only) ---- */
+  var configured = !!(cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY);
+  function api(query, extra) {
+    var headers = { apikey: cfg.SUPABASE_ANON_KEY, Authorization: "Bearer " + cfg.SUPABASE_ANON_KEY, Accept: "application/json" };
+    Object.keys(extra || {}).forEach(function (k) { headers[k] = extra[k]; });
+    return fetch(cfg.SUPABASE_URL + "/rest/v1/deals?" + query, { headers: headers }).then(function (res) {
+      if (!res.ok) throw new Error("The deals service answered " + res.status);
+      var range = res.headers.get("Content-Range") || "";
+      var total = parseInt(range.split("/")[1], 10);
+      return res.json().then(function (rows) { return { rows: rows, total: isFinite(total) ? total : null }; });
+    });
+  }
+  function enc(v) { return encodeURIComponent(v); }
+  function cleanTerm(t) { return String(t || "").replace(/[^\p{L}\p{N} &'-]/gu, " ").replace(/'/g, "").replace(/\s+/g, " ").trim().slice(0, 60); }
+  function realOnly(rows) {
+    return rows.filter(function (d) { return d && d.source !== "seed" && !(d.affiliate_url && isTestUrl(d.affiliate_url)); });
+  }
+  function buildQuery(s, page) {
+    var q = ["select=*", "source=neq.seed"];
+    if (s.category) q.push("category=eq." + enc(s.category));
+    if (s.subcategory) q.push("subcategory=eq." + enc(s.subcategory));
+    if (s.condition) q.push("condition=eq." + enc(s.condition));
+    if (s.brand) q.push("brand=eq." + enc(s.brand));
+    if (s.retailer) q.push("retailer=eq." + enc(s.retailer));
+    if (s.gender) q.push("gender=eq." + enc(s.gender));
+    if (s.metal) q.push("metal=eq." + enc(s.metal));
+    if (s.type) q.push("item_type=eq." + enc(s.type));
+    if (s.size) q.push("sizes=cs." + enc("{" + JSON.stringify(s.size) + "}"));
+    if (s.price) q.push("sale_price=lte." + Number(s.price));
+    if (s.discount) q.push("discount_percent=gte." + Number(s.discount));
+    var term = cleanTerm(s.q);
+    if (term) {
+      var like = "*" + term + "*";
+      q.push("or=" + enc("(title.ilike." + like + ",brand.ilike." + like + ",retailer.ilike." + like + ")"));
+    }
+    if (s.saved) q.push("id=in." + enc("(" + favs.all().join(",") + ")"));
+    var sort = SORTS.filter(function (x) { return x[0] === s.sort; })[0] || SORTS[0];
+    q.push("order=" + sort[2]);
+    return { qs: q.join("&"), range: (page * PAGE_SIZE) + "-" + (page * PAGE_SIZE + PAGE_SIZE - 1) };
+  }
+  function fetchPage(s, page) {
+    var b = buildQuery(s, page);
+    return api(b.qs, { Range: b.range, "Range-Unit": "items", Prefer: "count=exact" }).then(function (r) {
+      return { rows: realOnly(r.rows), total: r.total, raw: r.rows.length };
+    });
+  }
+  var optionCache = {};
+  function fetchOptions(category) {
+    var key = category || "*";
+    if (optionCache[key]) return optionCache[key];
+    var qs = "select=brand,retailer,sizes&source=neq.seed&limit=1000" + (category ? "&category=eq." + enc(category) : "");
+    optionCache[key] = api(qs).then(function (r) {
+      function distinct(list) {
+        var seen = {}, out = [];
+        list.forEach(function (v) { v = (v || "").trim(); if (v && !seen[v.toLowerCase()]) { seen[v.toLowerCase()] = 1; out.push(v); } });
+        return out.sort(function (a, b) { return a.localeCompare(b, "en-GB"); });
+      }
+      var sizes = [];
+      r.rows.forEach(function (d) { (d.sizes || []).forEach(function (z) { sizes.push(z); }); });
+      return { brands: distinct(r.rows.map(function (d) { return d.brand; })), retailers: distinct(r.rows.map(function (d) { return d.retailer; })), sizes: sortSizes(distinct(sizes)) };
+    }).catch(function () { return { brands: [], retailers: [], sizes: [] }; });
+    return optionCache[key];
+  }
+
+  /* ---- Cards ---- */
+  function outbound(attrs, kids, extraClass) {
+    attrs = attrs || {};
+    attrs.rel = "sponsored nofollow noopener noreferrer";
+    attrs.target = "_blank";
+    return h("a", attrs, kids);
+  }
+  function card(deal, onSaveChange) {
+    var sale = price(deal.sale_price), orig = price(deal.original_price);
+    var struck = sale && orig && sale !== orig ? orig : null;
+    var badge = mark(deal.discount_percent);
+    var linkOk = deal.affiliate_url && safeUrl(deal.affiliate_url);
+    var origLabel = deal.source === "ebay" || deal.condition === "used" ? "Seller's original price" : "Retailer's original price";
+
+    var media = h("div", { class: "deal-media" });
+    var fallback = h("span", { class: "deal-fallback", "aria-hidden": "true", text: String(deal.brand || deal.title || "M").slice(0, 1).toUpperCase() });
+    media.appendChild(fallback);
+    if (deal.image_url && safeUrl(deal.image_url)) {
+      var img = h("img", { src: deal.image_url, alt: deal.title, loading: "lazy", decoding: "async", referrerpolicy: "no-referrer", width: "600", height: "800" });
+      img.addEventListener("error", function () { img.remove(); });
+      media.appendChild(img);
+    }
+    if (badge) media.appendChild(h("span", { class: "deal-badge", text: badge, "aria-hidden": "true" }));
+    if (deal.condition === "new" || deal.condition === "used") media.appendChild(h("span", { class: "deal-cond", text: deal.condition === "new" ? "New" : "Used" }));
+
+    var saved = favs.has(deal.id);
+    var heart = h("button", { class: "heart", type: "button", "aria-pressed": saved ? "true" : "false", "aria-label": (saved ? "Remove from saved: " : "Save: ") + deal.title }, [heartSvg()]);
+    heart.addEventListener("click", function () {
+      var now = favs.toggle(deal.id);
+      heart.setAttribute("aria-pressed", now ? "true" : "false");
+      heart.setAttribute("aria-label", (now ? "Remove from saved: " : "Save: ") + deal.title);
+      if (onSaveChange) onSaveChange(deal.id, now);
+    });
+
+    var metaBits = [];
+    if (deal.retailer) metaBits.push(deal.retailer);
+    if (deal.sizes && deal.sizes.length) metaBits.push(sortSizes(deal.sizes).slice(0, 6).join(" · "));
+
+    var title = linkOk ? outbound({ href: deal.affiliate_url, class: "deal-title-link", style: "color:inherit;text-decoration:none" }, [deal.title]) : document.createTextNode(deal.title);
+    var prices = h("p", { class: "deal-prices" }, [
+      h("span", { class: "deal-now" }, [sale || "—"]),
+      struck ? h("s", { class: "deal-was", title: origLabel }, [h("span", { class: "visually-hidden", text: origLabel + " " }), struck]) : null
+    ]);
+    var cta = linkOk
+      ? outbound({ href: deal.affiliate_url, class: "view-deal", "aria-label": "Ad. View deal on the seller's site: " + deal.title + ". Opens in a new tab." }, ["View deal"])
+      : h("span", { class: "view-deal", "aria-disabled": "true" }, ["Unavailable"]);
+
+    return h("li", { class: "deal-card" }, [
+      media, heart,
+      h("div", { class: "deal-copy" }, [
+        deal.brand ? h("span", { class: "deal-brand", text: deal.brand }) : null,
+        h("h3", { class: "deal-title" }, [title]),
+        prices,
+        metaBits.length ? h("p", { class: "deal-meta", text: metaBits.join("  ·  ") }) : null,
+        h("div", { class: "deal-cta" }, [cta, h("span", { class: "ad-tag", title: "Affiliate link. MintFind may be paid a commission if you buy." }, ["Ad"])])
+      ])
+    ]);
+  }
+  function adNote() {
+    return h("p", { class: "ad-note" }, [
+      h("span", { class: "ad-tag" }, ["Ad"]),
+      "Affiliate links. MintFind is paid a commission if you buy. It costs you nothing extra and does not change the price. Prices are the last refreshed figures and can change before you buy, so check the seller's page. ",
+      h("a", { href: "/affiliate-disclosure/" }, ["Read more"]), "."
+    ]);
+  }
+  function emptyState(opts) {
+    var kids = [
+      h("img", { class: "state-mark", src: "/assets/mark.svg", alt: "", width: "54", height: "54" }),
+      h(opts.tag || "h3", { text: opts.title }),
+      h("p", { text: opts.body })
+    ];
+    (opts.actions || []).forEach(function (a) {
+      kids.push(a.href ? h("a", { class: "btn" + (a.ghost ? " ghost" : ""), href: a.href }, [a.label]) : h("button", { class: "btn" + (a.ghost ? " ghost" : ""), type: "button", onclick: a.onclick }, [a.label]));
+    });
+    return h("li", { class: "state", role: opts.role || null }, kids);
+  }
+  function skeletons(n) { var out = []; for (var i = 0; i < n; i++) out.push(h("li", { class: "deal-card", "aria-hidden": "true" }, [h("div", { class: "skeleton" })])); return out; }
+  function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); }
+
+  /* ================= Home: top deals strip ================= */
+  var strip = document.getElementById("top-deals");
+  if (strip) {
+    var holder = strip.parentNode;
+    clear(strip); skeletons(5).forEach(function (s) { strip.appendChild(s); });
+    strip.className = "strip";
+    var done = function (rows, err) {
+      clear(strip);
+      if (rows.length) {
+        rows.forEach(function (d) { strip.appendChild(card(d)); });
+        holder.appendChild(adNote());
+        return;
+      }
+      strip.className = "deal-grid";
+      strip.appendChild(emptyState(err
+        ? { title: "Deals will appear here", body: "We could not reach the deals list just now. Please try again in a moment.", actions: [{ label: "Browse all deals", href: "/deals/" }] }
+        : { title: "Deals coming soon", body: "We are preparing the first live deals. Nothing is listed until it is at least 30% off, so there is nothing to show yet.", actions: [{ label: "How it works", href: "/#how-it-works", ghost: true }, { label: "Get the launch note", href: "/#waitlist" }] }));
+    };
+    if (!configured) done([], true);
+    else fetchPage({ sort: "discount" }, 0).then(function (r) { done(r.rows.slice(0, 8)); }, function () { done([], true); });
+  }
+
+  /* ================= Browse page ================= */
+  var root = document.getElementById("browse");
+  if (!root) return;
+
+  var els = {
+    title: document.getElementById("browse-title"),
+    lede: document.getElementById("browse-lede"),
+    crumb: document.getElementById("browse-crumb"),
+    tabs: document.getElementById("tabs"),
+    filters: document.getElementById("filters-body"),
+    filtersWrap: document.getElementById("filters"),
+    toolbarCount: document.getElementById("count"),
+    sort: document.getElementById("sort"),
+    active: document.getElementById("active-filters"),
+    grid: document.getElementById("grid"),
+    more: document.getElementById("load-more"),
+    live: document.getElementById("live-status"),
+    ad: document.getElementById("ad-slot")
+  };
+
+  var state = {}, page = 0, generation = 0, options = { brands: [], retailers: [], sizes: [] };
+  var KEYS = ["category", "condition", "q", "sort", "subcategory", "brand", "retailer", "size", "gender", "metal", "type", "price", "discount", "saved"];
+
+  function readUrl() {
+    var p = new URLSearchParams(location.search), s = {};
+    KEYS.forEach(function (k) { var v = p.get(k); if (v) s[k] = v; });
+    if (s.category && !dept(s.category)) delete s.category;
+    if (s.condition && s.condition !== "new" && s.condition !== "used") delete s.condition;
+    if (s.saved && s.saved !== "1") delete s.saved;
+    if (s.saved) s.saved = "1";
+    if (s.price && !PRICES.some(function (x) { return String(x[0]) === s.price; })) delete s.price;
+    if (s.discount && DISCOUNTS.indexOf(Number(s.discount)) === -1) delete s.discount;
+    if (s.sort && !SORTS.some(function (x) { return x[0] === s.sort; })) delete s.sort;
+    if (s.q) s.q = cleanTerm(s.q);
+    if (!s.q) delete s.q;
+    return s;
+  }
+  function urlFor(s) {
+    var p = new URLSearchParams();
+    KEYS.forEach(function (k) { if (s[k]) p.set(k, s[k]); });
+    var qs = p.toString();
+    return location.pathname + (qs ? "?" + qs : "");
+  }
+  function go(patch, opts) {
+    var next = {};
+    KEYS.forEach(function (k) { if (state[k]) next[k] = state[k]; });
+    Object.keys(patch).forEach(function (k) { if (patch[k] === null || patch[k] === "") delete next[k]; else next[k] = patch[k]; });
+    if (patch.category !== undefined || patch.subcategory !== undefined) {
+      /* Filters that only make sense inside one department or shelf reset when it changes. */
+      var dropped = patch.category !== undefined ? ["subcategory", "brand", "size", "gender", "metal", "type", "retailer"] : ["size", "gender", "type"];
+      dropped.forEach(function (k) { if (patch[k] === undefined) delete next[k]; });
+    }
+    state = next;
+    history.pushState(null, "", urlFor(state));
+    render(true);
+  }
+
+  function setHead() {
+    var d = state.category ? dept(state.category) : null;
+    var name = state.saved ? "Saved" : d ? d.label : state.q ? "Search results" : "All deals";
+    els.title.textContent = name;
+    var base = "Deals at least 30% off, new and used";
+    els.lede.textContent = state.saved ? "Deals you have saved. They stay on this device, not in an account."
+      : state.q ? "Showing matches for “" + state.q + "”. " + base + "."
+      : d ? base + ". " + d.label + "." : base + ", across nine categories.";
+    clear(els.crumb);
+    els.crumb.appendChild(h("li", null, [h("a", { href: "/" }, ["Home"])]));
+    if (d || state.saved || state.q) els.crumb.appendChild(h("li", null, [h("a", { href: "/deals/" }, ["All deals"])]));
+    els.crumb.appendChild(h("li", { "aria-current": "page" }, [name]));
+    document.title = name + " | MintFind";
+    document.querySelectorAll(".cats a").forEach(function (a) {
+      a.setAttribute("aria-current", d && a.getAttribute("data-cat") === d.key ? "true" : (!d && !state.saved && a.getAttribute("data-cat") === "all" ? "true" : "false"));
+    });
+    var tabs = [["", "All"], ["new", "New"], ["used", "Used"]];
+    clear(els.tabs);
+    tabs.forEach(function (t) {
+      var a = h("a", { href: "#", "aria-current": (state.condition || "") === t[0] ? "true" : "false" }, [t[1]]);
+      a.addEventListener("click", function (e) { e.preventDefault(); go({ condition: t[0] || null }); });
+      els.tabs.appendChild(a);
+    });
+    els.tabs.hidden = !!state.saved;
+  }
+
+  function chipRow(title, items, selected, onPick) {
+    var g = h("div", { class: "f-group", role: "group", "aria-label": title }, [h("p", { class: "f-title", text: title })]);
+    var row = h("div", { class: "chips" });
+    items.forEach(function (it) {
+      var on = String(it[0]) === String(selected || "");
+      var b = h("button", { class: "chip", type: "button", "aria-pressed": on ? "true" : "false" }, [it[1]]);
+      b.addEventListener("click", function () { onPick(on && it[0] !== "" ? null : it[0]); });
+      row.appendChild(b);
+    });
+    g.appendChild(row);
+    return g;
+  }
+  function selectRow(title, id, values, selected, any, onPick) {
+    var sel = h("select", { class: "f-select", id: id }, [h("option", { value: "" }, [any])].concat(values.map(function (v) { return h("option", { value: v }, [v]); })));
+    sel.value = selected && values.indexOf(selected) !== -1 ? selected : "";
+    sel.addEventListener("change", function () { onPick(sel.value || null); });
+    var g = h("div", { class: "f-group" }, [h("label", { class: "f-title", for: id, text: title, style: "display:block" }), sel]);
+    return g;
+  }
+  function drawFilters() {
+    clear(els.filters);
+    var cat = state.category || null, sub = state.subcategory || null, d = cat ? dept(cat) : null;
+    if (d && d.subs.length) {
+      els.filters.appendChild(chipRow("Shelf", [["", "All"]].concat(d.subs.map(function (s) { return [s, s]; })), sub || "", function (v) { go({ subcategory: v || null }); }));
+    }
+    els.filters.appendChild(chipRow("Minimum discount", [["", "All"]].concat(DISCOUNTS.map(function (n) { return [String(n), n + "%"]; })), state.discount || "", function (v) { go({ discount: v || null }); }));
+    els.filters.appendChild(chipRow("Price", PRICES.map(function (p) { return [String(p[0]), p[1]]; }), state.price || "", function (v) { go({ price: v }); }));
+    if (options.brands.length) els.filters.appendChild(selectRow("Brand", "f-brand", options.brands, state.brand, "Any brand", function (v) { go({ brand: v }); }));
+    if (options.retailers.length) els.filters.appendChild(selectRow("Retailer", "f-retailer", options.retailers, state.retailer, "Any retailer", function (v) { go({ retailer: v }); }));
+    var mode = sizeMode(cat, sub);
+    if (mode) {
+      var sizes = mode === "luggage" ? ["Cabin", "Medium", "Large"] : options.sizes;
+      if (sizes.length) els.filters.appendChild(chipRow("Size", sizes.map(function (z) { return [z, z]; }), state.size || "", function (v) { go({ size: v }); }));
+    }
+    if (showsGender(cat, sub)) els.filters.appendChild(chipRow("Gender", GENDERS, state.gender || "", function (v) { go({ gender: v }); }));
+    if (cat === "jewellery") els.filters.appendChild(chipRow("Metal", METALS, state.metal || "", function (v) { go({ metal: v }); }));
+    var types = typeOptions(cat, sub);
+    if (types) els.filters.appendChild(chipRow("Type", types.map(function (t) { return [t, t]; }), state.type || "", function (v) { go({ type: v }); }));
+  }
+  function drawActive() {
+    clear(els.active);
+    var labels = { subcategory: "Shelf", brand: "Brand", retailer: "Retailer", size: "Size", gender: "Gender", metal: "Metal", type: "Type" };
+    var items = [];
+    Object.keys(labels).forEach(function (k) { if (state[k]) items.push([k, labels[k] + ": " + state[k]]); });
+    if (state.discount) items.push(["discount", state.discount + "%+ off"]);
+    if (state.price) items.push(["price", "Under £" + state.price]);
+    if (state.q) items.push(["q", "Search: " + state.q]);
+    items.forEach(function (it) {
+      var b = h("button", { class: "tag-x", type: "button", "aria-label": "Remove filter: " + it[1] }, [it[1], h("span", { "aria-hidden": "true" }, ["×"])]);
+      b.addEventListener("click", function () { var p = {}; p[it[0]] = null; go(p); });
+      els.active.appendChild(b);
+    });
+    if (items.length > 1) {
+      els.active.appendChild(h("button", { class: "clear-link", type: "button", onclick: function () { go({ subcategory: null, brand: null, retailer: null, size: null, gender: null, metal: null, type: null, price: null, discount: null, q: null }); } }, ["Clear all"]));
+    }
+  }
+  function hasFilters() { return ["subcategory", "brand", "retailer", "size", "gender", "metal", "type", "price", "discount", "q", "condition"].some(function (k) { return state[k]; }); }
+
+  function announce(msg) { if (els.live) els.live.textContent = msg; }
+
+  function drawResults(result, append, token) {
+    if (token !== generation) return;
+    if (!append) clear(els.grid);
+    els.more.hidden = true;
+    var rows = result.rows;
+    if (!append && !rows.length) {
+      var d = state.category ? dept(state.category) : null;
+      var empty;
+      if (state.saved && !favs.all().length) {
+        empty = emptyState({ title: "Nothing saved", body: "Tap the heart on a deal to keep it here. Saved deals stay on this device.", actions: [{ label: "Browse all deals", href: "/deals/" }] });
+      } else if (hasFilters()) {
+        empty = emptyState({ title: "No matches", body: "Nothing fits those filters. Try loosening them.", actions: [{ label: "Clear filters", onclick: function () { go({ subcategory: null, brand: null, retailer: null, size: null, gender: null, metal: null, type: null, price: null, discount: null, q: null, condition: null }); } }] });
+      } else {
+        empty = emptyState({ title: "Deals coming soon", body: (d ? d.label + " has no live deals yet. " : "") + "We only list items that are at least 30% off, and the first live deals are on their way. Nothing here is made up, so for now this shelf is empty.", actions: [{ label: "How it works", href: "/#how-it-works", ghost: true }, { label: "Get the launch note", href: "/#waitlist" }] });
+      }
+      els.grid.appendChild(empty);
+      els.toolbarCount.textContent = "";
+      announce("No deals to show.");
+      els.ad.hidden = true;
+      return;
+    }
+    rows.forEach(function (d) {
+      els.grid.appendChild(card(d, function (id, nowSaved) {
+        if (state.saved && !nowSaved) { page = 0; load(false); }
+      }));
+    });
+    var shown = els.grid.querySelectorAll(".deal-card").length;
+    var total = result.total;
+    els.toolbarCount.textContent = total !== null ? (total === 1 ? "1 deal" : total.toLocaleString("en-GB") + " deals") : shown + " deals";
+    announce(els.toolbarCount.textContent + " shown.");
+    els.ad.hidden = false;
+    var more = result.raw === PAGE_SIZE && (total === null || shown < total);
+    els.more.hidden = !more;
+  }
+
+  function load(append) {
+    var token = ++generation;
+    if (!append) {
+      page = 0;
+      clear(els.grid);
+      skeletons(8).forEach(function (s) { els.grid.appendChild(s); });
+      els.toolbarCount.textContent = "Loading…";
+    }
+    if (!configured) { drawResults({ rows: [], total: 0, raw: 0 }, false, token); return; }
+    if (state.saved && !favs.all().length) { drawResults({ rows: [], total: 0, raw: 0 }, false, token); return; }
+    fetchPage(state, page).then(function (r) { drawResults(r, append, token); }, function () {
+      if (token !== generation) return;
+      if (!append) clear(els.grid);
+      els.toolbarCount.textContent = "";
+      els.grid.appendChild(emptyState({ title: "Could not load deals", body: "Check your connection, then try again.", actions: [{ label: "Try again", onclick: function () { load(false); } }], role: "alert" }));
+    });
+  }
+
+  var lastOptionsKey = null;
+  function render(reload) {
+    setHead();
+    els.sort.value = state.sort || "newest";
+    document.querySelectorAll(".search input").forEach(function (i) { i.value = state.q || ""; });
+    drawActive();
+    drawFilters();
+    var key = state.category || "*";
+    if (key !== lastOptionsKey) {
+      lastOptionsKey = key;
+      if (configured) fetchOptions(state.category || null).then(function (o) { if ((state.category || "*") === key) { options = o; drawFilters(); } });
+    }
+    if (reload) load(false);
+  }
+
+  /* Sort control */
+  SORTS.forEach(function (s) { els.sort.appendChild(h("option", { value: s[0] }, [s[1]])); });
+  els.sort.addEventListener("change", function () { go({ sort: els.sort.value === "newest" ? null : els.sort.value }); });
+  els.more.querySelector("button").addEventListener("click", function () { page += 1; load(true); });
+
+  /* The header search box filters this page without a reload. */
+  var searchForm = document.querySelector(".search");
+  if (searchForm) searchForm.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var term = cleanTerm(searchForm.querySelector("input").value);
+    go({ q: term || null, saved: null });
+  });
+  /* Header category links also filter in place. */
+  document.querySelectorAll(".cats a[data-cat]").forEach(function (a) {
+    a.addEventListener("click", function (e) {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+      e.preventDefault();
+      var key = a.getAttribute("data-cat");
+      go({ category: key === "all" ? null : key, saved: null });
+      window.scrollTo({ top: 0 });
+    });
+  });
+  var savedLink = document.querySelector(".saved-link");
+  if (savedLink) savedLink.addEventListener("click", function (e) { e.preventDefault(); go({ saved: "1", category: null }); window.scrollTo({ top: 0 }); });
+  window.addEventListener("popstate", function () { state = readUrl(); render(true); });
+  /* Desktop shows the filters open; mobile starts them closed behind a button. */
+  var mq = window.matchMedia("(min-width: 961px)");
+  function syncFilters() { els.filtersWrap.open = mq.matches; }
+  syncFilters();
+  if (mq.addEventListener) mq.addEventListener("change", syncFilters);
+
+  state = readUrl();
+  render(true);
+})();
