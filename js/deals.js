@@ -10,8 +10,8 @@
 
   /* ---- Departments, mirrored from the app (src/lib/departments.ts) ---- */
   var DEPARTMENTS = [
-    { key: "clothing", label: "Clothing", subs: [] },
-    { key: "home", label: "Home", subs: ["Furniture", "Beds & Mattresses", "Sofas & Chairs", "Bedding", "Curtains & Blinds", "Rugs & Flooring", "Lighting", "Kitchen & Dining", "Bathroom", "Storage", "Garden & Outdoor", "DIY & Tools", "Decor"] },
+    { key: "clothing", label: "Clothing & Shoes", subs: [] },
+    { key: "home", label: "Home & Furniture", subs: ["Furniture", "Beds & Mattresses", "Sofas & Chairs", "Bedding", "Curtains & Blinds", "Rugs & Flooring", "Lighting", "Kitchen & Dining", "Bathroom", "Storage", "Garden & Outdoor", "DIY & Tools", "Decor"] },
     { key: "electricals", label: "Electricals", subs: ["Phones", "Laptops & Tablets", "TV & Audio", "Gaming", "Kitchen Appliances", "Smart Home", "Phone Accessories"] },
     { key: "jewellery", label: "Jewellery & Watches", subs: ["Rings", "Necklaces", "Earrings", "Bracelets", "Watches", "Men's Jewellery"] },
     { key: "outdoor", label: "Outdoor & Camping", subs: ["Tents", "Sleeping Bags & Mats", "Backpacks", "Camping Cooking", "Hiking Gear", "Torches & Lanterns", "Camping Furniture", "Outdoor Clothing & Footwear"] },
@@ -190,6 +190,7 @@
     var struck = sale && orig && sale !== orig ? orig : null;
     var badge = mark(deal.discount_percent);
     var linkOk = deal.affiliate_url && safeUrl(deal.affiliate_url);
+    /* "ebay" here is a listing-source value on a row, used only to pick the comparison-price label. It is not shown to visitors and is not a network claim. */
     var origLabel = deal.source === "ebay" || deal.condition === "used" ? "Seller's original price" : "Retailer's original price";
 
     var media = h("div", { class: "deal-media" });
@@ -216,30 +217,34 @@
     if (deal.retailer) metaBits.push(deal.retailer);
     if (deal.sizes && deal.sizes.length) metaBits.push(sortSizes(deal.sizes).slice(0, 6).join(" · "));
 
-    var title = linkOk ? outbound({ href: deal.affiliate_url, class: "deal-title-link", style: "color:inherit;text-decoration:none" }, [deal.title]) : document.createTextNode(deal.title);
     var prices = h("p", { class: "deal-prices" }, [
       h("span", { class: "deal-now" }, [sale || "—"]),
       struck ? h("s", { class: "deal-was", title: origLabel }, [h("span", { class: "visually-hidden", text: origLabel + " " }), struck]) : null
     ]);
+    var detailHref = "/deal/?id=" + encodeURIComponent(deal.id);
     var cta = linkOk
       ? outbound({ href: deal.affiliate_url, class: "view-deal", "aria-label": "Ad. View deal on the seller's site: " + deal.title + ". Opens in a new tab." }, ["View deal"])
       : h("span", { class: "view-deal", "aria-disabled": "true" }, ["Unavailable"]);
 
-    return h("li", { class: "deal-card" }, [
-      media, heart,
+    var hit = h("a", { class: "deal-hit", href: detailHref }, [
+      media,
       h("div", { class: "deal-copy" }, [
         deal.brand ? h("span", { class: "deal-brand", text: deal.brand }) : null,
-        h("h3", { class: "deal-title" }, [title]),
+        h("h3", { class: "deal-title" }, [deal.title]),
         prices,
-        metaBits.length ? h("p", { class: "deal-meta", text: metaBits.join("  ·  ") }) : null,
-        h("div", { class: "deal-cta" }, [cta, h("span", { class: "ad-tag", title: "Affiliate link. MintFind may be paid a commission if you buy." }, ["Ad"])])
+        metaBits.length ? h("p", { class: "deal-meta", text: metaBits.join("  ·  ") }) : null
       ])
+    ]);
+
+    return h("li", { class: "deal-card" }, [
+      hit, heart,
+      h("div", { class: "deal-cta" }, [cta, linkOk ? h("span", { class: "ad-tag", title: "Affiliate link. We may earn a commission from some retailers if you buy." }, ["Ad"]) : null])
     ]);
   }
   function adNote() {
     return h("p", { class: "ad-note" }, [
       h("span", { class: "ad-tag" }, ["Ad"]),
-      "Affiliate links. MintFind is paid a commission if you buy. It costs you nothing extra and does not change the price. Prices are the last refreshed figures and can change before you buy, so check the seller's page. ",
+      "We may earn a commission from some retailers if you buy. That costs you nothing extra and does not change the price. Prices are the last refreshed figures and can change before you buy, so check the seller's page. ",
       h("a", { href: "/affiliate-disclosure/" }, ["Read more"]), "."
     ]);
   }
@@ -273,7 +278,7 @@
       strip.className = "deal-grid";
       strip.appendChild(emptyState(err
         ? { title: "Deals will appear here", body: "We could not reach the deals list just now. Please try again in a moment.", actions: [{ label: "Browse all deals", href: "/deals/" }] }
-        : { title: "Deals coming soon", body: "We are preparing the first live deals. Nothing is listed until it is at least 30% off, so there is nothing to show yet.", actions: [{ label: "How it works", href: "/#how-it-works", ghost: true }, { label: "Get the launch note", href: "/#waitlist" }] }));
+        : { title: "Shortlist coming soon", body: "The live list has nothing in it yet. Nothing is listed until it is at least 30% off, and we do not invent deals to fill a gap. See the current shortlist on the home page.", actions: [{ label: "Current shortlist", href: "/#shortlist" }, { label: "How we price", href: "/how-we-price/", ghost: true }] }));
     };
     if (!configured) done([], true);
     else fetchPage({ sort: "discount" }, 0).then(function (r) { done(r.rows.slice(0, 8)); }, function () { done([], true); });
@@ -435,7 +440,7 @@
       } else if (hasFilters()) {
         empty = emptyState({ title: "No matches", body: "Nothing fits those filters. Try loosening them.", actions: [{ label: "Clear filters", onclick: function () { go({ subcategory: null, brand: null, retailer: null, size: null, gender: null, metal: null, type: null, price: null, discount: null, q: null, condition: null }); } }] });
       } else {
-        empty = emptyState({ title: "Deals coming soon", body: (d ? d.label + " has no live deals yet. " : "") + "We only list items that are at least 30% off, and the first live deals are on their way. Nothing here is made up, so for now this shelf is empty.", actions: [{ label: "How it works", href: "/#how-it-works", ghost: true }, { label: "Get the launch note", href: "/#waitlist" }] });
+        empty = emptyState({ title: "Shortlist coming soon", body: (d ? d.label + " has no live deals yet. " : "") + "We only list items that are at least 30% off, and we do not invent deals to fill a gap. See the current shortlist on the home page.", actions: [{ label: "Current shortlist", href: "/#shortlist" }, { label: "How we price", href: "/how-we-price/", ghost: true }] });
       }
       els.grid.appendChild(empty);
       els.toolbarCount.textContent = "";

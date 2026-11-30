@@ -1,0 +1,181 @@
+/* MintFind deal detail: the same flow as the app. The card leads here;
+   View deal opens the retailer's page in a new tab. Shortlist deals use
+   ordinary (non-affiliate) links. Live deals may have an affiliate URL. */
+(function () {
+  "use strict";
+
+  var root = document.getElementById("deal-detail");
+  if (!root) return;
+
+  var params = new URLSearchParams(window.location.search);
+  var slug = params.get("s");
+  var id = params.get("id");
+  var cfg = window.MINTFIND_CONFIG || {};
+  var gbp = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
+
+  function money(v) {
+    if (v === null || v === undefined || v === "") return null;
+    var n = Number(v);
+    return isFinite(n) ? gbp.format(n) : null;
+  }
+  function mark(v) {
+    var n = Number(v);
+    return isFinite(n) && n > 0 ? "-" + Math.round(n) + "%" : null;
+  }
+  function safeUrl(u) {
+    try { var x = new URL(u); return x.protocol === "https:" || x.protocol === "http:"; } catch (e) { return false; }
+  }
+  function h(tag, attrs, kids) {
+    var el = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) {
+      var v = attrs[k];
+      if (v === null || v === undefined || v === false) return;
+      if (k === "class") el.className = v;
+      else if (k === "text") el.textContent = v;
+      else if (k.slice(0, 2) === "on") el.addEventListener(k.slice(2), v);
+      else el.setAttribute(k, v === true ? "" : v);
+    });
+    (kids || []).forEach(function (c) { if (c) el.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
+    return el;
+  }
+
+  function render(d) {
+    var sale = money(d.now_price_gbp != null ? d.now_price_gbp : d.sale_price);
+    var orig = money(d.was_price_gbp != null ? d.was_price_gbp : d.original_price);
+    var badge = mark(d.percent_off != null ? d.percent_off : d.discount_percent);
+    var rrp = !!d.rrp;
+    var url = d.url || d.affiliate_url || "";
+    var linkOk = url && safeUrl(url);
+    var affiliate = !d.slug && !!(d.affiliate_url && safeUrl(d.affiliate_url));
+    var image = d.image || d.image_url || "";
+    var retailer = d.retailer || "";
+    var title = d.title || "Deal";
+
+    document.title = title + " — MintFind";
+    var h1 = document.querySelector('meta[name="description"]');
+
+    var media = h("div", { class: "deal-detail-media" });
+    media.appendChild(h("span", { class: "deal-placeholder", text: retailer || "MintFind" }));
+    if (image && (image.charAt(0) === "/" || safeUrl(image))) {
+      var img = h("img", { src: image, alt: title, width: "800", height: "1066", decoding: "async" });
+      img.addEventListener("error", function () { img.remove(); });
+      media.appendChild(img);
+    }
+    if (badge) media.appendChild(h("span", { class: "deal-badge", "aria-hidden": "true", text: badge }));
+
+    var prices = h("p", { class: "deal-detail-prices" }, [
+      h("span", { class: "deal-now", text: sale || "—" }),
+      orig && orig !== sale
+        ? (rrp
+            ? h("span", { class: "deal-rrp", text: "RRP " + orig })
+            : h("s", { class: "deal-was" }, [h("span", { class: "visually-hidden", text: "Previous price " }), orig]))
+        : null,
+      badge ? h("span", { class: "deal-detail-mark", text: badge }) : null
+    ]);
+
+    var caption = null;
+    if (orig && orig !== sale) {
+      caption = h("p", { class: "deal-detail-caption" }, [
+        rrp
+          ? "RRP, as given on the retailer's page. An RRP is not always a price that was recently charged. "
+          : "Retailer's previous price (crossed out), taken from their listing data. ",
+        h("a", { href: "/how-we-price/" }, ["How we work out a discount"])
+      ]);
+    }
+
+    var checked = d.checked || null;
+    if (!checked && d.updated_at && window.MintFindFavs) { /* use local text below */ }
+    if (!checked && d.updated_at) {
+      /* reuse a simple phrase if we cannot import ago(); keep honest */
+      checked = "The price was last checked at the most recent refresh, and may have changed.";
+    }
+
+    var cta = linkOk
+      ? h("a", {
+          class: "view-deal view-deal-primary",
+          href: url,
+          rel: affiliate ? "sponsored nofollow noopener noreferrer" : "noopener noreferrer",
+          target: "_blank",
+          "aria-label": (affiliate ? "Ad. " : "") + "View deal on the seller's site: " + title + ". Opens in a new tab."
+        }, ["View deal"])
+      : h("span", { class: "view-deal view-deal-primary", "aria-disabled": "true" }, ["Unavailable"]);
+
+    var note = affiliate
+      ? h("p", { class: "deal-detail-ad" }, [
+          h("span", { class: "ad-tag" }, ["Ad"]),
+          " We may earn a commission from some retailers if you buy. It costs you nothing extra. ",
+          h("a", { href: "/affiliate-disclosure/" }, ["Read the disclosure"]),
+          "."
+        ])
+      : h("p", { class: "deal-detail-ad" }, [
+          "This is an ordinary link to the retailer's page, not an affiliate link. Check the price there before you pay."
+        ]);
+
+    var crumb = h("nav", { "aria-label": "Breadcrumb" }, [
+      h("ol", { class: "crumb" }, [
+        h("li", null, [h("a", { href: "/" }, ["Home"])]),
+        h("li", null, [h("a", { href: "/#shortlist" }, ["Current shortlist"])]),
+        h("li", { "aria-current": "page", text: title })
+      ])
+    ]);
+
+    var copy = h("div", { class: "deal-detail-copy" }, [
+      crumb,
+      d.brand || d.category
+        ? h("p", { class: "deal-brand", text: [d.brand, d.category].filter(Boolean).join("  ·  ") })
+        : null,
+      h("h1", { class: "deal-detail-title", text: title }),
+      prices,
+      caption,
+      checked ? h("p", { class: "deal-detail-caption", text: checked }) : null,
+      retailer ? h("p", { class: "deal-detail-meta", text: retailer }) : null,
+      d.sizes && d.sizes.length ? h("p", { class: "deal-detail-meta", text: d.sizes.join(" · ") }) : null,
+      note,
+      cta
+    ]);
+
+    root.replaceChildren(h("div", { class: "wrap deal-detail-grid" }, [media, copy]));
+  }
+
+  function fail(msg) {
+    root.replaceChildren(
+      h("div", { class: "wrap", style: "padding:64px 0" }, [
+        h("h1", { text: "That deal is not here." }),
+        h("p", { text: msg || "It may have been taken down, or the link may be out of date." }),
+        h("p", null, [h("a", { class: "btn", href: "/#shortlist" }, ["Back to the current shortlist"])])
+      ])
+    );
+  }
+
+  if (slug) {
+    fetch("/assets/shortlist/items.json", { headers: { Accept: "application/json" } })
+      .then(function (res) { if (!res.ok) throw new Error("missing"); return res.json(); })
+      .then(function (list) {
+        var d = (list || []).filter(function (x) { return x && x.slug === slug; })[0];
+        if (!d) fail();
+        else render(d);
+      })
+      .catch(function () { fail(); });
+    return;
+  }
+
+  if (id && cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY) {
+    fetch(cfg.SUPABASE_URL + "/rest/v1/deals?id=eq." + encodeURIComponent(id) + "&select=*&source=neq.seed", {
+      headers: {
+        apikey: cfg.SUPABASE_ANON_KEY,
+        Authorization: "Bearer " + cfg.SUPABASE_ANON_KEY,
+        Accept: "application/json"
+      }
+    })
+      .then(function (res) { if (!res.ok) throw new Error("missing"); return res.json(); })
+      .then(function (rows) {
+        var d = (rows || [])[0];
+        if (!d) fail();
+        else render(d);
+      })
+      .catch(function () { fail(); });
+    return;
+  }
+
+  fail("Choose a deal from the current shortlist.");
+})();

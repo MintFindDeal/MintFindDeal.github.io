@@ -2,27 +2,11 @@
   "use strict";
 
   var root = document.documentElement;
-  var config = window.MINTFIND_CONFIG || {};
-
-  /* ---- Contact address ---- */
-  var PLACEHOLDER = "CONTACT_EMAIL";
-  var email = String(config.CONTACT_EMAIL || PLACEHOLDER).trim();
-  var isReal = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email !== PLACEHOLDER;
-
-  document.querySelectorAll("[data-contact-link]").forEach(function (el) {
-    el.textContent = email;
-    if (el.tagName === "A") {
-      el.setAttribute("href", "mailto:" + email);
-    }
-  });
-  document.querySelectorAll("[data-contact-todo]").forEach(function (el) {
-    el.hidden = isReal;
-  });
-
   /* ---- Launch note (opens the visitor's own email app; nothing is stored) ---- */
+  var CONTACT_ADDRESS = "hello@mintfind.co.uk";
   var form = document.getElementById("waitlist-form");
   if (form) {
-    form.setAttribute("action", "mailto:" + email);
+    form.setAttribute("action", "mailto:" + CONTACT_ADDRESS);
     form.addEventListener("submit", function (event) {
       event.preventDefault();
       var status = document.getElementById("waitlist-status");
@@ -35,14 +19,18 @@
       var platform = platformField ? platformField.value : "Not specified";
       var body = ["Please tell me when MintFind is available.", "", "Email: " + from, "Phone: " + platform].join("\n");
       window.location.href =
-        "mailto:" + email + "?subject=" + encodeURIComponent("MintFind launch note") + "&body=" + encodeURIComponent(body);
+        "mailto:" + CONTACT_ADDRESS + "?subject=" + encodeURIComponent("MintFind launch note") + "&body=" + encodeURIComponent(body);
       if (status) {
-        status.textContent = isReal
-          ? "Your email app should open with a message to " + email + ". If it does not, write to that address and ask for the launch note. Nothing is stored on this website."
-          : "The contact address is still the CONTACT_EMAIL placeholder in js/config.js, so this note has nowhere real to go yet. Your email app may still open.";
+        status.textContent = "Your email app should open with a message to " + CONTACT_ADDRESS + ". If it does not, write to that address and ask for the launch note. Nothing is stored on this website.";
       }
     });
   }
+
+  /* ---- Shortlist images: if a retailer blocks hotlinking, leave the named placeholder tile ---- */
+  document.querySelectorAll(".deal-media img").forEach(function (img) {
+    img.addEventListener("error", function () { img.remove(); });
+    if (img.complete && img.naturalWidth === 0) img.remove();
+  });
 
   /* ---- Light and dark mode (same two palettes as the app). Dark unless the visitor picks light. ---- */
   var THEME_KEY = "mintfind.theme";
