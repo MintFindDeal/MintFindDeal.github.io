@@ -112,7 +112,16 @@
     return u.toString();
   }
 
+  /* A deal may carry the exact share link issued by eBay (field share_url). It is used
+     exactly as issued, because it holds the tracking ids for that share. */
+  function exactShareUrl(deal) {
+    var u = deal && deal.share_url;
+    return u && isEbayUkUrl(u) && /^https:\/\//i.test(u) ? String(u) : "";
+  }
+
   function trackedUrl(deal) {
+    var exact = exactShareUrl(deal);
+    if (exact) return exact;
     var raw = (deal && (deal.url || deal.affiliate_url)) || "";
     if (isAmazonDeal(deal) || isAmazonUkUrl(raw) || extractAsin(raw)) return amazonTrackedUrl(raw || (deal && deal.asin) || "");
     if (isEbayDeal(deal) || isEbayUkUrl(raw)) return ebayTrackedUrl(raw);
@@ -130,6 +139,40 @@
      pricing information derived from those figures, so it is omitted too. */
   function hideAmazonPrice() { return true; }
   function showAmazonBadge() { return false; }
+
+  /* Used and refurbished deals are compared with what the same model costs new today at a
+     linkable UK retailer (never an RRP, never Amazon, never eBay). The saving is worked out
+     here from the two prices, not read from the file, and a deal below 30% is rejected.
+     Returns null when the comparison is missing or does not hold. */
+  function usedCompare(deal) {
+    var c = deal && deal.used_compare;
+    if (!c || typeof c !== "object") return null;
+    var now = Number(deal.now_price_gbp);
+    var nw = Number(c.new_price_gbp);
+    var retailer = String(c.retailer || "").trim();
+    var checked = String(c.checked || "").trim();
+    var u = asUrl(c.url);
+    if (!isFinite(now) || !isFinite(nw) || now <= 0 || nw <= 0 || now >= nw) return null;
+    if (!retailer || !checked || !u || u.protocol !== "https:") return null;
+    if (isAmazonUkUrl(c.url) || isEbayUkUrl(c.url) || /^(amazon|ebay)/i.test(retailer)) return null;
+    var pct = (nw - now) / nw * 100;
+    if (pct < 30) return null;
+    return { pct: Math.floor(pct), newPrice: nw, retailer: retailer, checked: checked, url: u.toString() };
+  }
+
+  /* A used deal is only listed when its comparison holds. New deals are unaffected. */
+  function isListable(deal) {
+    if (!deal) return false;
+    if (deal.condition === "used") return !!usedCompare(deal);
+    return true;
+  }
+
+  function conditionLabel(deal) {
+    if (!deal) return "";
+    if (deal.condition === "new") return "New";
+    if (deal.condition === "used") return String(deal.condition_label || "").trim() || "Used";
+    return "";
+  }
 
   function displayRetailer(deal) {
     if (!deal) return "";
@@ -174,6 +217,10 @@
     ebayTrackedUrl: ebayTrackedUrl,
     amazonTrackedUrl: amazonTrackedUrl,
     trackedUrl: trackedUrl,
+    exactShareUrl: exactShareUrl,
+    usedCompare: usedCompare,
+    isListable: isListable,
+    conditionLabel: conditionLabel,
     hideAmazonPrice: hideAmazonPrice,
     showAmazonBadge: showAmazonBadge,
     displayRetailer: displayRetailer,

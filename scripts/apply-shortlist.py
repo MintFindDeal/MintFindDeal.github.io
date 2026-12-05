@@ -121,6 +121,10 @@ def as_item(row: dict, retailer: str, *, amazon: bool = False) -> dict:
     item["was_price_gbp"] = row.get("was_price_gbp")
     item["now_price_gbp"] = row.get("now_price_gbp")
     item["percent_off"] = row.get("percent_off")
+    # Used and refurbished rows carry a comparison with the same model new (see /how-we-price/#used).
+    for key in ("condition_label", "share_url", "used_compare"):
+        if row.get(key):
+            item[key] = row[key]
     if was_evidenced(row):
         item["ref_label"] = "Was"
         if row.get("ref_caption"):

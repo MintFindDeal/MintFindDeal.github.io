@@ -316,7 +316,9 @@
     var retailer = aff ? aff.displayRetailer(d) : (d.retailer || "");
     var title = d.title || "Deal";
     var ctaText = aff ? aff.ctaLabel(d) : "View deal";
-    var showCond = !!(aff && (aff.isEbayDeal(d) || amazon) && (d.condition === "new" || d.condition === "used"));
+    var uc = aff && d.condition === "used" ? aff.usedCompare(d) : null;
+    var showCond = !!(aff && (aff.isEbayDeal(d) || amazon || uc) && (d.condition === "new" || d.condition === "used"));
+    if (uc) badge = "-" + uc.pct + "%";
 
     var media = h("div", { class: "deal-media" });
     media.appendChild(h("span", { class: "deal-placeholder", text: retailer || "MintFind" }));
@@ -326,10 +328,18 @@
       media.appendChild(img);
     }
     if (badge) media.appendChild(h("span", { class: "deal-badge", "aria-hidden": "true", text: badge }));
-    if (showCond) media.appendChild(h("span", { class: "deal-cond", text: d.condition === "new" ? "New" : "Used" }));
+    if (showCond) media.appendChild(h("span", { class: "deal-cond", text: aff.conditionLabel(d) }));
 
     var priceEl = amazon
       ? h("p", { class: "deal-price-note", text: "The live price is on Amazon." })
+      : uc
+      ? h("div", { class: "deal-used" }, [
+          h("p", { class: "deal-prices" }, [
+            h("span", { class: "deal-now", text: sale || "—" }),
+            h("span", { class: "deal-save", text: "Save " + uc.pct + "% vs new" })
+          ]),
+          h("p", { class: "deal-newref", text: "New: " + price(uc.newPrice) + " at " + uc.retailer + ", checked " + uc.checked })
+        ])
       : h("p", { class: "deal-prices" }, [
           h("span", { class: "deal-now", text: sale || "—" }),
           orig && orig !== sale
@@ -387,6 +397,7 @@
         var added = 0;
         (list || []).forEach(function (d) {
           if (!d || !d.slug || present[d.slug]) return;
+          if (window.MintFindAffiliate && !window.MintFindAffiliate.isListable(d)) return;
           grid.appendChild(shortlistCard(d));
           present[d.slug] = 1;
           added += 1;

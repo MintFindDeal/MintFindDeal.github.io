@@ -54,7 +54,9 @@
     var retailer = aff ? aff.displayRetailer(d) : (d.retailer || "");
     var title = d.title || "Deal";
     var ctaText = aff ? aff.ctaLabel(d) : "View deal";
-    var showCond = !!(aff && (aff.isEbayDeal(d) || amazon) && (d.condition === "new" || d.condition === "used"));
+    var uc = aff && d.condition === "used" ? aff.usedCompare(d) : null;
+    var showCond = !!(aff && (aff.isEbayDeal(d) || amazon || uc) && (d.condition === "new" || d.condition === "used"));
+    if (uc) badge = "-" + uc.pct + "%";
 
     document.title = title + " — MintFind";
     var h1 = document.querySelector('meta[name="description"]');
@@ -67,24 +69,36 @@
       media.appendChild(img);
     }
     if (badge) media.appendChild(h("span", { class: "deal-badge", "aria-hidden": "true", text: badge }));
-    if (showCond) media.appendChild(h("span", { class: "deal-cond", text: d.condition === "new" ? "New" : "Used" }));
+    if (showCond) media.appendChild(h("span", { class: "deal-cond", text: aff.conditionLabel(d) }));
 
     var refLabel = d.ref_label || (rrp ? "RRP" : "Was");
     var previously = String(refLabel).toLowerCase() === "previously";
     var prices = h("p", { class: "deal-detail-prices" }, [
       h("span", { class: "deal-now", text: sale || "—" }),
-      orig && orig !== sale
+      uc ? h("span", { class: "deal-save", text: "Save " + uc.pct + "% vs new" }) : null,
+      !uc && orig && orig !== sale
         ? (rrp
             ? h("span", { class: "deal-rrp", text: "RRP " + orig })
             : previously
               ? h("span", { class: "deal-prev", text: "Previously " + orig })
               : h("s", { class: "deal-was" }, [h("span", { class: "visually-hidden", text: "Previous price " }), "Was " + orig]))
         : null,
-      badge ? h("span", { class: "deal-detail-mark", text: badge }) : null
+      !uc && badge ? h("span", { class: "deal-detail-mark", text: badge }) : null
     ]);
 
     var caption = null;
-    if (amazon) {
+    if (uc) {
+      caption = h("div", { class: "deal-used-detail" }, [
+        h("p", { class: "deal-newref" }, [
+          "New: " + money(uc.newPrice) + " at " + uc.retailer + ", checked " + uc.checked + ". ",
+          h("a", { href: uc.url, target: "_blank", rel: "noopener noreferrer", "aria-label": "See the new price at " + uc.retailer + ". Opens in a new tab." }, ["See the new price"])
+        ]),
+        h("p", { class: "deal-detail-caption" }, [
+          (d.condition_label ? d.condition_label + ". " : "Used or refurbished. ") + "The saving is against the same model sold new today, never an RRP. The seller\u2019s own price is not used. ",
+          h("a", { href: "/how-we-price/#used" }, ["How we price used deals"])
+        ])
+      ]);
+    } else if (amazon) {
       caption = h("p", { class: "deal-detail-caption" }, [
         "We do not show a fixed Amazon price here. We checked that this listing met the 30% rule when it was added. The price, stock and any comparison price on Amazon at the time you buy are the ones that apply. ",
         h("a", { href: "/how-we-price/#amazon" }, ["How Amazon deals are shown"])
@@ -176,7 +190,7 @@
       .then(function (res) { if (!res.ok) throw new Error("missing"); return res.json(); })
       .then(function (list) {
         var d = (list || []).filter(function (x) { return x && x.slug === slug; })[0];
-        if (!d) fail();
+        if (!d || (window.MintFindAffiliate && !window.MintFindAffiliate.isListable(d))) fail();
         else render(d);
       })
       .catch(function () { fail(); });
