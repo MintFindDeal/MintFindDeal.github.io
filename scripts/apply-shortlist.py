@@ -7,10 +7,55 @@ in js/affiliate.js at display time. Existing Dunelm rows are left untouched.
 Amazon now/was/percent figures are omitted from the public JSON, because
 Associates rules do not license hand-copied Amazon prices.
 
+Used and refurbished rows (condition: "used") are only listed when a
+used_compare object holds, as checked in js/affiliate.js:
+
+  used_compare: {
+    "new_price_gbp": 249.99,
+    "retailer": "Currys",
+    "url": "https://...",
+    "checked": "5 Dec 2026",
+    "delivery": 0
+  }
+
+- new_price_gbp: cheapest new price for the same model, in stock, same
+  specification (for example the same storage or size). Never an RRP,
+  and never Amazon or eBay.
+- retailer / url: a UK retailer we can link to, and the https URL of
+  that exact product page.
+- checked: date the new price was checked ("5 Dec 2026" or YYYY-MM-DD).
+- delivery: optional GBP. Omit this if the new price already includes
+  delivery. 0 means free or included.
+
+Also accepted on the used row itself:
+
+- postage: optional GBP. 0 means free postage. When present, it is
+  added to the used price before the 30% figure is worked out.
+- checked_at: date the used listing price was checked. If it is
+  missing, a date is read from the checked sentence where possible.
+  If either check date is more than 7 days old, the deal is hidden.
+- condition_label: seller's grade, for example "Good - Refurbished".
+  A hyphen with spaces is shown as an en dash (Good – Refurbished).
+- evidence: a dated record for our files, never shown on the site.
+  Suggested fields: checked_at, used_price_seen, new_price_seen, and
+  an optional screenshot path. Example:
+
+    "evidence": {
+      "checked_at": "2026-12-05",
+      "used_price_seen": 139.99,
+      "new_price_seen": 249.99,
+      "screenshot": "evidence/2026-12-05-example.jpg"
+    }
+
+The saving is (new total minus used total) / new total. Used total is
+now_price_gbp plus postage when postage is present. New total is
+new_price_gbp plus used_compare.delivery when delivery is present.
+
 Usage:
   python3 scripts/apply-shortlist.py
   python3 scripts/apply-shortlist.py /path/to/mintfind-deals
 """
+
 from __future__ import annotations
 
 import json
@@ -122,8 +167,11 @@ def as_item(row: dict, retailer: str, *, amazon: bool = False) -> dict:
     item["now_price_gbp"] = row.get("now_price_gbp")
     item["percent_off"] = row.get("percent_off")
     # Used and refurbished rows carry a comparison with the same model new (see /how-we-price/#used).
-    for key in ("condition_label", "share_url", "used_compare"):
-        if row.get(key):
+    # postage: optional GBP; 0 means free. Included in the 30% figure when present.
+    # checked_at: date the used listing price was checked ("5 Dec 2026" or YYYY-MM-DD).
+    # evidence: private record, never shown on the site (see the module docstring).
+    for key in ("condition_label", "share_url", "used_compare", "postage", "checked_at", "evidence"):
+        if row.get(key) is not None and row.get(key) != "":
             item[key] = row[key]
     if was_evidenced(row):
         item["ref_label"] = "Was"

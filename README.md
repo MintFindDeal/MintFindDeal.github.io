@@ -37,6 +37,10 @@ When Steven has approved a preview, and only then:
 - The current shortlist on the home page uses checked retailer prices and ordinary (non-affiliate) links. We do not invent deals or prices to fill a gap.
 - Worked examples of the 30% rule are labelled Example. They are not offers.
 
+## Used and refurbished shortlist rows
+
+A used deal is only listed when it is at least 30% below the same model sold new today, including postage when that is recorded. Both the used price and the new price must have been checked within 7 days, or the deal is hidden automatically. The fields, including a private `evidence` record that is never shown on the site, are documented in `scripts/apply-shortlist.py`. The comparison is applied in `js/affiliate.js`.
+
 ## Fonts
 
 Cormorant Garamond (wordmark and headings) and Inter (body) are licensed under the SIL Open Font License. See `fonts/OFL-CormorantGaramond.txt` and `fonts/OFL-Inter.txt`.

@@ -21,7 +21,27 @@
   }
   function mark(v) {
     var n = Number(v);
-    return isFinite(n) && n > 0 ? "-" + Math.round(n) + "%" : null;
+    if (!isFinite(n) || n <= 0) return null;
+    var pct = Math.round(n);
+    return { text: "\u2212" + pct + "%", label: pct + "% off" };
+  }
+  function badgeEl(spec) {
+    if (!spec) return null;
+    return h("span", { class: "deal-badge", "aria-label": spec.label, text: spec.text });
+  }
+  function postageEl(uc) {
+    if (!uc || uc.postage == null) return null;
+    return h("span", { class: "deal-postage", text: uc.postage === 0 ? "Free postage" : "+ " + money(uc.postage) + " postage" });
+  }
+  function usedRefEl(d, uc) {
+    var bits = ["New: " + money(uc.newPrice)];
+    if (uc.newDelivery != null && uc.newDelivery > 0) bits[0] += " + " + money(uc.newDelivery) + " delivery";
+    var who = String((d && d.retailer) || "Seller").trim() || "Seller";
+    return h("p", { class: "deal-newref" }, [
+      bits[0] + " at ",
+      h("a", { href: uc.url, target: "_blank", rel: "noopener noreferrer", "aria-label": "See the new price at " + uc.retailer + ". Opens in a new tab." }, [uc.retailer]),
+      ", checked " + uc.checked + ". " + who + " price checked " + uc.usedChecked + "."
+    ]);
   }
   function safeUrl(u) {
     try { var x = new URL(u); return x.protocol === "https:" || x.protocol === "http:"; } catch (e) { return false; }
@@ -56,7 +76,7 @@
     var ctaText = aff ? aff.ctaLabel(d) : "View deal";
     var uc = aff && d.condition === "used" ? aff.usedCompare(d) : null;
     var showCond = !!(aff && (aff.isEbayDeal(d) || amazon || uc) && (d.condition === "new" || d.condition === "used"));
-    if (uc) badge = "-" + uc.pct + "%";
+    if (uc) badge = { text: "\u2212" + uc.pct + "% vs new", label: uc.pct + "% off versus new" };
 
     document.title = title + " — MintFind";
     var h1 = document.querySelector('meta[name="description"]');
@@ -68,13 +88,14 @@
       img.addEventListener("error", function () { img.remove(); });
       media.appendChild(img);
     }
-    if (badge) media.appendChild(h("span", { class: "deal-badge", "aria-hidden": "true", text: badge }));
+    if (badge) media.appendChild(badgeEl(badge));
     if (showCond) media.appendChild(h("span", { class: "deal-cond", text: aff.conditionLabel(d) }));
 
     var refLabel = d.ref_label || (rrp ? "RRP" : "Was");
     var previously = String(refLabel).toLowerCase() === "previously";
     var prices = h("p", { class: "deal-detail-prices" }, [
       h("span", { class: "deal-now", text: sale || "—" }),
+      postageEl(uc),
       uc ? h("span", { class: "deal-save", text: "Save " + uc.pct + "% vs new" }) : null,
       !uc && orig && orig !== sale
         ? (rrp
@@ -83,18 +104,16 @@
               ? h("span", { class: "deal-prev", text: "Previously " + orig })
               : h("s", { class: "deal-was" }, [h("span", { class: "visually-hidden", text: "Previous price " }), "Was " + orig]))
         : null,
-      !uc && badge ? h("span", { class: "deal-detail-mark", text: badge }) : null
+      !uc && badge ? h("span", { class: "deal-detail-mark", text: badge.text }) : null
     ]);
 
     var caption = null;
     if (uc) {
+      var cond = aff.conditionLabel(d);
       caption = h("div", { class: "deal-used-detail" }, [
-        h("p", { class: "deal-newref" }, [
-          "New: " + money(uc.newPrice) + " at " + uc.retailer + ", checked " + uc.checked + ". ",
-          h("a", { href: uc.url, target: "_blank", rel: "noopener noreferrer", "aria-label": "See the new price at " + uc.retailer + ". Opens in a new tab." }, ["See the new price"])
-        ]),
+        usedRefEl(d, uc),
         h("p", { class: "deal-detail-caption" }, [
-          (d.condition_label ? d.condition_label + ". " : "Used or refurbished. ") + "The saving is against the same model sold new today, never an RRP. The seller\u2019s own price is not used. ",
+          (cond && cond !== "Used" ? cond + ". " : "Used or refurbished. ") + "The saving is against the same model sold new today, never an RRP. The seller\u2019s own price is not used. Postage is included in the percentage when it is shown. ",
           h("a", { href: "/how-we-price/#used" }, ["How we price used deals"])
         ])
       ]);
@@ -165,7 +184,7 @@
       h("h1", { class: "deal-detail-title", text: title }),
       pricesBlock,
       caption,
-      checked ? h("p", { class: "deal-detail-caption", text: checked }) : null,
+      !uc && checked ? h("p", { class: "deal-detail-caption", text: checked }) : null,
       retailer ? h("p", { class: "deal-detail-meta", text: retailer }) : null,
       d.sizes && d.sizes.length ? h("p", { class: "deal-detail-meta", text: d.sizes.join(" · ") }) : null,
       note,

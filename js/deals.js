@@ -59,7 +59,30 @@
   var gbp = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
   function amount(v) { if (v === null || v === undefined || v === "") return null; var n = Number(v); return isFinite(n) ? n : null; }
   function price(v) { var n = amount(v); return n === null ? null : gbp.format(n); }
-  function mark(v) { var n = amount(v); return n === null || n <= 0 ? null : "-" + Math.round(n) + "%"; }
+  function mark(v) {
+    var n = amount(v);
+    if (n === null || n <= 0) return null;
+    var pct = Math.round(n);
+    return { text: "\u2212" + pct + "%", label: pct + "% off" };
+  }
+  function badgeEl(spec) {
+    if (!spec) return null;
+    return h("span", { class: "deal-badge", "aria-label": spec.label, text: spec.text });
+  }
+  function postageEl(uc) {
+    if (!uc || uc.postage == null) return null;
+    return h("span", { class: "deal-postage", text: uc.postage === 0 ? "Free postage" : "+ " + price(uc.postage) + " postage" });
+  }
+  function usedRefEl(d, uc) {
+    var line = "New: " + price(uc.newPrice);
+    if (uc.newDelivery != null && uc.newDelivery > 0) line += " + " + price(uc.newDelivery) + " delivery";
+    var who = String((d && d.retailer) || "Seller").trim() || "Seller";
+    return h("p", { class: "deal-newref" }, [
+      line + " at ",
+      h("a", { href: uc.url, target: "_blank", rel: "noopener noreferrer", "aria-label": "See the new price at " + uc.retailer + ". Opens in a new tab." }, [uc.retailer]),
+      ", checked " + uc.checked + ". " + who + " price checked " + uc.usedChecked + "."
+    ]);
+  }
   function safeUrl(u) { try { var x = new URL(u); return x.protocol === "https:" || x.protocol === "http:"; } catch (e) { return false; } }
   function isTestUrl(u) { try { var h = new URL(u).hostname; return /(^|\.)example\.(com|org|net)$/.test(h); } catch (e) { return false; } }
   function sortSizes(list) {
@@ -129,7 +152,12 @@
   function enc(v) { return encodeURIComponent(v); }
   function cleanTerm(t) { return String(t || "").replace(/[^\p{L}\p{N} &'-]/gu, " ").replace(/'/g, "").replace(/\s+/g, " ").trim().slice(0, 60); }
   function realOnly(rows) {
-    return rows.filter(function (d) { return d && d.source !== "seed" && !(d.affiliate_url && isTestUrl(d.affiliate_url)); });
+    return rows.filter(function (d) {
+      if (!d || d.source === "seed") return false;
+      if (d.affiliate_url && isTestUrl(d.affiliate_url)) return false;
+      if (window.MintFindAffiliate && !window.MintFindAffiliate.isListable(d)) return false;
+      return true;
+    });
   }
   function buildQuery(s, page) {
     var q = ["select=*", "source=neq.seed"];
@@ -194,11 +222,13 @@
     var badge = amazon ? null : mark(deal.percent_off != null ? deal.percent_off : deal.discount_percent);
     var linkOk = href && safeUrl(href);
     /* "ebay" here is a listing-source value on a row, used only to pick the comparison-price label. It is not shown to visitors and is not a network claim. */
-    var origLabel = deal.source === "ebay" || deal.condition === "used" ? "Seller's original price" : "Retailer's original price";
+    var origLabel = deal.source === "ebay" ? "Seller's original price" : "Retailer's original price";
     var previously = String(deal.ref_label || "").toLowerCase() === "previously";
     var image = aff ? aff.imageUrl(deal) : deal.image_url;
     var retailer = aff ? aff.displayRetailer(deal) : (deal.retailer || "");
     var ctaText = aff ? aff.ctaLabel(deal) : "View deal";
+    var uc = aff && deal.condition === "used" ? aff.usedCompare(deal) : null;
+    if (uc) badge = { text: "\u2212" + uc.pct + "% vs new", label: uc.pct + "% off versus new" };
 
     var media = h("div", { class: "deal-media" });
     var fallback = h("span", { class: "deal-fallback", "aria-hidden": "true", text: String(deal.brand || deal.title || "M").slice(0, 1).toUpperCase() });
@@ -208,8 +238,8 @@
       img.addEventListener("error", function () { img.remove(); });
       media.appendChild(img);
     }
-    if (badge) media.appendChild(h("span", { class: "deal-badge", text: badge, "aria-hidden": "true" }));
-    if (deal.condition === "new" || deal.condition === "used") media.appendChild(h("span", { class: "deal-cond", text: deal.condition === "new" ? "New" : "Used" }));
+    if (badge) media.appendChild(badgeEl(badge));
+    if (deal.condition === "new" || deal.condition === "used") media.appendChild(h("span", { class: "deal-cond", text: aff && aff.conditionLabel(deal) ? aff.conditionLabel(deal) : (deal.condition === "new" ? "New" : "Used") }));
 
     var saved = favs.has(deal.id);
     var heart = h("button", { class: "heart", type: "button", "aria-pressed": saved ? "true" : "false", "aria-label": (saved ? "Remove from saved: " : "Save: ") + deal.title }, [heartSvg()]);
@@ -226,6 +256,14 @@
 
     var prices = amazon
       ? h("p", { class: "deal-price-note", text: "The live price is on Amazon." })
+      : uc
+      ? h("div", { class: "deal-used" }, [
+          h("p", { class: "deal-prices" }, [
+            h("span", { class: "deal-now" }, [sale || "—"]),
+            postageEl(uc),
+            h("span", { class: "deal-save", text: "Save " + uc.pct + "% vs new" })
+          ])
+        ])
       : h("p", { class: "deal-prices" }, [
           h("span", { class: "deal-now" }, [sale || "—"]),
           orig && orig !== sale
@@ -239,18 +277,27 @@
       ? outbound({ href: href, class: "view-deal" + (amazon ? " view-deal-wide" : ""), "aria-label": "Ad. " + (amazon ? ctaText + ": " + deal.title + ". Opens in a new tab." : ctaText + " on the seller's site: " + deal.title + ". Opens in a new tab.") }, [ctaText])
       : h("span", { class: "view-deal", "aria-disabled": "true" }, ["Unavailable"]);
 
-    var hit = h("a", { class: "deal-hit", href: detailHref }, [
-      media,
-      h("div", { class: "deal-copy" }, [
-        deal.brand ? h("span", { class: "deal-brand", text: deal.brand }) : null,
-        h("h3", { class: "deal-title" }, [deal.title]),
-        prices,
-        metaBits.length ? h("p", { class: "deal-meta", text: metaBits.join("  ·  ") }) : null
-      ])
+    var heading = h("div", { class: "deal-copy" }, [
+      deal.brand ? h("span", { class: "deal-brand", text: deal.brand }) : null,
+      h("h3", { class: "deal-title" }, [deal.title])
     ]);
+    var details = h("div", { class: uc ? "deal-copy deal-copy-under" : "deal-copy" }, [
+      prices,
+      uc ? usedRefEl(deal, uc) : null,
+      metaBits.length ? h("p", { class: "deal-meta", text: metaBits.join("  ·  ") }) : null
+    ]);
+    var hit = h("a", { class: "deal-hit", href: detailHref }, uc
+      ? [media, heading]
+      : [media, h("div", { class: "deal-copy" }, [
+          deal.brand ? h("span", { class: "deal-brand", text: deal.brand }) : null,
+          h("h3", { class: "deal-title" }, [deal.title]),
+          prices,
+          metaBits.length ? h("p", { class: "deal-meta", text: metaBits.join("  ·  ") }) : null
+        ])]);
 
     return h("li", { class: "deal-card" }, [
       hit, heart,
+      uc ? details : null,
       h("div", { class: "deal-cta" }, [cta, linkOk ? h("span", { class: "ad-tag", title: "Affiliate link. We may earn a commission from some retailers if you buy." }, ["Ad"]) : null])
     ]);
   }
@@ -318,7 +365,7 @@
     var ctaText = aff ? aff.ctaLabel(d) : "View deal";
     var uc = aff && d.condition === "used" ? aff.usedCompare(d) : null;
     var showCond = !!(aff && (aff.isEbayDeal(d) || amazon || uc) && (d.condition === "new" || d.condition === "used"));
-    if (uc) badge = "-" + uc.pct + "%";
+    if (uc) badge = { text: "\u2212" + uc.pct + "% vs new", label: uc.pct + "% off versus new" };
 
     var media = h("div", { class: "deal-media" });
     media.appendChild(h("span", { class: "deal-placeholder", text: retailer || "MintFind" }));
@@ -327,7 +374,7 @@
       img.addEventListener("error", function () { img.remove(); });
       media.appendChild(img);
     }
-    if (badge) media.appendChild(h("span", { class: "deal-badge", "aria-hidden": "true", text: badge }));
+    if (badge) media.appendChild(badgeEl(badge));
     if (showCond) media.appendChild(h("span", { class: "deal-cond", text: aff.conditionLabel(d) }));
 
     var priceEl = amazon
@@ -336,9 +383,9 @@
       ? h("div", { class: "deal-used" }, [
           h("p", { class: "deal-prices" }, [
             h("span", { class: "deal-now", text: sale || "—" }),
+            postageEl(uc),
             h("span", { class: "deal-save", text: "Save " + uc.pct + "% vs new" })
-          ]),
-          h("p", { class: "deal-newref", text: "New: " + price(uc.newPrice) + " at " + uc.retailer + ", checked " + uc.checked })
+          ])
         ])
       : h("p", { class: "deal-prices" }, [
           h("span", { class: "deal-now", text: sale || "—" }),
@@ -361,16 +408,27 @@
         }, [ctaText])
       : h("span", { class: "view-deal", "aria-disabled": "true" }, ["Unavailable"]);
 
+    /* A used card has a retailer link in the comparison line, so that line cannot
+       sit inside deal-hit. The image and title still lead to the deal page. */
+    var heading = h("div", { class: "deal-copy" }, [
+      d.brand ? h("span", { class: "deal-brand", text: d.brand }) : null,
+      h("h3", { class: "deal-title" }, [title])
+    ]);
+    var details = h("div", { class: uc ? "deal-copy deal-copy-under" : "deal-copy" }, [
+      priceEl,
+      uc ? usedRefEl(d, uc) : null,
+      retailer ? h("p", { class: "deal-meta", text: retailer }) : null
+    ]);
+    var hitKids = uc ? [media, heading] : [media, h("div", { class: "deal-copy" }, [
+      d.brand ? h("span", { class: "deal-brand", text: d.brand }) : null,
+      h("h3", { class: "deal-title" }, [title]),
+      priceEl,
+      retailer ? h("p", { class: "deal-meta", text: retailer }) : null
+    ])];
+
     return h("li", { class: "deal-card" }, [
-      h("a", { class: "deal-hit", href: "/deal/?s=" + encodeURIComponent(d.slug) }, [
-        media,
-        h("div", { class: "deal-copy" }, [
-          d.brand ? h("span", { class: "deal-brand", text: d.brand }) : null,
-          h("h3", { class: "deal-title" }, [title]),
-          priceEl,
-          retailer ? h("p", { class: "deal-meta", text: retailer }) : null
-        ])
-      ]),
+      h("a", { class: "deal-hit", href: "/deal/?s=" + encodeURIComponent(d.slug) }, hitKids),
+      uc ? details : null,
       h("div", { class: "deal-cta" }, [
         cta,
         affiliate ? h("span", { class: "ad-tag", title: "Affiliate link. We may earn a commission from some retailers if you buy." }, ["Ad"]) : null

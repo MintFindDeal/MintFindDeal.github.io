@@ -140,37 +140,113 @@
   function hideAmazonPrice() { return true; }
   function showAmazonBadge() { return false; }
 
+  /* Parse a calendar date from "5 Dec 2026", "5 December 2026", or YYYY-MM-DD.
+     Returns a local Date at midnight, or null. */
+  var MONTH_INDEX = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+  var MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  var USED_MAX_AGE_DAYS = 7;
+
+  function parseDay(value) {
+    if (value == null || value === "") return null;
+    var s = String(value).trim();
+    var iso = s.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
+    if (iso) {
+      var y = Number(iso[1]), m = Number(iso[2]) - 1, d = Number(iso[3]);
+      var dt = new Date(y, m, d);
+      return (dt.getFullYear() === y && dt.getMonth() === m && dt.getDate() === d) ? dt : null;
+    }
+    var named = s.match(/\b(\d{1,2})\s+([A-Za-z]+)\.?\s+(\d{4})\b/);
+    if (named) {
+      var mon = MONTH_INDEX[named[2].toLowerCase().slice(0, 3)];
+      if (mon == null) return null;
+      var day = Number(named[1]), year = Number(named[3]);
+      var date = new Date(year, mon, day);
+      return (date.getFullYear() === year && date.getMonth() === mon && date.getDate() === day) ? date : null;
+    }
+    return null;
+  }
+
+  function formatDay(date) {
+    return date.getDate() + " " + MONTH_SHORT[date.getMonth()] + " " + date.getFullYear();
+  }
+
+  function ageInDays(date, now) {
+    now = now || new Date();
+    var a = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    var b = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+    return Math.round((a - b) / 86400000);
+  }
+
+  function isFreshCheck(date, now) {
+    if (!date) return false;
+    var age = ageInDays(date, now);
+    return age >= 0 && age <= USED_MAX_AGE_DAYS;
+  }
+
+  function optionalMoney(value) {
+    if (value === null || value === undefined || value === "") return null;
+    var n = Number(value);
+    return isFinite(n) && n >= 0 ? n : undefined;
+  }
+
   /* Used and refurbished deals are compared with what the same model costs new today at a
      linkable UK retailer (never an RRP, never Amazon, never eBay). The saving is worked out
-     here from the two prices, not read from the file, and a deal below 30% is rejected.
+     here from the two totals, not read from the file, and a deal below 30% is rejected.
+     Postage on the used item is added when a postage field is present (0 means free).
+     The new price is taken as including delivery unless used_compare.delivery is set.
+     A deal is also rejected when either check date is missing or more than 7 days old.
      Returns null when the comparison is missing or does not hold. */
-  function usedCompare(deal) {
+  function usedCompare(deal, now) {
     var c = deal && deal.used_compare;
     if (!c || typeof c !== "object") return null;
-    var now = Number(deal.now_price_gbp);
-    var nw = Number(c.new_price_gbp);
+    var usedPrice = Number(deal.now_price_gbp);
+    var newPrice = Number(c.new_price_gbp);
     var retailer = String(c.retailer || "").trim();
-    var checked = String(c.checked || "").trim();
     var u = asUrl(c.url);
-    if (!isFinite(now) || !isFinite(nw) || now <= 0 || nw <= 0 || now >= nw) return null;
-    if (!retailer || !checked || !u || u.protocol !== "https:") return null;
+    var postage = optionalMoney(deal.postage);
+    var delivery = optionalMoney(c.delivery);
+    if (postage === undefined || delivery === undefined) return null;
+    if (!isFinite(usedPrice) || !isFinite(newPrice) || usedPrice <= 0 || newPrice <= 0) return null;
+    if (!retailer || !u || u.protocol !== "https:") return null;
     if (isAmazonUkUrl(c.url) || isEbayUkUrl(c.url) || /^(amazon|ebay)/i.test(retailer)) return null;
-    var pct = (nw - now) / nw * 100;
+    var usedTotal = usedPrice + (postage == null ? 0 : postage);
+    var newTotal = newPrice + (delivery == null ? 0 : delivery);
+    if (usedTotal >= newTotal) return null;
+    var newChecked = parseDay(c.checked);
+    var usedChecked = parseDay(deal.checked_at || deal.checked);
+    if (!isFreshCheck(newChecked, now) || !isFreshCheck(usedChecked, now)) return null;
+    var pct = (newTotal - usedTotal) / newTotal * 100;
     if (pct < 30) return null;
-    return { pct: Math.floor(pct), newPrice: nw, retailer: retailer, checked: checked, url: u.toString() };
+    return {
+      pct: Math.floor(pct),
+      newPrice: newPrice,
+      newDelivery: delivery,
+      newTotal: newTotal,
+      usedPrice: usedPrice,
+      postage: postage,
+      usedTotal: usedTotal,
+      retailer: retailer,
+      checked: formatDay(newChecked),
+      usedChecked: formatDay(usedChecked),
+      url: u.toString()
+    };
   }
 
   /* A used deal is only listed when its comparison holds. New deals are unaffected. */
-  function isListable(deal) {
+  function isListable(deal, now) {
     if (!deal) return false;
-    if (deal.condition === "used") return !!usedCompare(deal);
+    if (deal.condition === "used") return !!usedCompare(deal, now);
     return true;
   }
 
+  /* Show "Good – Refurbished" with an en dash, even if the file uses a hyphen-minus. */
   function conditionLabel(deal) {
     if (!deal) return "";
     if (deal.condition === "new") return "New";
-    if (deal.condition === "used") return String(deal.condition_label || "").trim() || "Used";
+    if (deal.condition === "used") {
+      var label = String(deal.condition_label || "").trim() || "Used";
+      return label.replace(/\s+-\s+/g, " \u2013 ");
+    }
     return "";
   }
 
