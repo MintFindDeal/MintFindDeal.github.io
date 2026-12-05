@@ -155,10 +155,14 @@
   }
   function enc(v) { return encodeURIComponent(v); }
   function cleanTerm(t) { return String(t || "").replace(/[^\p{L}\p{N} &'-]/gu, " ").replace(/'/g, "").replace(/\s+/g, " ").trim().slice(0, 60); }
+  /* Rows are shaped like items.json entries (js/live-deals.js), so the used-versus-new
+     totals, Amazon rules and the 7-day check work the same everywhere. */
   function realOnly(rows) {
-    return rows.filter(function (d) {
+    var live = window.MintFindLive;
+    return rows.map(function (d) { return live ? live.fromRow(d) : d; }).filter(function (d) {
       if (!d || d.source === "seed") return false;
       if (d.affiliate_url && isTestUrl(d.affiliate_url)) return false;
+      if (live) return live.isShowable(d);
       if (window.MintFindAffiliate && !window.MintFindAffiliate.isListable(d)) return false;
       return true;
     });
@@ -211,9 +215,9 @@
   }
 
   /* ---- Cards ---- */
-  function outbound(attrs, kids, extraClass) {
+  function outbound(attrs, kids, affiliate) {
     attrs = attrs || {};
-    attrs.rel = "sponsored nofollow noopener noreferrer";
+    attrs.rel = affiliate === false ? "noopener noreferrer" : "sponsored nofollow noopener noreferrer";
     attrs.target = "_blank";
     return h("a", attrs, kids);
   }
@@ -277,8 +281,9 @@
             : null
         ]);
     var detailHref = deal.slug ? "/deal/?s=" + encodeURIComponent(deal.slug) : "/deal/?id=" + encodeURIComponent(deal.id);
+    var isAd = aff ? aff.isAffiliateDeal(deal) : true;
     var cta = linkOk
-      ? outbound({ href: href, class: "view-deal" + (amazon ? " view-deal-wide" : ""), "aria-label": "Ad. " + (amazon ? ctaText + ": " + deal.title + ". Opens in a new tab." : ctaText + " on the seller's site: " + deal.title + ". Opens in a new tab.") }, [ctaText])
+      ? outbound({ href: href, class: "view-deal" + (amazon ? " view-deal-wide" : ""), "aria-label": (isAd ? "Ad. " : "") + (amazon ? ctaText + ": " + deal.title + ". Opens in a new tab." : ctaText + " on the seller's site: " + deal.title + ". Opens in a new tab.") }, [ctaText], isAd)
       : h("span", { class: "view-deal", "aria-disabled": "true" }, ["Unavailable"]);
 
     var heading = h("div", { class: "deal-copy" }, [
@@ -302,7 +307,7 @@
     return h("li", { class: "deal-card" }, [
       hit, heart,
       uc ? details : null,
-      h("div", { class: "deal-cta" }, [cta, linkOk ? h("span", { class: "ad-tag", title: "Affiliate link. We may earn a commission from some retailers if you buy." }, ["Ad"]) : null])
+      h("div", { class: "deal-cta" }, [cta, linkOk && isAd ? h("span", { class: "ad-tag", title: "Affiliate link. We may earn a commission from some retailers if you buy." }, ["Ad"]) : null])
     ]);
   }
   function adNote() {
@@ -349,9 +354,8 @@
   }
 
 
-  /* ================= Home: append extra shortlist cards from items.json =================
-     The two Dunelm cards stay in the static HTML. This only adds any later eBay or
-     Amazon rows (plain URLs; tracking is applied at display time). */
+  /* ================= Home: shortlist cards =================
+     Plain URLs are stored; tracking is applied at display time (js/affiliate.js). */
   function shortlistCard(d) {
     var aff = window.MintFindAffiliate;
     var amazon = !!(aff && aff.isAmazonDeal(d));
@@ -431,7 +435,7 @@
     ])];
 
     return h("li", { class: "deal-card" }, [
-      h("a", { class: "deal-hit", href: "/deal/?s=" + encodeURIComponent(d.slug) }, hitKids),
+      h("a", { class: "deal-hit", href: d.slug ? "/deal/?s=" + encodeURIComponent(d.slug) : "/deal/?id=" + encodeURIComponent(d.id) }, hitKids),
       uc ? details : null,
       h("div", { class: "deal-cta" }, [
         cta,
@@ -446,30 +450,33 @@
     return w + (n === 1 ? " deal" : " deals") + " of at least 30% off.";
   }
 
-  function enhanceShortlist() {
+  /* The home shortlist comes from the live deals list (js/live-deals.js), or from
+     items.json if the deals service cannot be reached. The cards written in the HTML
+     are only for visitors without JavaScript. */
+  function renderShortlist() {
     var grid = document.querySelector(".shortlist-grid");
-    if (!grid) return;
-    fetch("/assets/shortlist/items.json", { headers: { Accept: "application/json" } })
-      .then(function (res) { if (!res.ok) throw new Error("missing"); return res.json(); })
-      .then(function (list) {
-        var present = {};
-        grid.querySelectorAll('a.deal-hit[href*="/deal/?s="]').forEach(function (a) {
-          try { present[new URL(a.getAttribute("href"), location.origin).searchParams.get("s") || ""] = 1; } catch (e) {}
-        });
-        var added = 0;
-        (list || []).forEach(function (d) {
-          if (!d || !d.slug || present[d.slug]) return;
-          if (window.MintFindAffiliate && !window.MintFindAffiliate.isListable(d)) return;
-          grid.appendChild(shortlistCard(d));
-          present[d.slug] = 1;
-          added += 1;
-        });
-        var heading = document.getElementById("shortlist-heading");
-        if (heading && added) heading.textContent = countPhrase(grid.querySelectorAll(".deal-card").length);
-      })
-      .catch(function () { /* leave the static Dunelm cards as they are */ });
+    if (!grid || !window.MintFindLive) return;
+    var heading = document.getElementById("shortlist-heading");
+    var note = document.querySelector("#shortlist .price-check-note");
+    window.MintFindLive.loadShortlist(12).then(function (r) {
+      grid.setAttribute("data-source", r.from);
+      clear(grid);
+      if (!r.rows.length) {
+        grid.appendChild(emptyState({
+          title: "New deals are on their way",
+          body: "Every deal here has its price checked within the last 7 days. Nothing has passed that check just now, and we do not invent deals to fill a gap.",
+          actions: [{ label: "How we price", href: "/how-we-price/", ghost: true }]
+        }));
+        if (heading) heading.textContent = "Deals of at least 30% off.";
+        if (note) note.textContent = "Checked within the last 7 days, or not shown.";
+        return;
+      }
+      r.rows.forEach(function (d) { grid.appendChild(shortlistCard(d)); });
+      if (heading) heading.textContent = countPhrase(r.rows.length);
+      if (note) note.textContent = window.MintFindLive.checkedRangeText(r.rows) || note.textContent;
+    }, function () { /* leave the cards written in the HTML */ });
   }
-  enhanceShortlist();
+  renderShortlist();
 
 
   /* ================= Browse page ================= */

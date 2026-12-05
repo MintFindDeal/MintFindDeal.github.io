@@ -41,6 +41,14 @@ When Steven has approved a preview, and only then:
 
 A used deal is only listed when it is at least 30% below the same model sold new today, including postage when that is recorded, and including any eBay Buyer Protection fee on used items from private eBay sellers. Both the used price and the new price must have been checked within 7 days, or the deal is hidden automatically. The fields, including a private `evidence` record that is never shown on the site, are documented in `scripts/apply-shortlist.py`. The comparison is applied in `js/affiliate.js`.
 
+## Live deals (Supabase)
+
+The home shortlist, deal pages and the browse page read the public `deals` table in Supabase with the read-only anon key in `js/config.js`. The database rule (see `supabase/migrations/`) only lets visitors see deals that are published, not expired, and checked within the last 7 days. `js/live-deals.js` turns each row into the same shape as `items.json`, so the rules in `js/affiliate.js` (tracked links, Amazon cards, used-versus-new totals) apply unchanged. If Supabase cannot be reached, the home page and deal pages use `assets/shortlist/items.json`, with the same 7-day rule.
+
+- Copy `items.json` into Supabase: `node scripts/seed-supabase.mjs` prints SQL to paste into the Supabase SQL editor.
+- Scheduled checks: `.github/workflows/deal-checks.yml` runs `scripts/deals-health.mjs` every 6 hours once it is switched on. It does nothing until the repository variable `MINTFIND_CHECKS_ENABLED` is `true`.
+- What to renew and what to do when an alert arrives: `docs/MAINTENANCE.md`.
+
 ## Fonts
 
 Cormorant Garamond (wordmark and headings) and Inter (body) are licensed under the SIL Open Font License. See `fonts/OFL-CormorantGaramond.txt` and `fonts/OFL-Inter.txt`.

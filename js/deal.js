@@ -11,7 +11,6 @@
   var params = new URLSearchParams(window.location.search);
   var slug = params.get("s");
   var id = params.get("id");
-  var cfg = window.MINTFIND_CONFIG || {};
   var gbp = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
 
   function money(v) {
@@ -208,32 +207,12 @@
     );
   }
 
-  if (slug) {
-    fetch("/assets/shortlist/items.json", { headers: { Accept: "application/json" } })
-      .then(function (res) { if (!res.ok) throw new Error("missing"); return res.json(); })
-      .then(function (list) {
-        var d = (list || []).filter(function (x) { return x && x.slug === slug; })[0];
-        if (!d || (window.MintFindAffiliate && !window.MintFindAffiliate.isListable(d))) fail();
-        else render(d);
-      })
-      .catch(function () { fail(); });
-    return;
-  }
-
-  if (id && cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY) {
-    fetch(cfg.SUPABASE_URL + "/rest/v1/deals?id=eq." + encodeURIComponent(id) + "&select=*&source=neq.seed", {
-      headers: {
-        apikey: cfg.SUPABASE_ANON_KEY,
-        Authorization: "Bearer " + cfg.SUPABASE_ANON_KEY,
-        Accept: "application/json"
-      }
-    })
-      .then(function (res) { if (!res.ok) throw new Error("missing"); return res.json(); })
-      .then(function (rows) {
-        var d = (rows || [])[0];
-        if (!d) fail();
-        else render(d);
-      })
+  /* Live deals list first (js/live-deals.js). items.json is only read if the deals
+     service cannot be reached. Hidden, expired or stale deals are not shown. */
+  var live = window.MintFindLive;
+  if (live && (slug || id)) {
+    live.loadOne(slug ? "slug" : "id", slug || id)
+      .then(function (r) { if (r.deal) render(r.deal); else fail(); })
       .catch(function () { fail(); });
     return;
   }

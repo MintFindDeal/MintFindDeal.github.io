@@ -1,0 +1,82 @@
+# MintFind deal checks. Runs on GitHub's computers, not on the box.
+#
+# Nothing runs until both of these are set in the repository settings
+# (Settings > Secrets and variables > Actions):
+#   Secrets:   SUPABASE_URL, SUPABASE_SECRET_KEY
+#   Variables: MINTFIND_CHECKS_ENABLED = true
+# Later, when the eBay and Awin importer (scripts/import-deals.mjs) is added:
+#   Variables: MINTFIND_IMPORT_ENABLED = true, EXPECT_DAILY_DEALS = true
+#
+# Alerts: if any step fails, GitHub emails the account that last changed the
+# schedule below (Settings > Notifications > Actions must be on, with email,
+# and that account's notification email should be mintfinddeals@gmail.com).
+# No other email service is used.
+
+name: Deal checks
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"   # every 6 hours, at 17 minutes past (UTC)
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Report only, change nothing"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deal-checks
+  cancel-in-progress: false
+
+jobs:
+  import:
+    name: Import deals
+    if: vars.MINTFIND_CHECKS_ENABLED == 'true' && vars.MINTFIND_IMPORT_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Import from eBay and Awin
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          EBAY_CLIENT_ID: ${{ secrets.EBAY_CLIENT_ID }}
+          EBAY_CLIENT_SECRET: ${{ secrets.EBAY_CLIENT_SECRET }}
+          AWIN_API_TOKEN: ${{ secrets.AWIN_API_TOKEN }}
+          AWIN_PUBLISHER_ID: ${{ secrets.AWIN_PUBLISHER_ID }}
+        run: |
+          if [ ! -f scripts/import-deals.mjs ]; then
+            echo "::error::MINTFIND_IMPORT_ENABLED is true but scripts/import-deals.mjs is missing."
+            exit 1
+          fi
+          node scripts/import-deals.mjs
+
+  checks:
+    name: Expire stale deals and check for problems
+    needs: import
+    if: always() && vars.MINTFIND_CHECKS_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Run checks
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          EXPECT_DAILY_DEALS: ${{ vars.EXPECT_DAILY_DEALS }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
+        run: node scripts/deals-health.mjs
+      - name: Fail if the import failed
+        if: needs.import.result == 'failure'
+        run: |
+          echo "::error::The import job failed. Open the Import deals job above for the reason."
+          exit 1

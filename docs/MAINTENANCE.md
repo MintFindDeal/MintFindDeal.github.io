@@ -1,0 +1,92 @@
+# MintFind maintenance checklist
+
+This is the list of things that keep MintFind running once it is set up, and what to do when something goes wrong. It is written so that nobody has to change the website or the app day to day.
+
+Never paste a password, key or token into this file, an email, a chat or a screenshot. Keys live only in the places named below (GitHub secrets, Supabase, Expo, the eBay and Awin dashboards). If one is ever shown by mistake, make a new one and delete the old one.
+
+Note: this repository is public and is also the website, so this file can be read at mintfind.co.uk/docs/MAINTENANCE.md. Keep it free of anything private.
+
+## How it works, in one minute
+
+- **The website** is plain files on GitHub Pages (repository `MintFindDeal/MintFindDeal.github.io`, domain `mintfind.co.uk`).
+- **The deals** live in one Supabase table (`deals`, project `lgnfmrfynbicpwgypmfm`). The website and the app both read it.
+- **The database decides what visitors see.** A deal is only shown when it is published, has not expired, and its price was checked in the last 7 days. A used deal also needs its new-price comparison checked in the last 7 days. Anything older disappears by itself, even if every scheduled job stops.
+- **If Supabase cannot be reached**, the home page and deal pages fall back to `assets/shortlist/items.json`, with the same 7-day rule. If nothing passes, the page says new deals are on their way. It never shows made-up deals.
+- **Scheduled checks** run on GitHub's computers every 6 hours (`.github/workflows/deal-checks.yml`). They expire stale deals, unpublish deals whose shop page has gone (404 or 410), and raise an alert when something is wrong.
+- **Alerts** are GitHub's own failure emails. No other email service is used.
+
+## Every week (5 minutes)
+
+- [ ] Open the home page on your phone. Check there are deals and the "Prices checked" date is within the last week.
+- [ ] Open GitHub > the repository > **Actions** > **Deal checks**. The latest runs should have green ticks.
+
+## Every month
+
+- [ ] Look at the Supabase dashboard for the project: no warnings about the free plan, storage or the project being paused.
+- [ ] In GitHub, check that **Deal checks** is not marked "disabled". GitHub turns off scheduled jobs in a public repository after 60 days with no commits. It emails a warning first. If it happens, open the workflow and press **Enable workflow**.
+- [ ] Check the Amazon Associates, eBay Partner Network and Awin dashboards for messages or policy notices.
+
+## Every year
+
+| When | What | What to do |
+| --- | --- | --- |
+| Before the domain's renewal date | `mintfind.co.uk` domain | Log in at the company the domain was bought from. Turn on auto-renew and check the card on file. Write the renewal date here: ____ |
+| Each year, by 31 August | **Google Play target API** | Google requires every new app and update to target a recent Android version. From 31 August 2026 that is Android 16 (API level 36); it moves up each year. Rebuild the app with the latest Expo SDK, check the target in the build, upload the new AAB to a closed test, then release. An app that is not updated slowly stops showing to new users on newer phones. Google sometimes offers an extension in Play Console (Policy status page). |
+| Renewal date of the Apple Developer Program | Apple account | The yearly fee must be paid or the iOS app is removed from the App Store. Write the date here: ____ |
+| Once a year | Google Play account | Sign in to Play Console so the account stays active, and answer any identity or contact checks. |
+| Once a year | GitHub account | Check the email address and two-factor sign-in still work. |
+
+## Keys and tokens
+
+Where each key is kept, and when it needs attention. Values are never written here.
+
+| Key | Where it is stored | Expires? | What to do |
+| --- | --- | --- | --- |
+| Supabase anon (public) key | `js/config.js` and the app | The current key runs to November 2036 | Nothing for now. It can only read live deals. If Supabase retires legacy keys, switch both the site and the app to the new publishable key. |
+| Supabase secret key (or service_role key) | GitHub > Settings > Secrets and variables > Actions > `SUPABASE_SECRET_KEY` | No fixed expiry | Never put it in the website, the app or any file. If it may have leaked, make a new one in Supabase > Project Settings > API Keys, update the GitHub secret, then delete the old one. |
+| eBay developer keys (client ID and secret) | GitHub secrets `EBAY_CLIENT_ID`, `EBAY_CLIENT_SECRET` | The keys do not expire. The short-lived access token is fetched fresh on each run. | eBay can switch keys off if the account-deletion notification setting is not kept up in the eBay developer portal (Alerts and notifications). Check there if eBay imports start failing. |
+| Awin API token and publisher ID | GitHub secrets `AWIN_API_TOKEN`, `AWIN_PUBLISHER_ID` | Valid until you make a new one | If you make a new token in Awin, update the GitHub secret the same day. |
+| `EXPO_TOKEN` | Expo account and wherever app builds run | Depends on how it was made; Expo tokens can be set with no expiry | If builds fail with an authentication error, make a new robot token in Expo and replace the old one. |
+| GitHub access used by build helpers | GitHub > Settings > Developer settings | Fine-grained tokens have an end date | Note the end date here: ____. Make a new one a week before. |
+
+## Amazon Associates: 3 sales in 180 days
+
+Amazon closes a new Associates account unless it makes **3 qualifying sales within 180 days** of approval. Write the approval date here: ____. The deadline is 180 days later: ____.
+
+- If the deadline is close and there are fewer than 3 sales, the account will be closed. You can apply again later.
+- Until then, Amazon deals on MintFind show no price and no image, only "See today's price on Amazon" with the `mintfind-21` tag. That is on purpose: Amazon only allows prices from its own data feeds.
+
+## Turning on the scheduled checks (one time)
+
+In the GitHub repository, **Settings > Secrets and variables > Actions**:
+
+1. **Secrets**: add `SUPABASE_URL` (`https://lgnfmrfynbicpwgypmfm.supabase.co`) and `SUPABASE_SECRET_KEY`.
+2. **Variables**: add `MINTFIND_CHECKS_ENABLED` = `true`.
+3. Open **Actions > Deal checks > Run workflow** once, with "Report only" ticked, and check it goes green.
+4. **Settings > Notifications** (your own GitHub settings, not the repository's): under **Actions**, tick **Email** and **Only notify for failed workflows**. Make sure the GitHub account's notification email is `mintfinddeals@gmail.com`.
+
+GitHub sends scheduled-run emails to the account that last changed the schedule line in the workflow file (or last re-enabled it). If that was a helper account, press **Disable workflow** then **Enable workflow** while signed in as MintFindDeal, so the emails come to you.
+
+When the eBay and Awin importer is added (`scripts/import-deals.mjs`), also add the eBay and Awin secrets, then set `MINTFIND_IMPORT_ENABLED` = `true` and `EXPECT_DAILY_DEALS` = `true`.
+
+## When an alert arrives
+
+The email comes from GitHub and says **"Run failed: Deal checks"**. Open it, then open the failed run. The summary at the top lists the problem in plain words.
+
+| The run says | What it means | What to do |
+| --- | --- | --- |
+| "No deals were added or re-checked in the last 24 hours" | The importer ran but found nothing, or did not run | Open the **Import deals** job. If it says 401 or 403, an eBay or Awin key has stopped working: check the dashboard, then update the GitHub secret. If it found no deals that pass the 30% rule, nothing needs fixing; it will pick up again. |
+| "The site has no deals to show" | Every deal is older than 7 days or expired | Same as above. The site is showing an honest "new deals are on their way" message meanwhile. |
+| "The import job failed" | The importer crashed | Open the **Import deals** job and read the last red lines. Most often a key has expired or eBay or Awin had an outage. Run it again from the Actions tab once fixed. |
+| "Step ... failed: ... answered 401" | The Supabase secret key is wrong or was replaced | Make a new secret key in Supabase and update `SUPABASE_SECRET_KEY`. |
+| "Step ... failed: ... fetch failed" or "answered 5xx" | Supabase was down or paused | Open the Supabase dashboard. If the project is paused, press **Restore**. Otherwise wait an hour; the next run will tell you if it has cleared. |
+| "MINTFIND_IMPORT_ENABLED is true but scripts/import-deals.mjs is missing" | The importer switch was turned on early | Set `MINTFIND_IMPORT_ENABLED` back to `false` until the importer is added. |
+
+To stop all scheduled checks at once, set `MINTFIND_CHECKS_ENABLED` to `false`. Visitors are still protected: the database hides stale deals by itself.
+
+## Adding or fixing a deal by hand
+
+- Small fixes (for example a wrong title): edit the row in Supabase > Table Editor > `deals`. The site shows the change straight away.
+- To hide a deal: set `published` to `false`.
+- To copy the hand-kept list in `items.json` into Supabase: run `node scripts/seed-supabase.mjs` and paste the SQL it prints into the Supabase SQL editor. It only uses prices already in `items.json`.
+- Never type an RRP or a "was" price that the shop did not actually charge recently. Used deals must compare with the same model sold new today at a UK shop we can link to (never Amazon or eBay), and be at least 30% cheaper including postage and any eBay Buyer Protection fee.
