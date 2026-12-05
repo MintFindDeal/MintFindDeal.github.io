@@ -353,7 +353,7 @@
     els.crumb.appendChild(h("li", null, [h("a", { href: "/" }, ["Home"])]));
     if (d || state.saved || state.q) els.crumb.appendChild(h("li", null, [h("a", { href: "/deals/" }, ["All deals"])]));
     els.crumb.appendChild(h("li", { "aria-current": "page" }, [name]));
-    document.title = name + " | MintFind";
+    document.title = name + " — MintFind";
     document.querySelectorAll(".cats a").forEach(function (a) {
       a.setAttribute("aria-current", d && a.getAttribute("data-cat") === d.key ? "true" : (!d && !state.saved && a.getAttribute("data-cat") === "all" ? "true" : "false"));
     });

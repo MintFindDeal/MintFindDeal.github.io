@@ -47,7 +47,7 @@
     var url = d.url || d.affiliate_url || "";
     var linkOk = url && safeUrl(url);
     var affiliate = !d.slug && !!(d.affiliate_url && safeUrl(d.affiliate_url));
-    var image = d.image || d.image_url || "";
+    var image = String(d.image || d.image_url || "").trim();
     var retailer = d.retailer || "";
     var title = d.title || "Deal";
 

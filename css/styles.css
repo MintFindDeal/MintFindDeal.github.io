@@ -324,8 +324,6 @@ a.view-deal:hover { border-color: var(--gold); color: var(--gold); }
 .form-note, #waitlist-status { margin: 14px 0 0; color: var(--muted); font-size: .9rem; }
 .contact-label { margin: 0 0 6px; font-size: .75rem; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
 .contact-address { font-family: var(--serif); font-size: 1.9rem; overflow-wrap: anywhere; }
-.todo-flag { margin: 14px 0; padding: 12px 14px; background: var(--wash); border: 1px solid var(--gold); color: var(--ink); font-size: .95rem; }
-
 /* ---------- Content pages (about, legal) ---------- */
 .page-hero { background: radial-gradient(ellipse 60% 90% at 100% 0%, rgba(196,165,116,.12), transparent 52%), var(--bg); padding: 56px 0 40px; border-bottom: 1px solid var(--hair); }
 .page-hero h1 { margin: 6px 0 14px; max-width: 18ch; font-size: clamp(2.4rem, 5vw, 3.8rem); }
@@ -345,7 +343,7 @@ a.view-deal:hover { border-color: var(--gold); color: var(--gold); }
 .prose ul, .prose ol { margin: .4rem 0 .8rem; padding-left: 1.2rem; max-width: 68ch; color: var(--ink-soft); }
 .prose li + li { margin-top: .35rem; }
 .prose a { overflow-wrap: anywhere; }
-.prose code, .todo-flag code { font-family: ui-monospace, "Cascadia Mono", monospace; font-size: .88em; }
+.prose code { font-family: ui-monospace, "Cascadia Mono", monospace; font-size: .88em; }
 .prose .callout { max-width: 68ch; }
 .missing { padding: 80px 0 120px; }
 .missing h1 { margin: 10px 0 14px; font-size: clamp(2.6rem, 6vw, 4.4rem); max-width: 10ch; }
@@ -446,6 +444,7 @@ a.view-deal:hover { border-color: var(--gold); color: var(--gold); }
 .shortlist-link:hover .deal-title { color: var(--gold); }
 .shortlist-link:hover .view-deal { border-color: var(--gold); color: var(--gold); }
 .deal-media:has(img) .deal-placeholder { visibility: hidden; }
+.deal-media:not(:has(img)) .deal-placeholder { visibility: visible; }
 .deal-placeholder {
   position: absolute;
   inset: 0;
