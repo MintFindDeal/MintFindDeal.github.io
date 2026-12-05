@@ -430,7 +430,8 @@ a.view-deal:hover { border-color: var(--gold); color: var(--gold); }
   font-size: 0.95rem;
 }
 .shortlist-grid {
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 26rem));
+  justify-content: start;
 }
 .shortlist-link {
   color: inherit;
@@ -460,7 +461,7 @@ a.view-deal:hover { border-color: var(--gold); color: var(--gold); }
   padding: 1.25rem;
   line-height: 1.2;
 }
-.deal-rrp {
+.deal-rrp, .deal-prev {
   color: var(--muted);
   font-size: 0.9rem;
 }
@@ -470,11 +471,8 @@ a.view-deal:hover { border-color: var(--gold); color: var(--gold); }
   font-size: 0.95rem;
   max-width: 70ch;
 }
-@media (max-width: 960px) {
-  .shortlist-grid { grid-template-columns: repeat(2, 1fr); }
-}
 @media (max-width: 640px) {
-  .shortlist-grid { grid-template-columns: 1fr; }
+  .shortlist-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* Deal card hit area (image + copy) leads to the detail page, as in the app.

@@ -63,22 +63,31 @@
     }
     if (badge) media.appendChild(h("span", { class: "deal-badge", "aria-hidden": "true", text: badge }));
 
+    var refLabel = d.ref_label || (rrp ? "RRP" : "Was");
+    var previously = String(refLabel).toLowerCase() === "previously";
     var prices = h("p", { class: "deal-detail-prices" }, [
       h("span", { class: "deal-now", text: sale || "—" }),
       orig && orig !== sale
         ? (rrp
             ? h("span", { class: "deal-rrp", text: "RRP " + orig })
-            : h("s", { class: "deal-was" }, [h("span", { class: "visually-hidden", text: "Previous price " }), orig]))
+            : previously
+              ? h("span", { class: "deal-prev", text: "Previously " + orig })
+              : h("s", { class: "deal-was" }, [h("span", { class: "visually-hidden", text: "Previous price " }), "Was " + orig]))
         : null,
       badge ? h("span", { class: "deal-detail-mark", text: badge }) : null
     ]);
 
     var caption = null;
     if (orig && orig !== sale) {
-      caption = h("p", { class: "deal-detail-caption" }, [
-        rrp
+      var captionText = d.ref_caption
+        ? d.ref_caption + " "
+        : rrp
           ? "RRP, as given on the retailer's page. An RRP is not always a price that was recently charged. "
-          : "Retailer's previous price (crossed out), taken from their listing data. ",
+          : previously
+            ? "Previously " + orig + ", from a recent earlier price. This is not always the 'was' price shown on the retailer's page. "
+            : "Retailer's previous price (crossed out), taken from their listing data. ";
+      caption = h("p", { class: "deal-detail-caption" }, [
+        captionText,
         h("a", { href: "/how-we-price/" }, ["How we work out a discount"])
       ]);
     }
