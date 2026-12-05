@@ -1,6 +1,7 @@
 /* MintFind deal detail: the same flow as the app. The card leads here;
-   View deal opens the retailer's page in a new tab. Shortlist deals use
-   ordinary (non-affiliate) links. Live deals may have an affiliate URL. */
+   View deal opens the retailer's page in a new tab. Dunelm shortlist deals use
+   ordinary (non-affiliate) links. eBay and Amazon shortlist deals use tracked
+   affiliate links built at display time from a plain URL. */
 (function () {
   "use strict";
 
@@ -40,16 +41,20 @@
   }
 
   function render(d) {
-    var sale = money(d.now_price_gbp != null ? d.now_price_gbp : d.sale_price);
-    var orig = money(d.was_price_gbp != null ? d.was_price_gbp : d.original_price);
-    var badge = mark(d.percent_off != null ? d.percent_off : d.discount_percent);
+    var aff = window.MintFindAffiliate;
+    var amazon = !!(aff && aff.isAmazonDeal(d));
+    var affiliate = aff ? aff.isAffiliateDeal(d) : (!d.slug && !!(d.affiliate_url && safeUrl(d.affiliate_url)));
+    var url = aff ? aff.trackedUrl(d) : (d.url || d.affiliate_url || "");
+    var sale = amazon ? null : money(d.now_price_gbp != null ? d.now_price_gbp : d.sale_price);
+    var orig = amazon ? null : money(d.was_price_gbp != null ? d.was_price_gbp : d.original_price);
+    var badge = amazon ? null : mark(d.percent_off != null ? d.percent_off : d.discount_percent);
     var rrp = !!d.rrp;
-    var url = d.url || d.affiliate_url || "";
     var linkOk = url && safeUrl(url);
-    var affiliate = !d.slug && !!(d.affiliate_url && safeUrl(d.affiliate_url));
-    var image = String(d.image || d.image_url || "").trim();
-    var retailer = d.retailer || "";
+    var image = aff ? aff.imageUrl(d) : String(d.image || d.image_url || "").trim();
+    var retailer = aff ? aff.displayRetailer(d) : (d.retailer || "");
     var title = d.title || "Deal";
+    var ctaText = aff ? aff.ctaLabel(d) : "View deal";
+    var showCond = !!(aff && (aff.isEbayDeal(d) || amazon) && (d.condition === "new" || d.condition === "used"));
 
     document.title = title + " — MintFind";
     var h1 = document.querySelector('meta[name="description"]');
@@ -62,6 +67,7 @@
       media.appendChild(img);
     }
     if (badge) media.appendChild(h("span", { class: "deal-badge", "aria-hidden": "true", text: badge }));
+    if (showCond) media.appendChild(h("span", { class: "deal-cond", text: d.condition === "new" ? "New" : "Used" }));
 
     var refLabel = d.ref_label || (rrp ? "RRP" : "Was");
     var previously = String(refLabel).toLowerCase() === "previously";
@@ -78,7 +84,12 @@
     ]);
 
     var caption = null;
-    if (orig && orig !== sale) {
+    if (amazon) {
+      caption = h("p", { class: "deal-detail-caption" }, [
+        "We do not show a fixed Amazon price here. Deal Scout checked that this listing met the 30% rule when it was added. The price, stock and any comparison price on Amazon at the time you buy are the ones that apply. ",
+        h("a", { href: "/how-we-price/#amazon" }, ["How Amazon deals are shown"])
+      ]);
+    } else if (orig && orig !== sale) {
       var captionText = d.ref_caption
         ? d.ref_caption + " "
         : rrp
@@ -99,14 +110,18 @@
       checked = "The price was last checked at the most recent refresh, and may have changed.";
     }
 
+    var pricesBlock = amazon
+      ? h("p", { class: "deal-price-note", text: "The live price is on Amazon." })
+      : prices;
+
     var cta = linkOk
       ? h("a", {
-          class: "view-deal view-deal-primary",
+          class: "view-deal view-deal-primary" + (amazon ? " view-deal-wide" : ""),
           href: url,
           rel: affiliate ? "sponsored nofollow noopener noreferrer" : "noopener noreferrer",
           target: "_blank",
-          "aria-label": (affiliate ? "Ad. " : "") + "View deal on the seller's site: " + title + ". Opens in a new tab."
-        }, ["View deal"])
+          "aria-label": (affiliate ? "Ad. " : "") + (amazon ? ctaText + ": " + title + ". Opens in a new tab." : ctaText + " on the seller's site: " + title + ". Opens in a new tab.")
+        }, [ctaText])
       : h("span", { class: "view-deal view-deal-primary", "aria-disabled": "true" }, ["Unavailable"]);
 
     var note = affiliate
@@ -134,7 +149,7 @@
         ? h("p", { class: "deal-brand", text: [d.brand, d.category].filter(Boolean).join("  ·  ") })
         : null,
       h("h1", { class: "deal-detail-title", text: title }),
-      prices,
+      pricesBlock,
       caption,
       checked ? h("p", { class: "deal-detail-caption", text: checked }) : null,
       retailer ? h("p", { class: "deal-detail-meta", text: retailer }) : null,

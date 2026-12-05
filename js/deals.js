@@ -186,18 +186,25 @@
     return h("a", attrs, kids);
   }
   function card(deal, onSaveChange) {
-    var sale = price(deal.sale_price), orig = price(deal.original_price);
-    var struck = sale && orig && sale !== orig ? orig : null;
-    var badge = mark(deal.discount_percent);
-    var linkOk = deal.affiliate_url && safeUrl(deal.affiliate_url);
+    var aff = window.MintFindAffiliate;
+    var amazon = !!(aff && aff.isAmazonDeal(deal));
+    var href = aff ? aff.trackedUrl(deal) : (deal.affiliate_url || deal.url || "");
+    var sale = amazon ? null : price(deal.now_price_gbp != null ? deal.now_price_gbp : deal.sale_price);
+    var orig = amazon ? null : price(deal.was_price_gbp != null ? deal.was_price_gbp : deal.original_price);
+    var badge = amazon ? null : mark(deal.percent_off != null ? deal.percent_off : deal.discount_percent);
+    var linkOk = href && safeUrl(href);
     /* "ebay" here is a listing-source value on a row, used only to pick the comparison-price label. It is not shown to visitors and is not a network claim. */
     var origLabel = deal.source === "ebay" || deal.condition === "used" ? "Seller's original price" : "Retailer's original price";
+    var previously = String(deal.ref_label || "").toLowerCase() === "previously";
+    var image = aff ? aff.imageUrl(deal) : deal.image_url;
+    var retailer = aff ? aff.displayRetailer(deal) : (deal.retailer || "");
+    var ctaText = aff ? aff.ctaLabel(deal) : "View deal";
 
     var media = h("div", { class: "deal-media" });
     var fallback = h("span", { class: "deal-fallback", "aria-hidden": "true", text: String(deal.brand || deal.title || "M").slice(0, 1).toUpperCase() });
     media.appendChild(fallback);
-    if (deal.image_url && safeUrl(deal.image_url)) {
-      var img = h("img", { src: deal.image_url, alt: deal.title, loading: "lazy", decoding: "async", referrerpolicy: "no-referrer", width: "600", height: "800" });
+    if (image && (String(image).charAt(0) === "/" || safeUrl(image))) {
+      var img = h("img", { src: image, alt: deal.title, loading: "lazy", decoding: "async", referrerpolicy: "no-referrer", width: "600", height: "800" });
       img.addEventListener("error", function () { img.remove(); });
       media.appendChild(img);
     }
@@ -214,16 +221,22 @@
     });
 
     var metaBits = [];
-    if (deal.retailer) metaBits.push(deal.retailer);
+    if (retailer) metaBits.push(retailer);
     if (deal.sizes && deal.sizes.length) metaBits.push(sortSizes(deal.sizes).slice(0, 6).join(" · "));
 
-    var prices = h("p", { class: "deal-prices" }, [
-      h("span", { class: "deal-now" }, [sale || "—"]),
-      struck ? h("s", { class: "deal-was", title: origLabel }, [h("span", { class: "visually-hidden", text: origLabel + " " }), struck]) : null
-    ]);
-    var detailHref = "/deal/?id=" + encodeURIComponent(deal.id);
+    var prices = amazon
+      ? h("p", { class: "deal-price-note", text: "The live price is on Amazon." })
+      : h("p", { class: "deal-prices" }, [
+          h("span", { class: "deal-now" }, [sale || "—"]),
+          orig && orig !== sale
+            ? (previously
+                ? h("span", { class: "deal-prev", text: "Previously " + orig })
+                : h("s", { class: "deal-was", title: origLabel }, [h("span", { class: "visually-hidden", text: origLabel + " " }), orig]))
+            : null
+        ]);
+    var detailHref = deal.slug ? "/deal/?s=" + encodeURIComponent(deal.slug) : "/deal/?id=" + encodeURIComponent(deal.id);
     var cta = linkOk
-      ? outbound({ href: deal.affiliate_url, class: "view-deal", "aria-label": "Ad. View deal on the seller's site: " + deal.title + ". Opens in a new tab." }, ["View deal"])
+      ? outbound({ href: href, class: "view-deal" + (amazon ? " view-deal-wide" : ""), "aria-label": "Ad. " + (amazon ? ctaText + ": " + deal.title + ". Opens in a new tab." : ctaText + " on the seller's site: " + deal.title + ". Opens in a new tab.") }, [ctaText])
       : h("span", { class: "view-deal", "aria-disabled": "true" }, ["Unavailable"]);
 
     var hit = h("a", { class: "deal-hit", href: detailHref }, [
@@ -244,7 +257,7 @@
   function adNote() {
     return h("p", { class: "ad-note" }, [
       h("span", { class: "ad-tag" }, ["Ad"]),
-      "We may earn a commission from some retailers if you buy. That costs you nothing extra and does not change the price. Prices are the last refreshed figures and can change before you buy, so check the seller's page. ",
+      "We may earn a commission from some retailers if you buy. That costs you nothing extra and does not change the price. Where a price is shown, it is the last refreshed figure and can change before you buy, so check the seller's page. Amazon cards do not show a fixed price; see today's price on Amazon. ",
       h("a", { href: "/affiliate-disclosure/" }, ["Read more"]), "."
     ]);
   }
@@ -283,6 +296,108 @@
     if (!configured) done([], true);
     else fetchPage({ sort: "discount" }, 0).then(function (r) { done(r.rows.slice(0, 8)); }, function () { done([], true); });
   }
+
+
+  /* ================= Home: append extra shortlist cards from items.json =================
+     The two Dunelm cards stay in the static HTML. This only adds any later eBay or
+     Amazon rows (plain URLs; tracking is applied at display time). */
+  function shortlistCard(d) {
+    var aff = window.MintFindAffiliate;
+    var amazon = !!(aff && aff.isAmazonDeal(d));
+    var affiliate = aff ? aff.isAffiliateDeal(d) : false;
+    var href = aff ? aff.trackedUrl(d) : (d.url || "");
+    var linkOk = href && safeUrl(href);
+    var sale = amazon ? null : price(d.now_price_gbp);
+    var orig = amazon ? null : price(d.was_price_gbp);
+    var badge = amazon ? null : mark(d.percent_off);
+    var rrp = !!d.rrp;
+    var previously = String(d.ref_label || (rrp ? "RRP" : "Was")).toLowerCase() === "previously";
+    var image = aff ? aff.imageUrl(d) : String(d.image || "").trim();
+    var retailer = aff ? aff.displayRetailer(d) : (d.retailer || "");
+    var title = d.title || "Deal";
+    var ctaText = aff ? aff.ctaLabel(d) : "View deal";
+    var showCond = !!(aff && (aff.isEbayDeal(d) || amazon) && (d.condition === "new" || d.condition === "used"));
+
+    var media = h("div", { class: "deal-media" });
+    media.appendChild(h("span", { class: "deal-placeholder", text: retailer || "MintFind" }));
+    if (image && (image.charAt(0) === "/" || safeUrl(image))) {
+      var img = h("img", { src: image, alt: title, width: "580", height: "580", loading: "lazy", decoding: "async" });
+      img.addEventListener("error", function () { img.remove(); });
+      media.appendChild(img);
+    }
+    if (badge) media.appendChild(h("span", { class: "deal-badge", "aria-hidden": "true", text: badge }));
+    if (showCond) media.appendChild(h("span", { class: "deal-cond", text: d.condition === "new" ? "New" : "Used" }));
+
+    var priceEl = amazon
+      ? h("p", { class: "deal-price-note", text: "The live price is on Amazon." })
+      : h("p", { class: "deal-prices" }, [
+          h("span", { class: "deal-now", text: sale || "—" }),
+          orig && orig !== sale
+            ? (rrp
+                ? h("span", { class: "deal-rrp", text: "RRP " + orig })
+                : previously
+                  ? h("span", { class: "deal-prev", text: "Previously " + orig })
+                  : h("s", { class: "deal-was" }, [h("span", { class: "visually-hidden", text: "Previous price " }), "Was " + orig]))
+            : null
+        ]);
+
+    var cta = linkOk
+      ? h("a", {
+          class: "view-deal" + (amazon ? " view-deal-wide" : ""),
+          href: href,
+          rel: affiliate ? "sponsored nofollow noopener noreferrer" : "noopener noreferrer",
+          target: "_blank",
+          "aria-label": (affiliate ? "Ad. " : "") + (amazon ? ctaText + ": " + title + ". Opens in a new tab." : ctaText + " on the seller's site: " + title + ". Opens in a new tab.")
+        }, [ctaText])
+      : h("span", { class: "view-deal", "aria-disabled": "true" }, ["Unavailable"]);
+
+    return h("li", { class: "deal-card" }, [
+      h("a", { class: "deal-hit", href: "/deal/?s=" + encodeURIComponent(d.slug) }, [
+        media,
+        h("div", { class: "deal-copy" }, [
+          d.brand ? h("span", { class: "deal-brand", text: d.brand }) : null,
+          h("h3", { class: "deal-title" }, [title]),
+          priceEl,
+          retailer ? h("p", { class: "deal-meta", text: retailer }) : null
+        ])
+      ]),
+      h("div", { class: "deal-cta" }, [
+        cta,
+        affiliate ? h("span", { class: "ad-tag", title: "Affiliate link. We may earn a commission from some retailers if you buy." }, ["Ad"]) : null
+      ])
+    ]);
+  }
+
+  function countPhrase(n) {
+    var words = ["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
+    var w = n < words.length ? words[n] : String(n);
+    return w + (n === 1 ? " deal" : " deals") + " of at least 30% off.";
+  }
+
+  function enhanceShortlist() {
+    var grid = document.querySelector(".shortlist-grid");
+    if (!grid) return;
+    fetch("/assets/shortlist/items.json", { headers: { Accept: "application/json" } })
+      .then(function (res) { if (!res.ok) throw new Error("missing"); return res.json(); })
+      .then(function (list) {
+        var present = {};
+        grid.querySelectorAll('a.deal-hit[href*="/deal/?s="]').forEach(function (a) {
+          try { present[new URL(a.getAttribute("href"), location.origin).searchParams.get("s") || ""] = 1; } catch (e) {}
+        });
+        var added = 0;
+        (list || []).forEach(function (d) {
+          if (!d || !d.slug || present[d.slug]) return;
+          grid.appendChild(shortlistCard(d));
+          present[d.slug] = 1;
+          added += 1;
+        });
+        var heading = document.getElementById("shortlist-heading");
+        if (heading && added) heading.textContent = countPhrase(grid.querySelectorAll(".deal-card").length);
+      })
+      .catch(function () { /* leave the static Dunelm cards as they are */ });
+  }
+  enhanceShortlist();
+
 
   /* ================= Browse page ================= */
   var root = document.getElementById("browse");
