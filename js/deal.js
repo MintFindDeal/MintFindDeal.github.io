@@ -86,7 +86,7 @@
     var caption = null;
     if (amazon) {
       caption = h("p", { class: "deal-detail-caption" }, [
-        "We do not show a fixed Amazon price here. Deal Scout checked that this listing met the 30% rule when it was added. The price, stock and any comparison price on Amazon at the time you buy are the ones that apply. ",
+        "We do not show a fixed Amazon price here. We checked that this listing met the 30% rule when it was added. The price, stock and any comparison price on Amazon at the time you buy are the ones that apply. ",
         h("a", { href: "/how-we-price/#amazon" }, ["How Amazon deals are shown"])
       ]);
     } else if (orig && orig !== sale) {
