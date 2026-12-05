@@ -189,10 +189,39 @@
     return isFinite(n) && n >= 0 ? n : undefined;
   }
 
+  function roundPence(value) {
+    return Math.round(value * 100) / 100;
+  }
+
+  /* eBay UK Buyer Protection fee charged to the buyer on items from UK private
+     sellers (not business sellers). Applied to the item price only, not postage.
+     £0.10 plus: 7% of the price up to £20, 4% of the portion from £20 to £300,
+     2% of the portion from £300 to £4,000, nothing on the amount above £4,000.
+     Rounded to the nearest penny. Returns 0 when the price is not a positive number. */
+  function ebayBuyerProtectionFee(itemPrice) {
+    var price = Number(itemPrice);
+    if (!isFinite(price) || price <= 0) return 0;
+    function band(from, to, rate) {
+      if (price <= from) return 0;
+      return (Math.min(price, to) - from) * rate;
+    }
+    return roundPence(0.10 + band(0, 20, 0.07) + band(20, 300, 0.04) + band(300, 4000, 0.02));
+  }
+
+  /* Buyer Protection applies to used eBay listings from private sellers.
+     If seller_type is missing on a used eBay item, it is treated as private. */
+  function usedBuyerFee(deal) {
+    if (!deal || deal.condition !== "used" || !isEbayDeal(deal)) return 0;
+    var kind = String(deal.seller_type || "").trim().toLowerCase();
+    if (kind === "business") return 0;
+    return ebayBuyerProtectionFee(deal.now_price_gbp);
+  }
+
   /* Used and refurbished deals are compared with what the same model costs new today at a
      linkable UK retailer (never an RRP, never Amazon, never eBay). The saving is worked out
      here from the two totals, not read from the file, and a deal below 30% is rejected.
      Postage on the used item is added when a postage field is present (0 means free).
+     An eBay Buyer Protection fee is added for used items from private sellers.
      The new price is taken as including delivery unless used_compare.delivery is set.
      A deal is also rejected when either check date is missing or more than 7 days old.
      Returns null when the comparison is missing or does not hold. */
@@ -209,8 +238,9 @@
     if (!isFinite(usedPrice) || !isFinite(newPrice) || usedPrice <= 0 || newPrice <= 0) return null;
     if (!retailer || !u || u.protocol !== "https:") return null;
     if (isAmazonUkUrl(c.url) || isEbayUkUrl(c.url) || /^(amazon|ebay)/i.test(retailer)) return null;
-    var usedTotal = usedPrice + (postage == null ? 0 : postage);
-    var newTotal = newPrice + (delivery == null ? 0 : delivery);
+    var buyerFee = usedBuyerFee(deal);
+    var usedTotal = roundPence(usedPrice + (postage == null ? 0 : postage) + buyerFee);
+    var newTotal = roundPence(newPrice + (delivery == null ? 0 : delivery));
     if (usedTotal >= newTotal) return null;
     var newChecked = parseDay(c.checked);
     var usedChecked = parseDay(deal.checked_at || deal.checked);
@@ -224,6 +254,7 @@
       newTotal: newTotal,
       usedPrice: usedPrice,
       postage: postage,
+      buyerFee: buyerFee || 0,
       usedTotal: usedTotal,
       retailer: retailer,
       checked: formatDay(newChecked),
@@ -295,6 +326,8 @@
     trackedUrl: trackedUrl,
     exactShareUrl: exactShareUrl,
     usedCompare: usedCompare,
+    ebayBuyerProtectionFee: ebayBuyerProtectionFee,
+    usedBuyerFee: usedBuyerFee,
     isListable: isListable,
     conditionLabel: conditionLabel,
     hideAmazonPrice: hideAmazonPrice,

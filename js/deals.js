@@ -69,9 +69,13 @@
     if (!spec) return null;
     return h("span", { class: "deal-badge", "aria-label": spec.label, text: spec.text });
   }
-  function postageEl(uc) {
-    if (!uc || uc.postage == null) return null;
-    return h("span", { class: "deal-postage", text: uc.postage === 0 ? "Free postage" : "+ " + price(uc.postage) + " postage" });
+  function extrasEl(uc) {
+    if (!uc) return null;
+    var bits = [];
+    if (uc.postage != null) bits.push(h("span", { class: "deal-postage", text: uc.postage === 0 ? "Free postage" : "+ " + price(uc.postage) + " postage" }));
+    if (uc.buyerFee) bits.push(h("span", { class: "deal-postage", text: "+ " + price(uc.buyerFee) + " eBay Buyer Protection fee" }));
+    if (!bits.length) return null;
+    return bits.length === 1 ? bits[0] : h("span", { class: "deal-extras" }, bits);
   }
   function usedRefEl(d, uc) {
     var line = "New: " + price(uc.newPrice);
@@ -260,7 +264,7 @@
       ? h("div", { class: "deal-used" }, [
           h("p", { class: "deal-prices" }, [
             h("span", { class: "deal-now" }, [sale || "—"]),
-            postageEl(uc),
+            extrasEl(uc),
             h("span", { class: "deal-save", text: "Save " + uc.pct + "% vs new" })
           ])
         ])
@@ -383,7 +387,7 @@
       ? h("div", { class: "deal-used" }, [
           h("p", { class: "deal-prices" }, [
             h("span", { class: "deal-now", text: sale || "—" }),
-            postageEl(uc),
+            extrasEl(uc),
             h("span", { class: "deal-save", text: "Save " + uc.pct + "% vs new" })
           ])
         ])

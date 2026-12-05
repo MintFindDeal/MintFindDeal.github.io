@@ -39,7 +39,7 @@ When Steven has approved a preview, and only then:
 
 ## Used and refurbished shortlist rows
 
-A used deal is only listed when it is at least 30% below the same model sold new today, including postage when that is recorded. Both the used price and the new price must have been checked within 7 days, or the deal is hidden automatically. The fields, including a private `evidence` record that is never shown on the site, are documented in `scripts/apply-shortlist.py`. The comparison is applied in `js/affiliate.js`.
+A used deal is only listed when it is at least 30% below the same model sold new today, including postage when that is recorded, and including any eBay Buyer Protection fee on used items from private eBay sellers. Both the used price and the new price must have been checked within 7 days, or the deal is hidden automatically. The fields, including a private `evidence` record that is never shown on the site, are documented in `scripts/apply-shortlist.py`. The comparison is applied in `js/affiliate.js`.
 
 ## Fonts
 

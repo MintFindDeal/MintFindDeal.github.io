@@ -29,9 +29,13 @@
     if (!spec) return null;
     return h("span", { class: "deal-badge", "aria-label": spec.label, text: spec.text });
   }
-  function postageEl(uc) {
-    if (!uc || uc.postage == null) return null;
-    return h("span", { class: "deal-postage", text: uc.postage === 0 ? "Free postage" : "+ " + money(uc.postage) + " postage" });
+  function extrasEl(uc) {
+    if (!uc) return null;
+    var bits = [];
+    if (uc.postage != null) bits.push(h("span", { class: "deal-postage", text: uc.postage === 0 ? "Free postage" : "+ " + money(uc.postage) + " postage" }));
+    if (uc.buyerFee) bits.push(h("span", { class: "deal-postage", text: "+ " + money(uc.buyerFee) + " eBay Buyer Protection fee" }));
+    if (!bits.length) return null;
+    return bits.length === 1 ? bits[0] : h("span", { class: "deal-extras" }, bits);
   }
   function usedRefEl(d, uc) {
     var bits = ["New: " + money(uc.newPrice)];
@@ -95,7 +99,7 @@
     var previously = String(refLabel).toLowerCase() === "previously";
     var prices = h("p", { class: "deal-detail-prices" }, [
       h("span", { class: "deal-now", text: sale || "—" }),
-      postageEl(uc),
+      extrasEl(uc),
       uc ? h("span", { class: "deal-save", text: "Save " + uc.pct + "% vs new" }) : null,
       !uc && orig && orig !== sale
         ? (rrp
@@ -113,7 +117,7 @@
       caption = h("div", { class: "deal-used-detail" }, [
         usedRefEl(d, uc),
         h("p", { class: "deal-detail-caption" }, [
-          (cond && cond !== "Used" ? cond + ". " : "Used or refurbished. ") + "The saving is against the same model sold new today, never an RRP. The seller\u2019s own price is not used. Postage is included in the percentage when it is shown. ",
+          (cond && cond !== "Used" ? cond + ". " : "Used or refurbished. ") + "The saving is against the same model sold new today, never an RRP. The seller\u2019s own price is not used. Postage and any eBay Buyer Protection fee are included in the percentage when they are shown. ",
           h("a", { href: "/how-we-price/#used" }, ["How we price used deals"])
         ])
       ]);

@@ -534,5 +534,6 @@ a.view-deal:hover { border-color: var(--gold); color: var(--gold); }
 .deal-used-detail .deal-newref { color: var(--ink-soft); font-size: 0.95rem; max-width: 56ch; margin: 0 0 8px; }
 .deal-used .deal-prices { flex-wrap: wrap; row-gap: 4px; }
 .deal-postage { color: var(--muted); font-size: 0.82rem; font-weight: 400; }
+.deal-extras { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
 .deal-copy-under { padding-top: 0; }
 .deal-cond { max-width: calc(100% - 20px); line-height: 1.25; }

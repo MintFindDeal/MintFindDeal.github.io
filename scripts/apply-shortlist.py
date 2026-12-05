@@ -31,6 +31,14 @@ Also accepted on the used row itself:
 
 - postage: optional GBP. 0 means free postage. When present, it is
   added to the used price before the 30% figure is worked out.
+- seller_type: on used eBay items, "private" or "business". Used eBay
+  items from private sellers have an eBay Buyer Protection fee added
+  to the used total (item price only, not postage): £0.10 plus 7% of
+  the price up to £20, 4% of the portion from £20 to £300, and 2% of
+  the portion from £300 to £4,000, with nothing on the amount above
+  £4,000. If seller_type is missing on a used eBay item, it is treated
+  as private. Business sellers are not charged this fee. The fee is
+  worked out in js/affiliate.js (ebayBuyerProtectionFee).
 - checked_at: date the used listing price was checked. If it is
   missing, a date is read from the checked sentence where possible.
   If either check date is more than 7 days old, the deal is hidden.
@@ -48,8 +56,9 @@ Also accepted on the used row itself:
     }
 
 The saving is (new total minus used total) / new total. Used total is
-now_price_gbp plus postage when postage is present. New total is
-new_price_gbp plus used_compare.delivery when delivery is present.
+now_price_gbp, plus postage when postage is present, plus any eBay
+Buyer Protection fee. New total is new_price_gbp plus
+used_compare.delivery when delivery is present.
 
 Usage:
   python3 scripts/apply-shortlist.py
@@ -169,8 +178,9 @@ def as_item(row: dict, retailer: str, *, amazon: bool = False) -> dict:
     # Used and refurbished rows carry a comparison with the same model new (see /how-we-price/#used).
     # postage: optional GBP; 0 means free. Included in the 30% figure when present.
     # checked_at: date the used listing price was checked ("5 Dec 2026" or YYYY-MM-DD).
+    # seller_type: "private" or "business" on used eBay items; missing is treated as private.
     # evidence: private record, never shown on the site (see the module docstring).
-    for key in ("condition_label", "share_url", "used_compare", "postage", "checked_at", "evidence"):
+    for key in ("condition_label", "share_url", "used_compare", "postage", "checked_at", "seller_type", "evidence"):
         if row.get(key) is not None and row.get(key) != "":
             item[key] = row[key]
     if was_evidenced(row):
