@@ -312,6 +312,15 @@
 
   /* A short line on Amazon cards, taken only from words already in the official title.
      A deal may also carry an explicit blurb; that is used if present. */
+  /* If a brand is stored in all caps (for example ULTRAHUMAN), show it in title case
+     on the card (Ultrahuman), like Ninja. Mixed-case brands are left as they are. */
+  function displayBrand(deal) {
+    var b = String(deal && deal.brand || "").trim();
+    if (!b) return "";
+    if (b !== b.toUpperCase() || !/[A-Z]/.test(b)) return b;
+    return b.toLowerCase().replace(/(^|[^\p{L}])(\p{L})/gu, function (_, lead, ch) { return lead + ch.toUpperCase(); });
+  }
+
   function amazonBlurb(deal) {
     if (deal && deal.blurb) return String(deal.blurb);
     var t = String(deal && deal.title || "").toLowerCase();
@@ -364,6 +373,7 @@
     showAmazonBadge: showAmazonBadge,
     displayRetailer: displayRetailer,
     ctaLabel: ctaLabel,
+    displayBrand: displayBrand,
     amazonBlurb: amazonBlurb,
     ctaRel: ctaRel,
     imageUrl: imageUrl

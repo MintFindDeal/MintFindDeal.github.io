@@ -592,6 +592,12 @@ a.view-deal:hover { border-color: var(--gold); color: var(--gold); }
   align-items: center;
   justify-content: center;
   gap: 12px;
+  width: 100%;
+  height: 100%;
+  padding: 18px 16px;
+  text-align: center;
+  overflow: hidden;
+  container-type: inline-size;
   background: var(--wash);
 }
 .deal-placeholder-amazon .ph-shop {
@@ -605,11 +611,17 @@ a.view-deal:hover { border-color: var(--gold); color: var(--gold); }
 .deal-placeholder-amazon .ph-brand {
   font-family: var(--serif);
   font-weight: 500;
-  font-size: clamp(1.55rem, 4vw, 2.2rem);
-  letter-spacing: 0.04em;
-  line-height: 1.1;
+  font-size: clamp(1.05rem, 16cqi, 2.2rem);
+  letter-spacing: 0.02em;
+  line-height: 1.15;
+  max-width: 100%;
+  margin: 0;
   color: var(--gold);
+  text-align: center;
   text-wrap: balance;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  hyphens: auto;
 }
 .deal-placeholder-amazon .ph-cat {
   font-family: var(--sans);

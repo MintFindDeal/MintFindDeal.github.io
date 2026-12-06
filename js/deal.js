@@ -122,7 +122,7 @@
     media.appendChild(amazon
       ? h("span", { class: "deal-placeholder deal-placeholder-amazon" }, [
           h("span", { class: "ph-shop", text: retailer || "Amazon" }),
-          d.brand ? h("span", { class: "ph-brand", text: d.brand }) : null,
+          (aff && aff.displayBrand ? aff.displayBrand(d) : d.brand) ? h("span", { class: "ph-brand", lang: "en-GB", text: aff && aff.displayBrand ? aff.displayBrand(d) : d.brand }) : null,
           d.category ? h("span", { class: "ph-cat", text: d.category }) : null
         ])
       : h("span", { class: "deal-placeholder", text: retailer || "MintFind" }));
@@ -222,7 +222,7 @@
     var copy = h("div", { class: "deal-detail-copy" }, [
       crumb,
       d.brand || d.category
-        ? h("p", { class: "deal-brand", text: [d.brand, d.category].filter(Boolean).join("  ·  ") })
+        ? h("p", { class: "deal-brand", text: [amazon && aff && aff.displayBrand ? aff.displayBrand(d) : d.brand, d.category].filter(Boolean).join("  ·  ") })
         : null,
       h("h1", { class: "deal-detail-title", text: title }),
       (function () { var b = aff && aff.amazonBlurb ? aff.amazonBlurb(d) : d.blurb; return b ? h("p", { class: "deal-blurb", text: b }) : null; })(),

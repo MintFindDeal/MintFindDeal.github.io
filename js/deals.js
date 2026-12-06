@@ -257,10 +257,15 @@
   }
 
   /* ---- Cards ---- */
+  function brandLabel(d) {
+    var aff = window.MintFindAffiliate;
+    return aff && aff.displayBrand ? aff.displayBrand(d) : String(d && d.brand || "");
+  }
   function amazonPlaceholder(d, retailer) {
+    var brand = brandLabel(d);
     return h("span", { class: "deal-placeholder deal-placeholder-amazon" }, [
       h("span", { class: "ph-shop", text: retailer || "Amazon" }),
-      d.brand ? h("span", { class: "ph-brand", text: d.brand }) : null,
+      brand ? h("span", { class: "ph-brand", lang: "en-GB", text: brand }) : null,
       d.category ? h("span", { class: "ph-cat", text: d.category }) : null
     ]);
   }
@@ -355,7 +360,7 @@
       uc ? usedRefEl(deal, uc) : null,
       metaBits.length ? h("p", { class: "deal-meta", text: metaBits.join("  ·  ") }) : null
     ]);
-    var amazonCopy = amazon ? [deal.brand ? h("span", { class: "deal-brand", text: deal.brand }) : null, h("h3", { class: "deal-title" }, [deal.title])].concat(amazonBits) : null;
+    var amazonCopy = amazon ? [brandLabel(deal) ? h("span", { class: "deal-brand", text: brandLabel(deal) }) : null, h("h3", { class: "deal-title" }, [deal.title])].concat(amazonBits) : null;
     var hit = h("a", { class: "deal-hit", href: detailHref }, uc
       ? [media, heading]
       : [media, h("div", { class: "deal-copy" }, amazonCopy || [
@@ -490,7 +495,7 @@
       uc ? usedRefEl(d, uc) : null,
       retailer ? h("p", { class: "deal-meta", text: retailer }) : null
     ]);
-    var amazonCopy = amazon ? [d.brand ? h("span", { class: "deal-brand", text: d.brand }) : null, h("h3", { class: "deal-title" }, [title])].concat(amazonBits) : null;
+    var amazonCopy = amazon ? [brandLabel(d) ? h("span", { class: "deal-brand", text: brandLabel(d) }) : null, h("h3", { class: "deal-title" }, [title])].concat(amazonBits) : null;
     var hitKids = uc ? [media, heading] : [media, h("div", { class: "deal-copy" }, amazonCopy || [
       d.brand ? h("span", { class: "deal-brand", text: d.brand }) : null,
       h("h3", { class: "deal-title" }, [title]),
