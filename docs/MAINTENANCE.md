@@ -132,22 +132,21 @@ An Edge Function draft remains in `supabase/functions/send-confirm-email`, but i
 The new API key (Contacts, Email campaigns, and Transactional emails) is already in the GitHub secret, and the old key has been deleted.
 
 1. In your Brevo profile or company settings, keep your own postal address for the legal footer of emails you send through Brevo. We will not put an address in the website or in our templates.
-2. **Create a contact attribute in Brevo before the first sync of someone who ticked categories.** In Contacts > Settings > Contact attributes (or Settings > Contact attributes), add a **Multiple-choice** attribute named exactly `CATEGORIES` (uppercase). The choices must be these slugs, one per option: `clothing`, `home`, `electricals`, `jewellery`, `outdoor`, `travel`, `sports`, `beauty`, `office`. Do not use the on-site labels as the option values. The sync script sends an array of those slugs when the subscriber ticked at least one category, and omits the attribute when they left the boxes unticked (all deals). Existing contacts without picks can still sync if the attribute exists or if it is omitted.
-3. **Add Brevo to the existing SPF record.** `mintfind.co.uk` already has a single SPF TXT (`v=spf1 include:_spf.mx.cloudflare.net ~all`). Do not add a second SPF record. Edit that one record to:
+2. **Add Brevo to the existing SPF record.** `mintfind.co.uk` already has a single SPF TXT (`v=spf1 include:_spf.mx.cloudflare.net ~all`). Do not add a second SPF record. Edit that one record to:
 
    `v=spf1 include:_spf.mx.cloudflare.net include:spf.brevo.com ~all`
 
    DKIM and DMARC (`p=none`) are already in place, so mail can still authenticate on DKIM until SPF is updated, but including Brevo in the one SPF record is the right setup.
-4. After this branch is pushed to `main`, do the post-push test in the release notes: a test sign-up with mintfinddeals@gmail.com, then clean it up. Apply the two new migrations first (or in the same Publish step, migrations before the site).
+3. After this branch is pushed to `main`, do the post-push test in the release notes: a test sign-up with mintfinddeals@gmail.com, then clean it up. Apply the two new migrations first (or in the same Publish step, migrations before the site).
 
-You do not need to create a double opt-in template, a confirmation landing page, a new list, or any GitHub variable to turn sending on. You can rename the existing "Weekly deals" list in Brevo if you like; keep list id 3.
+You do not need to create a double opt-in template, a confirmation landing page, a new list, a contact attribute in the Brevo dashboard, or any GitHub variable to turn sending on. The sync script creates the `CATEGORIES` multiple-choice attribute (with the nine slugs) if it is missing, and adds any missing slug options if it already exists. You can rename the existing "Weekly deals" list in Brevo if you like; keep list id 3.
 
 ### How sending works, once `main` has this branch
 
 - A sign-up is stored as `pending`. The browser never sees the Brevo key or the tokens.
 - **Newsletter confirm emails** runs after a push to `main`, then every 10 minutes, and can be started by hand (Actions > Newsletter confirm emails > Run workflow). Leave "Report only, send nothing" **unchecked** when you want a real send. Needed secrets: `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `BREVO_API_KEY`.
 - The person taps the link on `/confirm/?t=…` and is sent to `/subscribed/` or `/confirm-failed/`.
-- **Newsletter sync** then copies only `confirmed` rows to list 3, every 30 minutes, or by hand (Actions > Newsletter sync > Run workflow, again uncheck "Report only" for a real copy).
+- **Newsletter sync** then copies only `confirmed` rows to list 3, every 30 minutes, or by hand (Actions > Newsletter sync > Run workflow, again uncheck "Report only" for a real copy). Before it copies anyone, it checks GET `/v3/contacts/attributes` and creates `CATEGORIES` as a normal multiple-choice attribute with the nine slugs if it is missing. If the attribute is already there but some slugs are missing, it adds them. A dry run only reports what it would create.
 
 ### Checklist
 
@@ -159,7 +158,6 @@ You do not need to create a double opt-in template, a confirmation landing page,
 - [x] Subscriber migrations applied to the live database on 6 December 2026 (`subscribers`, then `subscriber_confirm`).
 - [x] Confirmation sending and confirmed-only list sync switched on in the GitHub workflow files (they start after the push to `main`). Schedules are unchanged.
 - [ ] On Publish, apply `20261206164000_subscriber_consent_twice_a_week.sql` then `20261206164100_subscriber_categories.sql` to production, before or with the site push.
-- [ ] Create the Brevo multiple-choice contact attribute `CATEGORIES` with the nine slugs listed above.
 - [ ] Your postal address is in your Brevo profile for the legal footer, not on the site.
 - [ ] Add `include:spf.brevo.com` to the existing single SPF TXT (do not create a second SPF record).
 - [ ] Privacy page already names Brevo and the category picks. Re-check it before the first Monday or Thursday campaign goes out.

@@ -19,8 +19,15 @@
 
    Optional category picks are copied to the CATEGORIES contact attribute
    (multiple-choice, slug values) when the array is not empty. An empty
-   array means all deals, and the attribute is omitted. Create that
-   attribute in Brevo before the first sync of someone who ticked boxes.
+   array means all deals, and the attribute is omitted. Before copying
+   contacts, the script calls GET /contacts/attributes and, if CATEGORIES
+   is missing, creates it as a normal multiple-choice attribute with the
+   nine slugs. If it already exists, that is treated as success, and any
+   missing slug options are added with PUT when the API allows. A dry
+   run only reports what it would create. It never logs the API key.
+   Docs: https://developers.brevo.com/reference/get-attributes
+         https://developers.brevo.com/reference/create-attribute
+         https://developers.brevo.com/reference/update-attribute
 */
 
 import process from "node:process";
@@ -105,11 +112,110 @@ async function brevo(method, path, body) {
     try { data = JSON.parse(text); } catch (e) { data = { raw: text.slice(0, 200) }; }
   }
   if (!res.ok) {
+    const code = data && data.code != null ? String(data.code) : "";
     const msg = data && (data.message || data.error) ? String(data.message || data.error) : text.slice(0, 200);
-    throw new Error("Brevo " + res.status + " on " + path + ": " + msg);
+    const err = new Error("Brevo " + res.status + " on " + path + (code ? " (" + code + ")" : "") + ": " + msg);
+    err.brevoStatus = res.status;
+    err.brevoCode = code;
+    throw err;
   }
   return data;
 }
+
+const CATEGORIES_ATTRIBUTE = "CATEGORIES";
+const CATEGORIES_CREATE_BODY = {
+  type: "multiple-choice",
+  multiCategoryOptions: KNOWN_CATEGORIES.slice()
+};
+
+function findCategoriesAttribute(listing) {
+  const attrs = listing && Array.isArray(listing.attributes) ? listing.attributes : [];
+  return attrs.find((item) => String((item && item.name) || "").toUpperCase() === CATEGORIES_ATTRIBUTE) || null;
+}
+
+function missingCategoryOptions(attr) {
+  const raw = attr && Array.isArray(attr.multiCategoryOptions) ? attr.multiCategoryOptions : [];
+  const have = new Set(raw.map((value) => String(value).toLowerCase()));
+  return KNOWN_CATEGORIES.filter((slug) => !have.has(slug));
+}
+
+function isDuplicateAttributeError(err) {
+  const code = String((err && err.brevoCode) || "").toLowerCase();
+  if (code === "duplicate_parameter" || code === "duplicate_request") return true;
+  const msg = String((err && err.message) || "").toLowerCase();
+  return msg.includes("duplicate") || msg.includes("already exist");
+}
+
+async function addMissingCategoryOptions(attr) {
+  const category = String((attr && attr.category) || "");
+  const type = String((attr && attr.type) || "");
+  if (category !== "normal" || type !== "multiple-choice") {
+    console.warn(
+      "Brevo attribute CATEGORIES already exists as " +
+      (category || "unknown") + "/" + (type || "unknown") +
+      ", not as a normal multiple-choice field. Category picks may not sync until it is a multiple-choice attribute with these slug options: " +
+      KNOWN_CATEGORIES.join(", ") + "."
+    );
+    return;
+  }
+  const missing = missingCategoryOptions(attr);
+  if (!missing.length) return;
+  if (DRY) {
+    console.log("Would add missing CATEGORIES options in Brevo: " + missing.join(", ") + ".");
+    return;
+  }
+  try {
+    /* PUT adds options on a normal multiple-choice attribute; send only the missing slugs. */
+    await brevo("PUT", "/contacts/attributes/normal/" + encodeURIComponent(CATEGORIES_ATTRIBUTE), {
+      multiCategoryOptions: missing
+    });
+    console.log("Added missing CATEGORIES options in Brevo: " + missing.join(", ") + ".");
+  } catch (err) {
+    console.warn(
+      "Could not add missing CATEGORIES options (" + missing.join(", ") +
+      ") in Brevo: " + err.message +
+      ". Category picks may not sync for those slugs until the options are added."
+    );
+  }
+}
+
+async function ensureCategoriesAttribute() {
+  const listing = await brevo("GET", "/contacts/attributes");
+  let attr = findCategoriesAttribute(listing);
+  if (attr) {
+    await addMissingCategoryOptions(attr);
+    return;
+  }
+  if (DRY) {
+    console.log(
+      "Would create Brevo contact attribute CATEGORIES as a normal multiple-choice field with options: " +
+      KNOWN_CATEGORIES.join(", ") + "."
+    );
+    return;
+  }
+  try {
+    await brevo(
+      "POST",
+      "/contacts/attributes/normal/" + encodeURIComponent(CATEGORIES_ATTRIBUTE),
+      CATEGORIES_CREATE_BODY
+    );
+    console.log(
+      "Created Brevo contact attribute CATEGORIES (normal, multiple-choice) with options: " +
+      KNOWN_CATEGORIES.join(", ") + "."
+    );
+  } catch (err) {
+    if (!isDuplicateAttributeError(err)) throw err;
+    console.log("Brevo contact attribute CATEGORIES already exists. Checking its options.");
+    const again = await brevo("GET", "/contacts/attributes");
+    attr = findCategoriesAttribute(again);
+    if (!attr) {
+      throw new Error("Brevo said CATEGORIES already exists, but it did not appear in GET /contacts/attributes.");
+    }
+    await addMissingCategoryOptions(attr);
+  }
+}
+
+await ensureCategoriesAttribute();
 
 const rows = await supabase(
   "subscribers?status=eq.confirmed&brevo_synced_at=is.null&select=id,email,source,consent_at,categories&order=consent_at.asc&limit=100"
