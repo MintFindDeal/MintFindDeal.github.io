@@ -72,6 +72,8 @@
     Object.keys(row).forEach(function (k) { d[k] = row[k]; });
     d.live = true;
     d.gender = audienceOf(row);
+    if (d.blurb) d.blurb = String(d.blurb);
+    delete d.evidence;
     d.category_key = row.category || null;
     d.category = CATEGORY_LABELS[row.category] || row.category || "";
     d.url = row.affiliate_url || "";
@@ -172,7 +174,12 @@
   function fetchFallback() {
     return withTimeout(fetch(ITEMS_URL, { headers: { Accept: "application/json" } }))
       .then(function (res) { if (!res.ok) throw new Error("missing"); return res.json(); })
-      .then(function (list) { return Array.isArray(list) ? list.filter(Boolean) : []; });
+      .then(function (list) {
+        return (Array.isArray(list) ? list.filter(Boolean) : []).map(function (d) {
+          if (d && d.evidence) { d = Object.assign({}, d); delete d.evidence; }
+          return d;
+        });
+      });
   }
 
   /* Home shortlist. Live first; items.json if the service fails or has nothing to show. */

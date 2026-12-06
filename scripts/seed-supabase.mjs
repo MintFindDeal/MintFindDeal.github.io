@@ -58,9 +58,14 @@ export function isoDay(value) {
   return null;
 }
 
-/* Midday UTC is on the same London calendar day all year round. */
-function checkTime(value) {
-  const day = isoDay(value);
+/* A full timestamp is kept as given. A date only becomes midday UTC, which
+   stays on the same London calendar day all year round. */
+export function checkTime(value) {
+  if (value == null || value === "") return null;
+  const s = String(value).trim();
+  const ts = s.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(:\d{2})?(Z|[+-]\d{2}:\d{2})?$/);
+  if (ts) return `${ts[1]}T${ts[2]}${ts[3] || ":00"}${ts[4] || "Z"}`;
+  const day = isoDay(s);
   return day ? `${day}T12:00:00Z` : null;
 }
 
@@ -158,6 +163,38 @@ export function evidenceOf(item) {
   };
 }
 
+const DEFAULT_AMAZON_SHORTLIST = "/workspace/mintfind-deals/amazon-shortlist-2026-12-05.json";
+
+/* Private Amazon evidence: prices and Camel notes from the Deal Scout file.
+   Never written to the public deals row or to items.json. */
+function loadAmazonScout() {
+  const p = process.env.AMAZON_SHORTLIST || DEFAULT_AMAZON_SHORTLIST;
+  try { return JSON.parse(readFileSync(p, "utf8")); } catch { return null; }
+}
+
+export function amazonEvidence(item, scout) {
+  if (!item || !item.asin || !scout) return null;
+  const deals = Array.isArray(scout) ? scout : scout.deals || [];
+  const row = deals.find((d) => String(d.asin || "").toUpperCase() === String(item.asin).toUpperCase());
+  if (!row) return null;
+  const notes = [
+    row.price != null ? `Live Amazon price seen: £${row.price}.` : null,
+    row.reference_price != null ? `Reference price used: £${row.reference_price}${row.pct_off != null ? ` (${row.pct_off}% off)` : ""}.` : null,
+    row["seller/dispatch"] ? `Seller: ${row["seller/dispatch"]}.` : null,
+    row.evidence || null,
+    row.live_check_note || null,
+    `Scout files: evidence/pg_${row.asin}.html and evidence/big_${row.asin}_3m.png in mintfind-deals.`
+  ].filter(Boolean).join(" ");
+  return {
+    checked_at: checkTime(item.checked_at || item.checked) || checkTime(row.checked_at),
+    used_price_seen: money(row.price),
+    new_price_seen: money(row.reference_price),
+    postage_seen: null,
+    screenshot: `evidence/big_${row.asin}_3m.png`,
+    notes
+  };
+}
+
 function lit(v) {
   if (v === null || v === undefined) return "null";
   if (typeof v === "boolean") return v ? "true" : "false";
@@ -178,7 +215,8 @@ const UPDATE_COLUMNS = [
 ];
 
 export function toSql(items) {
-  const out = ["-- MintFind: copy assets/shortlist/items.json into public.deals.", "-- Made by scripts/seed-supabase.mjs. Every value comes from items.json.", "begin;", ""];
+  const scout = loadAmazonScout();
+  const out = ["-- MintFind: copy assets/shortlist/items.json into public.deals.", "-- Made by scripts/seed-supabase.mjs. Every value comes from items.json. Amazon prices go only to deal_evidence.", "begin;", ""];
   for (const item of items) {
     const row = toRow(item);
     const cols = ["slug", ...UPDATE_COLUMNS, "source", "external_id"];
@@ -189,7 +227,7 @@ export function toSql(items) {
     out.push(`-- ${row.slug}`);
     out.push(`update public.deals set slug = ${lit(row.slug)} where slug is null and source = 'manual' and affiliate_url = ${lit(row.affiliate_url)} and not exists (select 1 from public.deals where slug = ${lit(row.slug)});`);
     out.push(`insert into public.deals (${cols.join(", ")})\nvalues (${vals.join(", ")})\non conflict (slug) do update set ${updates.map((c) => `${c} = excluded.${c}`).join(", ")};`);
-    const ev = evidenceOf(item);
+    const ev = evidenceOf(item) || (isAmazon(item) ? amazonEvidence(item, scout) : null);
     if (ev) {
       out.push(`insert into public.deal_evidence (deal_id, checked_at, used_price_seen, new_price_seen, postage_seen, screenshot, notes)\nselect id, ${lit(ev.checked_at)}, ${lit(ev.used_price_seen)}, ${lit(ev.new_price_seen)}, ${lit(ev.postage_seen)}, ${lit(ev.screenshot)}, ${lit(ev.notes)} from public.deals where slug = ${lit(row.slug)}\nand not exists (select 1 from public.deal_evidence e join public.deals d on d.id = e.deal_id where d.slug = ${lit(row.slug)} and e.checked_at = ${lit(ev.checked_at)});`);
     }
@@ -210,6 +248,7 @@ async function api(base, key, method, pathAndQuery, body, prefer) {
 }
 
 async function apply(items) {
+  const scout = loadAmazonScout();
   const base = (process.env.SUPABASE_URL || "").replace(/\/$/, "");
   const key = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || "";
   if (!base || !key) throw new Error("Set SUPABASE_URL and SUPABASE_SECRET_KEY first.");
@@ -231,7 +270,7 @@ async function apply(items) {
       id = made[0].id;
       console.log(`added    ${row.slug}`);
     }
-    const ev = evidenceOf(item);
+    const ev = evidenceOf(item) || (isAmazon(item) ? amazonEvidence(item, scout) : null);
     if (ev) await api(base, key, "POST", "deal_evidence", { deal_id: id, ...ev }, "return=minimal");
   }
 }

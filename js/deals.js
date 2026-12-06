@@ -257,6 +257,24 @@
   }
 
   /* ---- Cards ---- */
+  function amazonPlaceholder(d, retailer) {
+    return h("span", { class: "deal-placeholder deal-placeholder-amazon" }, [
+      h("span", { class: "ph-shop", text: retailer || "Amazon" }),
+      d.brand ? h("span", { class: "ph-brand", text: d.brand }) : null,
+      d.category ? h("span", { class: "ph-cat", text: d.category }) : null
+    ]);
+  }
+  function amazonNotes(d, retailer) {
+    var aff = window.MintFindAffiliate;
+    var blurb = aff && aff.amazonBlurb ? aff.amazonBlurb(d) : (d.blurb || "");
+    var meta = [retailer, d.category].filter(Boolean);
+    return [
+      blurb ? h("p", { class: "deal-blurb", text: blurb }) : null,
+      h("p", { class: "deal-price-note", text: "The live price is on Amazon." }),
+      meta.length ? h("p", { class: "deal-meta", text: meta.join("  \u00b7  ") }) : null
+    ];
+  }
+
   function outbound(attrs, kids, affiliate) {
     attrs = attrs || {};
     attrs.rel = affiliate === false ? "noopener noreferrer" : "sponsored nofollow noopener noreferrer";
@@ -281,9 +299,8 @@
     if (uc) badge = { text: "\u2212" + uc.pct + "% vs new", label: uc.pct + "% off versus new" };
 
     var media = h("div", { class: "deal-media" });
-    var fallback = h("span", { class: "deal-fallback", "aria-hidden": "true", text: String(deal.brand || deal.title || "M").slice(0, 1).toUpperCase() });
-    media.appendChild(fallback);
-    if (image && (String(image).charAt(0) === "/" || safeUrl(image))) {
+    media.appendChild(amazon ? amazonPlaceholder(deal, retailer) : h("span", { class: "deal-fallback", "aria-hidden": "true", text: String(deal.brand || deal.title || "M").slice(0, 1).toUpperCase() }));
+    if (!amazon && image && (String(image).charAt(0) === "/" || safeUrl(image))) {
       var img = h("img", { src: image, alt: deal.title, loading: "lazy", decoding: "async", referrerpolicy: "no-referrer", width: "600", height: "800" });
       img.addEventListener("error", function () { img.remove(); });
       media.appendChild(img);
@@ -304,8 +321,9 @@
     if (retailer) metaBits.push(retailer);
     if (deal.sizes && deal.sizes.length) metaBits.push(sortSizes(deal.sizes).slice(0, 6).join(" · "));
 
+    var amazonBits = amazon ? amazonNotes(deal, retailer) : null;
     var prices = amazon
-      ? h("p", { class: "deal-price-note", text: "The live price is on Amazon." })
+      ? amazonBits[1]
       : uc
       ? h("div", { class: "deal-used" }, [
           h("p", { class: "deal-prices" }, [
@@ -337,9 +355,10 @@
       uc ? usedRefEl(deal, uc) : null,
       metaBits.length ? h("p", { class: "deal-meta", text: metaBits.join("  ·  ") }) : null
     ]);
+    var amazonCopy = amazon ? [deal.brand ? h("span", { class: "deal-brand", text: deal.brand }) : null, h("h3", { class: "deal-title" }, [deal.title])].concat(amazonBits) : null;
     var hit = h("a", { class: "deal-hit", href: detailHref }, uc
       ? [media, heading]
-      : [media, h("div", { class: "deal-copy" }, [
+      : [media, h("div", { class: "deal-copy" }, amazonCopy || [
           deal.brand ? h("span", { class: "deal-brand", text: deal.brand }) : null,
           h("h3", { class: "deal-title" }, [deal.title]),
           prices,
@@ -419,8 +438,8 @@
     if (uc) badge = { text: "\u2212" + uc.pct + "% vs new", label: uc.pct + "% off versus new" };
 
     var media = h("div", { class: "deal-media" });
-    media.appendChild(h("span", { class: "deal-placeholder", text: retailer || "MintFind" }));
-    if (image && (image.charAt(0) === "/" || safeUrl(image))) {
+    media.appendChild(amazon ? amazonPlaceholder(d, retailer) : h("span", { class: "deal-placeholder", text: retailer || "MintFind" }));
+    if (!amazon && image && (image.charAt(0) === "/" || safeUrl(image))) {
       var img = h("img", { src: image, alt: title, width: "580", height: "580", loading: "lazy", decoding: "async" });
       img.addEventListener("error", function () { img.remove(); });
       media.appendChild(img);
@@ -428,8 +447,9 @@
     if (badge) media.appendChild(badgeEl(badge));
     if (showCond) media.appendChild(h("span", { class: "deal-cond", text: aff.conditionLabel(d) }));
 
+    var amazonBits = amazon ? amazonNotes(d, retailer) : null;
     var priceEl = amazon
-      ? h("p", { class: "deal-price-note", text: "The live price is on Amazon." })
+      ? amazonBits[1]
       : uc
       ? h("div", { class: "deal-used" }, [
           h("p", { class: "deal-prices" }, [
@@ -470,7 +490,8 @@
       uc ? usedRefEl(d, uc) : null,
       retailer ? h("p", { class: "deal-meta", text: retailer }) : null
     ]);
-    var hitKids = uc ? [media, heading] : [media, h("div", { class: "deal-copy" }, [
+    var amazonCopy = amazon ? [d.brand ? h("span", { class: "deal-brand", text: d.brand }) : null, h("h3", { class: "deal-title" }, [title])].concat(amazonBits) : null;
+    var hitKids = uc ? [media, heading] : [media, h("div", { class: "deal-copy" }, amazonCopy || [
       d.brand ? h("span", { class: "deal-brand", text: d.brand }) : null,
       h("h3", { class: "deal-title" }, [title]),
       priceEl,

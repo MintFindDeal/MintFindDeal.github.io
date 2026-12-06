@@ -5,7 +5,13 @@ Data files keep plain ebay.co.uk / amazon.co.uk URLs. Tracking is added
 in js/affiliate.js at display time. Existing Dunelm rows are left untouched.
 
 Amazon now/was/percent figures are omitted from the public JSON, because
-Associates rules do not license hand-copied Amazon prices.
+Associates rules do not license hand-copied Amazon prices. Those figures, and
+the Camel price-history notes, are kept for the private deal_evidence seed
+(see scripts/seed-supabase.mjs) and are never shown on the site.
+
+Amazon deals sitting exactly on the 30% line are held back: there is no
+margin if the price moves. The two Google Pixel Watch 4 deals in the
+5 Dec 2026 shortlist are examples.
 
 Used and refurbished rows (condition: "used") are only listed when a
 used_compare object holds, as checked in js/affiliate.js:
@@ -104,6 +110,19 @@ CATEGORIES = {
 }
 
 
+# Scout filed this kitchen appliance under Home & Furniture. The 6 Dec 2026
+# brief places it in Electricals (Kitchen Appliances is a shelf of Electricals).
+AMAZON_CATEGORY_BY_ASIN = {
+    "B0DKXXSTJ1": "Electricals",
+}
+# Keep the slugs already on the site, so a later import does not change deal URLs.
+AMAZON_SLUG_BY_ASIN = {
+    "B0CJV5HY1P": "ultrahuman-ring-air",
+    "B07PRBW52M": "morphy-richards-easycharge-iron",
+    "B0DKXXSTJ1": "ninja-slushi-fs301uk",
+}
+
+
 def slugify(text: str) -> str:
     s = re.sub(r"[^a-z0-9]+", "-", (text or "").lower()).strip("-")
     return s or "deal"
@@ -141,6 +160,51 @@ def was_evidenced(row: dict) -> bool:
     return label == "was"
 
 
+def amazon_brand(title: str) -> str:
+    """Brand taken from the start of the product title, nothing else."""
+    t = (title or "").strip()
+    if t.lower().startswith("morphy richards"):
+        return t[: len("Morphy Richards")]
+    return t.split()[0] if t else ""
+
+
+def amazon_blurb(title: str) -> str:
+    """A short line using only words already in the official title."""
+    t = (title or "").lower()
+    if "smart ring" in t and "no subscription" in t:
+        return "A smart ring with no subscription."
+    if "cordless steam iron" in t:
+        return "A cordless steam iron."
+    if "frozen drinks maker" in t:
+        return "A frozen drinks maker."
+    return ""
+
+
+def amazon_checked_at(row: dict) -> str:
+    """Start of the recorded check window, as UTC. The 5 Dec 2026 file gives 17:42-17:43 GMT."""
+    raw = str(row.get("checked_at") or "")
+    m = re.search(r"(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?", raw)
+    if not m:
+        return ""
+    hour, minute = m.group(4), m.group(5)
+    if hour is None:
+        return f"{m.group(1)}-{m.group(2)}-{m.group(3)}"
+    return f"{m.group(1)}-{m.group(2)}-{m.group(3)}T{hour}:{minute}:00Z"
+
+
+def amazon_listable(row: dict) -> bool:
+    """Live Amazon rows strictly above 30% off. Exactly 30% is held back."""
+    if str(row.get("status") or "").strip().lower() != "live":
+        return False
+    pct = row.get("pct_off")
+    if pct is None:
+        pct = row.get("percent_off")
+    try:
+        return float(pct) > 30
+    except (TypeError, ValueError):
+        return False
+
+
 def as_item(row: dict, retailer: str, *, amazon: bool = False) -> dict:
     title = (row.get("title") or "").strip()
     brand = (row.get("brand") or "").strip()
@@ -172,8 +236,34 @@ def as_item(row: dict, retailer: str, *, amazon: bool = False) -> dict:
         item["seller"] = seller
     if amazon:
         item["hide_price"] = True
-        if row.get("asin"):
-            item["asin"] = str(row["asin"]).strip()
+        item["image"] = ""
+        item["rrp"] = False
+        asin = str(row.get("asin") or "").strip()
+        if asin:
+            item["asin"] = asin
+            item["url"] = f"https://www.amazon.co.uk/dp/{asin}"
+            if asin in AMAZON_SLUG_BY_ASIN:
+                item["slug"] = AMAZON_SLUG_BY_ASIN[asin]
+        if asin in AMAZON_CATEGORY_BY_ASIN:
+            item["category"] = AMAZON_CATEGORY_BY_ASIN[asin]
+        if not item["brand"]:
+            item["brand"] = amazon_brand(title)
+        blurb = amazon_blurb(title)
+        if blurb:
+            item["blurb"] = blurb
+        checked_at = amazon_checked_at(row)
+        if checked_at:
+            item["checked_at"] = checked_at
+        day = None
+        m = re.match(r"(\d{4})-(\d{2})-(\d{2})", checked_at)
+        if m:
+            months = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+            day = f"{int(m.group(3))} {months[int(m.group(2)) - 1]} {m.group(1)}"
+        item["checked"] = (
+            f"We checked the 30% rule on {day}. See today's price on Amazon."
+            if day
+            else "We checked the 30% rule. See today's price on Amazon."
+        )
         return item
     item["was_price_gbp"] = row.get("was_price_gbp")
     item["now_price_gbp"] = row.get("now_price_gbp")
@@ -219,15 +309,25 @@ def main() -> int:
             continue
         added.append(item)
         kept_slugs.add(item["slug"])
+    amazon_kept, amazon_held = [], []
     for row in amazon:
+        if not amazon_listable(row):
+            amazon_held.append(row.get("asin") or row.get("title"))
+            continue
         item = as_item(row, "Amazon", amazon=True)
         if item["slug"] in kept_slugs:
             continue
         added.append(item)
+        amazon_kept.append(item["slug"])
         kept_slugs.add(item["slug"])
 
     ITEMS.write_text(json.dumps(kept + added, indent=2, ensure_ascii=False) + "\n")
-    print(f"Wrote {ITEMS}: {len(kept)} protected, {len(added)} added (eBay live {len(ebay)}, Amazon live {len(amazon)}).")
+    print(
+        f"Wrote {ITEMS}: {len(kept)} protected, {len(added)} added "
+        f"(eBay live {len(ebay)}, Amazon added {len(amazon_kept)}, held back {len(amazon_held)})."
+    )
+    if amazon_held:
+        print("Held back (exactly 30% or not listable): " + ", ".join(str(x) for x in amazon_held))
     return 0
 
 

@@ -119,8 +119,14 @@
     var h1 = document.querySelector('meta[name="description"]');
 
     var media = h("div", { class: "deal-detail-media" });
-    media.appendChild(h("span", { class: "deal-placeholder", text: retailer || "MintFind" }));
-    if (image && (image.charAt(0) === "/" || safeUrl(image))) {
+    media.appendChild(amazon
+      ? h("span", { class: "deal-placeholder deal-placeholder-amazon" }, [
+          h("span", { class: "ph-shop", text: retailer || "Amazon" }),
+          d.brand ? h("span", { class: "ph-brand", text: d.brand }) : null,
+          d.category ? h("span", { class: "ph-cat", text: d.category }) : null
+        ])
+      : h("span", { class: "deal-placeholder", text: retailer || "MintFind" }));
+    if (!amazon && image && (image.charAt(0) === "/" || safeUrl(image))) {
       var img = h("img", { src: image, alt: title, width: "800", height: "1066", decoding: "async" });
       img.addEventListener("error", function () { img.remove(); });
       media.appendChild(img);
@@ -219,6 +225,7 @@
         ? h("p", { class: "deal-brand", text: [d.brand, d.category].filter(Boolean).join("  ·  ") })
         : null,
       h("h1", { class: "deal-detail-title", text: title }),
+      (function () { var b = aff && aff.amazonBlurb ? aff.amazonBlurb(d) : d.blurb; return b ? h("p", { class: "deal-blurb", text: b }) : null; })(),
       pricesBlock,
       caption,
       !uc && checked ? h("p", { class: "deal-detail-caption", text: checked }) : null,

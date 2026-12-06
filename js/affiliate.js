@@ -310,6 +310,17 @@
     return isAmazonDeal(deal) ? "See today's price on Amazon" : "View deal";
   }
 
+  /* A short line on Amazon cards, taken only from words already in the official title.
+     A deal may also carry an explicit blurb; that is used if present. */
+  function amazonBlurb(deal) {
+    if (deal && deal.blurb) return String(deal.blurb);
+    var t = String(deal && deal.title || "").toLowerCase();
+    if (t.indexOf("smart ring") !== -1 && t.indexOf("no subscription") !== -1) return "A smart ring with no subscription.";
+    if (t.indexOf("cordless steam iron") !== -1) return "A cordless steam iron.";
+    if (t.indexOf("frozen drinks maker") !== -1) return "A frozen drinks maker.";
+    return "";
+  }
+
   function ctaRel(deal) {
     return isAffiliateDeal(deal) ? "sponsored nofollow noopener noreferrer" : "noopener noreferrer";
   }
@@ -353,6 +364,7 @@
     showAmazonBadge: showAmazonBadge,
     displayRetailer: displayRetailer,
     ctaLabel: ctaLabel,
+    amazonBlurb: amazonBlurb,
     ctaRel: ctaRel,
     imageUrl: imageUrl
   };

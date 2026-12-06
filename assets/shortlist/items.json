@@ -96,7 +96,9 @@
     "image": "",
     "hide_price": true,
     "affiliate": true,
-    "checked": "We checked the 30% rule on 5 Dec 2026. See today's price on Amazon."
+    "checked": "We checked the 30% rule on 5 Dec 2026. See today's price on Amazon.",
+    "blurb": "A smart ring with no subscription.",
+    "checked_at": "2026-12-05T17:42:00Z"
   },
   {
     "slug": "morphy-richards-easycharge-iron",
@@ -110,7 +112,9 @@
     "image": "",
     "hide_price": true,
     "affiliate": true,
-    "checked": "We checked the 30% rule on 5 Dec 2026. See today's price on Amazon."
+    "checked": "We checked the 30% rule on 5 Dec 2026. See today's price on Amazon.",
+    "blurb": "A cordless steam iron.",
+    "checked_at": "2026-12-05T17:42:00Z"
   },
   {
     "slug": "ninja-slushi-fs301uk",
@@ -119,11 +123,13 @@
     "retailer": "Amazon",
     "url": "https://www.amazon.co.uk/dp/B0DKXXSTJ1",
     "asin": "B0DKXXSTJ1",
-    "category": "Home & Furniture",
+    "category": "Electricals",
     "condition": "new",
     "image": "",
     "hide_price": true,
     "affiliate": true,
-    "checked": "We checked the 30% rule on 5 Dec 2026. See today's price on Amazon."
+    "checked": "We checked the 30% rule on 5 Dec 2026. See today's price on Amazon.",
+    "blurb": "A frozen drinks maker.",
+    "checked_at": "2026-12-05T17:42:00Z"
   }
 ]
