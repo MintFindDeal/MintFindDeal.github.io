@@ -217,6 +217,20 @@
     return ebayBuyerProtectionFee(deal.now_price_gbp);
   }
 
+  /* What the visitor pays in total, for the "Under £10 / £20 / £50" quick filters: the price, plus
+     postage when it is recorded, plus the eBay Buyer Protection fee on used items from private
+     sellers. Amazon cards carry no price at all (Associates rules), so they have no total and are
+     never matched by a price filter. Returns null when there is no usable price. */
+  function totalToPay(deal) {
+    if (!deal || isAmazonDeal(deal) || deal.hide_price === true) return null;
+    var price = Number(deal.now_price_gbp != null ? deal.now_price_gbp : deal.sale_price);
+    if (deal.now_price_gbp == null && deal.sale_price == null) return null;
+    if (!isFinite(price) || price <= 0) return null;
+    var postage = optionalMoney(deal.postage);
+    if (postage === undefined) return null;
+    return roundPence(price + (postage == null ? 0 : postage) + usedBuyerFee(deal));
+  }
+
   /* Used and refurbished deals are compared with what the same model costs new today at a
      linkable UK retailer (never an RRP, never Amazon, never eBay). The saving is worked out
      here from the two totals, not read from the file, and a deal below 30% is rejected.
@@ -326,6 +340,7 @@
     trackedUrl: trackedUrl,
     exactShareUrl: exactShareUrl,
     usedCompare: usedCompare,
+    totalToPay: totalToPay,
     parseDay: parseDay,
     formatDay: formatDay,
     isFreshCheck: isFreshCheck,

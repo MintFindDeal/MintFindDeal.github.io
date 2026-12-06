@@ -45,6 +45,10 @@ A used deal is only listed when it is at least 30% below the same model sold new
 
 The home shortlist, deal pages and the browse page read the public `deals` table in Supabase with the read-only anon key in `js/config.js`. The database rule (see `supabase/migrations/`) only lets visitors see deals that are published, not expired, and checked within the last 7 days. `js/live-deals.js` turns each row into the same shape as `items.json`, so the rules in `js/affiliate.js` (tracked links, Amazon cards, used-versus-new totals) apply unchanged. If Supabase cannot be reached, the home page and deal pages use `assets/shortlist/items.json`, with the same 7-day rule.
 
+- **Who it's for:** a deal can carry `gender` (`men`, `women`, `kids`, `unisex`; blank = not set, shown under All only). Unisex shows under both Men and Women. The browse page shows Shop for chips (counts, `?for=women`) only when deals in that view have the field. Set it only when it is obvious from the product. Needs `supabase/migrations/20261206100000_deal_audience.sql` on the live project before anything is written to it.
+- **Quick price chips:** Under £10, £20 and £50 (`?under=20`) use the total you pay (price + postage + any eBay Buyer Protection fee, `totalToPay()` in `js/affiliate.js`). Amazon cards have no price and are never matched.
+- **Search suggestions** (`js/suggest.js`) come from the deals loaded in the browser: retailers, brands, the nine categories and deal titles. No external service.
+- **Share** (`js/share.js`) shares the MintFind deal page, never a retailer or affiliate link. Deal pages update their link-preview tags in the browser; apps that read only the raw HTML show the general MintFind card.
 - Copy `items.json` into Supabase: `node scripts/seed-supabase.mjs` prints SQL to paste into the Supabase SQL editor.
 - Scheduled checks: `.github/workflows/deal-checks.yml` runs `scripts/deals-health.mjs` every 6 hours once it is switched on. It does nothing until the repository variable `MINTFIND_CHECKS_ENABLED` is `true`.
 - What to renew and what to do when an alert arrives: `docs/MAINTENANCE.md`.

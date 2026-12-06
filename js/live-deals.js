@@ -28,6 +28,14 @@
     office: "Office"
   };
 
+  /* Who a deal is for: men, women, kids or unisex. Anything else (including blank) is "not set",
+     and the deal shows under All only. */
+  var AUDIENCES = ["men", "women", "kids", "unisex"];
+  function audienceOf(d) {
+    var g = String(d && d.gender || "").trim().toLowerCase();
+    return AUDIENCES.indexOf(g) !== -1 ? g : "";
+  }
+
   function aff() { return root.MintFindAffiliate || null; }
   function present(v) { return v !== null && v !== undefined && v !== ""; }
   function num(v) { if (!present(v)) return null; var n = Number(v); return isFinite(n) ? n : null; }
@@ -63,6 +71,7 @@
     var d = {};
     Object.keys(row).forEach(function (k) { d[k] = row[k]; });
     d.live = true;
+    d.gender = audienceOf(row);
     d.category_key = row.category || null;
     d.category = CATEGORY_LABELS[row.category] || row.category || "";
     d.url = row.affiliate_url || "";
@@ -182,6 +191,24 @@
       }, function (err) { return fallback(String(err && err.message || err)); });
   }
 
+  /* Every deal that can be shown right now, for the search suggestions. Live first;
+     items.json if the service fails or has nothing to show. Cached for the page visit. */
+  var allCache = null;
+  function loadAll(limit) {
+    if (allCache) return allCache;
+    limit = limit || 300;
+    function fallback() {
+      return fetchFallback().then(function (list) { return list.filter(function (d) { return isShowable(d); }).slice(0, limit); });
+    }
+    allCache = fetchRows(liveQuery(["order=discount_percent.desc.nullslast,checked_at.desc,id.desc", "limit=" + limit]))
+      .then(function (rows) {
+        var ok = rows.filter(function (d) { return isShowable(d); });
+        return ok.length ? ok : fallback();
+      }, fallback)
+      .catch(function () { return []; });
+    return allCache;
+  }
+
   /* One deal, by slug (?s=) or id (?id=). items.json is only used if the service fails,
      so a deal that was taken down does not come back from the old list. */
   function loadOne(by, value) {
@@ -213,10 +240,13 @@
 
   var api = {
     CATEGORY_LABELS: CATEGORY_LABELS,
+    AUDIENCES: AUDIENCES,
+    audienceOf: audienceOf,
     fromRow: fromRow,
     isFresh: isFresh,
     isShowable: isShowable,
     loadShortlist: loadShortlist,
+    loadAll: loadAll,
     loadOne: loadOne,
     checkedRangeText: checkedRangeText
   };

@@ -37,6 +37,10 @@ export const CATEGORY_KEYS = {
   "Office": "office"
 };
 
+/* Who a deal is for. Blank means "not set": the deal shows under All only. Unisex shows
+   under both Men and Women on the site. */
+export const GENDERS = ["men", "women", "kids", "unisex"];
+
 const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
 
 /* "5 Dec 2026", "5 December 2026" or "2026-12-05", anywhere in the text, as YYYY-MM-DD. */
@@ -88,12 +92,16 @@ export function toRow(item) {
   if (image.startsWith("/")) image = SITE_ORIGIN + image;
   if (amazon) image = "";
 
+  const gender = item.gender == null || item.gender === "" ? null : String(item.gender).trim().toLowerCase();
+  if (gender !== null && !GENDERS.includes(gender)) throw new Error(`${item.slug}: gender must be one of ${GENDERS.join(", ")} (or left out)`);
+
   const row = {
     slug: item.slug,
     title: item.title,
     brand: item.brand || null,
     retailer: item.retailer || null,
     category,
+    gender,
     condition,
     affiliate_url: item.url || null,
     share_url: item.share_url || null,
@@ -158,7 +166,9 @@ function lit(v) {
 }
 
 /* Columns refreshed on every run. source, external_id and created_at are left alone,
-   and so are the app's extra fields (subcategory, item_type and so on). */
+   and so are the app's extra fields (subcategory, item_type and so on). gender is handled
+   on its own below: it is only written when items.json sets it, so a value set in the
+   database is never wiped by a blank. */
 const UPDATE_COLUMNS = [
   "title", "brand", "retailer", "category", "condition", "affiliate_url", "share_url", "asin",
   "image_url", "sale_price", "original_price", "discount_percent", "hide_price", "affiliate", "rrp",
@@ -172,10 +182,13 @@ export function toSql(items) {
   for (const item of items) {
     const row = toRow(item);
     const cols = ["slug", ...UPDATE_COLUMNS, "source", "external_id"];
+    const withGender = row.gender !== null;
+    if (withGender) cols.splice(cols.indexOf("source"), 0, "gender");
     const vals = cols.map((c) => c === "source" ? lit("manual") : c === "external_id" ? lit("site-" + row.slug) : lit(row[c]));
+    const updates = UPDATE_COLUMNS.concat(withGender ? ["gender"] : []);
     out.push(`-- ${row.slug}`);
     out.push(`update public.deals set slug = ${lit(row.slug)} where slug is null and source = 'manual' and affiliate_url = ${lit(row.affiliate_url)} and not exists (select 1 from public.deals where slug = ${lit(row.slug)});`);
-    out.push(`insert into public.deals (${cols.join(", ")})\nvalues (${vals.join(", ")})\non conflict (slug) do update set ${UPDATE_COLUMNS.map((c) => `${c} = excluded.${c}`).join(", ")};`);
+    out.push(`insert into public.deals (${cols.join(", ")})\nvalues (${vals.join(", ")})\non conflict (slug) do update set ${updates.map((c) => `${c} = excluded.${c}`).join(", ")};`);
     const ev = evidenceOf(item);
     if (ev) {
       out.push(`insert into public.deal_evidence (deal_id, checked_at, used_price_seen, new_price_seen, postage_seen, screenshot, notes)\nselect id, ${lit(ev.checked_at)}, ${lit(ev.used_price_seen)}, ${lit(ev.new_price_seen)}, ${lit(ev.postage_seen)}, ${lit(ev.screenshot)}, ${lit(ev.notes)} from public.deals where slug = ${lit(row.slug)}\nand not exists (select 1 from public.deal_evidence e join public.deals d on d.id = e.deal_id where d.slug = ${lit(row.slug)} and e.checked_at = ${lit(ev.checked_at)});`);
@@ -203,6 +216,7 @@ async function apply(items) {
   const enc = encodeURIComponent;
   for (const item of items) {
     const row = toRow(item);
+    if (row.gender === null) delete row.gender;
     let found = await api(base, key, "GET", `deals?select=id&slug=eq.${enc(row.slug)}`);
     if (!found.length && row.affiliate_url) {
       found = await api(base, key, "GET", `deals?select=id&slug=is.null&source=eq.manual&affiliate_url=eq.${enc(row.affiliate_url)}&limit=1`);

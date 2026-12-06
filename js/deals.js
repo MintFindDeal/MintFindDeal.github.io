@@ -25,10 +25,20 @@
   var PHONE_ACC_TYPES = ["Chargers", "Cables & Leads", "Cases", "Screen Protectors", "Power Banks", "Headphones & Earbuds"];
   var TRAVEL_APPAREL = ["Swimwear", "Beachwear", "Holiday Clothing"];
   var TRAVEL_LUGGAGE = ["Suitcases", "Cabin Bags"];
-  var GENDERS = [["women", "Women"], ["men", "Men"], ["unisex", "Unisex"]];
+  /* Who it's for. Unisex deals appear under both Men and Women (see audienceMatch). */
+  var AUDIENCE = [["men", "Men"], ["women", "Women"], ["kids", "Kids"]];
+  function audienceLabel(v) { var a = AUDIENCE.filter(function (x) { return x[0] === v; })[0]; return a ? a[1] : ""; }
+  function audienceOf(d) { var live = window.MintFindLive; return live ? live.audienceOf(d) : ""; }
+  /* Rows to count and filter on: unisex counts for Men and for Women, kids only for Kids. */
+  function audienceMatch(d, v) { var g = audienceOf(d); return v === "kids" ? g === "kids" : g === v || g === "unisex"; }
+  function audienceQuery(v) { return v === "kids" ? "gender=eq.kids" : "gender=in.(" + v + ",unisex)"; }
   var METALS = [["gold", "Gold"], ["silver", "Silver"], ["platinum", "Platinum"], ["other", "Other"]];
   var PRICES = [[50, "Under £50"], [100, "Under £100"], [250, "Under £250"], [500, "Under £500"]];
   var DISCOUNTS = [30, 40, 50, 70];
+  /* Quick price chips: the total you pay (price + postage + any Buyer Protection fee) is under this. */
+  var UNDER = [10, 20, 50];
+  function totalOf(d) { var a = window.MintFindAffiliate; return a && a.totalToPay ? a.totalToPay(d) : null; }
+  function underMatch(d, n) { var t = totalOf(d); return t !== null && t < n; }
   var SORTS = [
     ["newest", "Newest", "created_at.desc,id.desc"],
     ["discount", "Biggest discount", "discount_percent.desc.nullslast,id.desc"],
@@ -44,9 +54,6 @@
     if (cat === "travel" && inList(TRAVEL_LUGGAGE, sub)) return "luggage";
     if (cat === "sports" && sub === "Sportswear") return "apparel";
     return null;
-  }
-  function showsGender(cat, sub) {
-    return cat === "clothing" || (cat === "travel" && inList(TRAVEL_APPAREL, sub)) || (cat === "sports" && sub === "Sportswear");
   }
   function typeOptions(cat, sub) {
     if (cat === "home" && sub === "Furniture") return FURNITURE_TYPES;
@@ -167,14 +174,15 @@
       return true;
     });
   }
-  function buildQuery(s, page) {
+  function buildQuery(s, page, opts) {
+    opts = opts || {};
     var q = ["select=*", "source=neq.seed"];
     if (s.category) q.push("category=eq." + enc(s.category));
     if (s.subcategory) q.push("subcategory=eq." + enc(s.subcategory));
     if (s.condition) q.push("condition=eq." + enc(s.condition));
     if (s.brand) q.push("brand=eq." + enc(s.brand));
     if (s.retailer) q.push("retailer=eq." + enc(s.retailer));
-    if (s.gender) q.push("gender=eq." + enc(s.gender));
+    if (s.for && !opts.skipAudience) q.push(audienceQuery(s.for));
     if (s.metal) q.push("metal=eq." + enc(s.metal));
     if (s.type) q.push("item_type=eq." + enc(s.type));
     if (s.size) q.push("sizes=cs." + enc("{" + JSON.stringify(s.size) + "}"));
@@ -188,13 +196,47 @@
     if (s.saved) q.push("id=in." + enc("(" + favs.all().join(",") + ")"));
     var sort = SORTS.filter(function (x) { return x[0] === s.sort; })[0] || SORTS[0];
     q.push("order=" + sort[2]);
+    if (opts.noPaging) return { qs: q.join("&") + "&limit=1000" };
     return { qs: q.join("&"), range: (page * PAGE_SIZE) + "-" + (page * PAGE_SIZE + PAGE_SIZE - 1) };
   }
   function fetchPage(s, page) {
+    if (s.under) {
+      return fetchView(s).then(function (rows) {
+        var all = applyQuick(rows, s), slice = all.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+        return { rows: slice, total: all.length, raw: slice.length };
+      });
+    }
     var b = buildQuery(s, page);
     return api(b.qs, { Range: b.range, "Range-Unit": "items", Prefer: "count=exact" }).then(function (r) {
       return { rows: realOnly(r.rows), total: r.total, raw: r.rows.length };
     });
+  }
+  /* Every deal in the current view, with every filter applied except "who it's for" and the quick
+     price chips (those two are worked out here, from the same rows and rules as the cards, because
+     the total you pay includes postage and fees the database does not hold). Cached per view. */
+  var viewCache = {};
+  function fetchView(s) {
+    var qs = buildQuery(s, 0, { skipAudience: true, noPaging: true }).qs;
+    if (!viewCache[qs]) {
+      viewCache[qs] = api(qs).then(function (r) { return realOnly(r.rows); }).catch(function (e) { delete viewCache[qs]; throw e; });
+    }
+    return viewCache[qs];
+  }
+  function applyQuick(rows, s, skip) {
+    return rows.filter(function (d) {
+      if (s.for && skip !== "for" && !audienceMatch(d, s.for)) return false;
+      if (s.under && skip !== "under" && !underMatch(d, Number(s.under))) return false;
+      return true;
+    });
+  }
+  function quickCounts(rows, s) {
+    var c = { all: 0, audience: { men: 0, women: 0, kids: 0 }, under: {} };
+    UNDER.forEach(function (n) { c.under[n] = 0; });
+    var forAudience = applyQuick(rows, s, "for");
+    c.all = forAudience.length;
+    forAudience.forEach(function (d) { AUDIENCE.forEach(function (a) { if (audienceMatch(d, a[0])) c.audience[a[0]] += 1; }); });
+    applyQuick(rows, s, "under").forEach(function (d) { UNDER.forEach(function (n) { if (underMatch(d, n)) c.under[n] += 1; }); });
+    return c;
   }
   var optionCache = {};
   function fetchOptions(category) {
@@ -304,8 +346,9 @@
           metaBits.length ? h("p", { class: "deal-meta", text: metaBits.join("  ·  ") }) : null
         ])]);
 
+    var shareBtn = window.MintFindShare ? window.MintFindShare.iconButton(deal, true) : null;
     return h("li", { class: "deal-card" }, [
-      hit, heart,
+      hit, heart, shareBtn,
       uc ? details : null,
       h("div", { class: "deal-cta" }, [cta, linkOk && isAd ? h("span", { class: "ad-tag", title: "Affiliate link. We may earn a commission from some retailers if you buy." }, ["Ad"]) : null])
     ]);
@@ -434,8 +477,10 @@
       retailer ? h("p", { class: "deal-meta", text: retailer }) : null
     ])];
 
+    var shareBtn = window.MintFindShare ? window.MintFindShare.iconButton(d, false) : null;
     return h("li", { class: "deal-card" }, [
       h("a", { class: "deal-hit", href: d.slug ? "/deal/?s=" + encodeURIComponent(d.slug) : "/deal/?id=" + encodeURIComponent(d.id) }, hitKids),
+      shareBtn,
       uc ? details : null,
       h("div", { class: "deal-cta" }, [
         cta,
@@ -500,7 +545,7 @@
   };
 
   var state = {}, page = 0, generation = 0, options = { brands: [], retailers: [], sizes: [] };
-  var KEYS = ["category", "condition", "q", "sort", "subcategory", "brand", "retailer", "size", "gender", "metal", "type", "price", "discount", "saved"];
+  var KEYS = ["category", "condition", "q", "sort", "subcategory", "brand", "retailer", "size", "for", "under", "metal", "type", "price", "discount", "saved"];
 
   function readUrl() {
     var p = new URLSearchParams(location.search), s = {};
@@ -509,6 +554,10 @@
     if (s.condition && s.condition !== "new" && s.condition !== "used") delete s.condition;
     if (s.saved && s.saved !== "1") delete s.saved;
     if (s.saved) s.saved = "1";
+    var legacy = p.get("gender"); /* older ?gender= links */
+    if (!s.for && legacy && audienceLabel(legacy)) s.for = legacy;
+    if (s.for && !audienceLabel(s.for)) delete s.for;
+    if (s.under && UNDER.indexOf(Number(s.under)) === -1) delete s.under;
     if (s.price && !PRICES.some(function (x) { return String(x[0]) === s.price; })) delete s.price;
     if (s.discount && DISCOUNTS.indexOf(Number(s.discount)) === -1) delete s.discount;
     if (s.sort && !SORTS.some(function (x) { return x[0] === s.sort; })) delete s.sort;
@@ -528,7 +577,7 @@
     Object.keys(patch).forEach(function (k) { if (patch[k] === null || patch[k] === "") delete next[k]; else next[k] = patch[k]; });
     if (patch.category !== undefined || patch.subcategory !== undefined) {
       /* Filters that only make sense inside one department or shelf reset when it changes. */
-      var dropped = patch.category !== undefined ? ["subcategory", "brand", "size", "gender", "metal", "type", "retailer"] : ["size", "gender", "type"];
+      var dropped = patch.category !== undefined ? ["subcategory", "brand", "size", "for", "metal", "type", "retailer"] : ["size", "type"];
       dropped.forEach(function (k) { if (patch[k] === undefined) delete next[k]; });
     }
     state = next;
@@ -560,6 +609,54 @@
       els.tabs.appendChild(a);
     });
     els.tabs.hidden = !!state.saved;
+  }
+
+  /* Quick filters above the results: Under £10 / £20 / £50 (total you pay) and "Shop for"
+     All / Men / Women / Kids. Each chip shows how many deals it would give. Chips with no
+     deals are left out, and a group with none is left out; a chip chosen through a shared
+     link stays visible so it can be switched off. */
+  var quickEl = document.getElementById("quick-filters");
+  var quickToken = 0;
+  function quickGroup(id, title, chips, note) {
+    var row = h("div", { class: "quick-row" });
+    chips.forEach(function (c) {
+      var b = h("button", { class: "chip quick-chip", type: "button", "aria-pressed": c.on ? "true" : "false", "aria-label": c.aria }, [
+        h("span", { text: c.label }), c.n === null ? null : h("span", { class: "chip-n", "aria-hidden": "true", text: String(c.n) })
+      ]);
+      b.addEventListener("click", c.click);
+      row.appendChild(b);
+    });
+    var g = h("div", { class: "quick-group", role: "group", "aria-labelledby": id }, [h("p", { class: "quick-title", id: id, text: title }), row]);
+    if (note) g.appendChild(h("p", { class: "quick-note", text: note }));
+    return g;
+  }
+  function plural(n) { return n + (n === 1 ? " deal" : " deals"); }
+  function drawQuick() {
+    if (!quickEl) return;
+    var token = ++quickToken;
+    if (!configured || state.saved && !favs.all().length) { quickEl.hidden = true; return; }
+    fetchView(state).then(function (rows) {
+      if (token !== quickToken) return;
+      var c = quickCounts(rows, state);
+      clear(quickEl);
+      var under = UNDER.filter(function (n) { return c.under[n] > 0 || Number(state.under) === n; });
+      var who = AUDIENCE.filter(function (a) { return c.audience[a[0]] > 0 || state.for === a[0]; });
+      if (under.length) {
+        quickEl.appendChild(quickGroup("quick-under-title", "Price", under.map(function (n) {
+          var on = Number(state.under) === n;
+          return { label: "Under £" + n, n: c.under[n], on: on, aria: "Under £" + n + " in total, " + plural(c.under[n]), click: function () { go({ under: on ? null : String(n) }); } };
+        }), "Total you pay: price, postage and any eBay Buyer Protection fee. Amazon deals aren't included in price filters."));
+      }
+      if (who.length) {
+        var chips = [{ label: "All", n: c.all, on: !state.for, aria: "All, " + plural(c.all), click: function () { go({ for: null }); } }];
+        who.forEach(function (a) {
+          var on = state.for === a[0];
+          chips.push({ label: a[1], n: c.audience[a[0]], on: on, aria: a[1] + ", " + plural(c.audience[a[0]]), click: function () { go({ for: on ? null : a[0] }); } });
+        });
+        quickEl.appendChild(quickGroup("quick-for-title", "Shop for", chips));
+      }
+      quickEl.hidden = !quickEl.firstChild;
+    }, function () { if (token === quickToken) quickEl.hidden = true; });
   }
 
   function chipRow(title, items, selected, onPick) {
@@ -596,16 +693,17 @@
       var sizes = mode === "luggage" ? ["Cabin", "Medium", "Large"] : options.sizes;
       if (sizes.length) els.filters.appendChild(chipRow("Size", sizes.map(function (z) { return [z, z]; }), state.size || "", function (v) { go({ size: v }); }));
     }
-    if (showsGender(cat, sub)) els.filters.appendChild(chipRow("Gender", GENDERS, state.gender || "", function (v) { go({ gender: v }); }));
     if (cat === "jewellery") els.filters.appendChild(chipRow("Metal", METALS, state.metal || "", function (v) { go({ metal: v }); }));
     var types = typeOptions(cat, sub);
     if (types) els.filters.appendChild(chipRow("Type", types.map(function (t) { return [t, t]; }), state.type || "", function (v) { go({ type: v }); }));
   }
   function drawActive() {
     clear(els.active);
-    var labels = { subcategory: "Shelf", brand: "Brand", retailer: "Retailer", size: "Size", gender: "Gender", metal: "Metal", type: "Type" };
+    var labels = { subcategory: "Shelf", brand: "Brand", retailer: "Retailer", size: "Size", metal: "Metal", type: "Type" };
     var items = [];
     Object.keys(labels).forEach(function (k) { if (state[k]) items.push([k, labels[k] + ": " + state[k]]); });
+    if (state.for) items.push(["for", "For: " + audienceLabel(state.for)]);
+    if (state.under) items.push(["under", "Under £" + state.under + " in total"]);
     if (state.discount) items.push(["discount", state.discount + "%+ off"]);
     if (state.price) items.push(["price", "Under £" + state.price]);
     if (state.q) items.push(["q", "Search: " + state.q]);
@@ -615,10 +713,10 @@
       els.active.appendChild(b);
     });
     if (items.length > 1) {
-      els.active.appendChild(h("button", { class: "clear-link", type: "button", onclick: function () { go({ subcategory: null, brand: null, retailer: null, size: null, gender: null, metal: null, type: null, price: null, discount: null, q: null }); } }, ["Clear all"]));
+      els.active.appendChild(h("button", { class: "clear-link", type: "button", onclick: function () { go({ subcategory: null, brand: null, retailer: null, size: null, for: null, under: null, metal: null, type: null, price: null, discount: null, q: null }); } }, ["Clear all"]));
     }
   }
-  function hasFilters() { return ["subcategory", "brand", "retailer", "size", "gender", "metal", "type", "price", "discount", "q", "condition"].some(function (k) { return state[k]; }); }
+  function hasFilters() { return ["subcategory", "brand", "retailer", "size", "for", "under", "metal", "type", "price", "discount", "q", "condition"].some(function (k) { return state[k]; }); }
 
   function announce(msg) { if (els.live) els.live.textContent = msg; }
 
@@ -633,7 +731,7 @@
       if (state.saved && !favs.all().length) {
         empty = emptyState({ title: "Nothing saved", body: "Tap the heart on a deal to keep it here. Saved deals stay on this device.", actions: [{ label: "Browse all deals", href: "/deals/" }] });
       } else if (hasFilters()) {
-        empty = emptyState({ title: "No matches", body: "Nothing fits those filters. Try loosening them.", actions: [{ label: "Clear filters", onclick: function () { go({ subcategory: null, brand: null, retailer: null, size: null, gender: null, metal: null, type: null, price: null, discount: null, q: null, condition: null }); } }] });
+        empty = emptyState({ title: "No matches", body: "Nothing fits those filters. Try loosening them.", actions: [{ label: "Clear filters", onclick: function () { go({ subcategory: null, brand: null, retailer: null, size: null, for: null, under: null, metal: null, type: null, price: null, discount: null, q: null, condition: null }); } }] });
       } else {
         empty = emptyState({ title: "Shortlist coming soon", body: (d ? d.label + " has no live deals yet. " : "") + "We only list items that are at least 30% off, and we do not invent deals to fill a gap. See the current shortlist on the home page.", actions: [{ label: "Current shortlist", href: "/#shortlist" }, { label: "How we price", href: "/how-we-price/", ghost: true }] });
       }
@@ -682,6 +780,7 @@
     document.querySelectorAll(".search input").forEach(function (i) { i.value = state.q || ""; });
     drawActive();
     drawFilters();
+    drawQuick();
     var key = state.category || "*";
     if (key !== lastOptionsKey) {
       lastOptionsKey = key;
@@ -720,6 +819,9 @@
   function syncFilters() { els.filtersWrap.open = mq.matches; }
   syncFilters();
   if (mq.addEventListener) mq.addEventListener("change", syncFilters);
+
+  /* Lets the search suggestions (js/suggest.js) open a filtered view without a page load. */
+  window.MintFindBrowse = { go: function (patch) { go(patch); window.scrollTo({ top: 0 }); } };
 
   state = readUrl();
   render(true);

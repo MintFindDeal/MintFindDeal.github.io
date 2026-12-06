@@ -63,6 +63,40 @@
     return el;
   }
 
+  /* Link previews. The page is drawn in the browser, so these tags are updated once the deal is
+     known: that covers search engines and apps that run scripts. Chat apps that read only the raw
+     HTML will show the general MintFind card instead. Never an affiliate link: the canonical
+     address is this MintFind deal page. Amazon deals: no price text and no image. */
+  function setMeta(selector, attr, value) {
+    var el = document.querySelector(selector);
+    if (el) el.setAttribute(attr, value);
+  }
+  function setShareMeta(d, x) {
+    var pageUrl = window.MintFindShare ? window.MintFindShare.dealUrl(d) : window.location.href;
+    var title = x.title + " \u2014 MintFind";
+    var text;
+    if (x.amazon) text = "A deal of at least 30% off on Amazon, found by MintFind. See today's price on Amazon. Prices change.";
+    else if (x.uc) text = (x.sale ? x.sale + " used" : "Used") + (x.retailer ? " at " + x.retailer : "") + ", " + x.uc.pct + "% below the same model new. Checked by MintFind; prices may have changed.";
+    else text = (x.sale ? x.sale : "A deal") + (x.retailer ? " at " + x.retailer : "") + (x.badge ? ", " + x.badge.label : "") + ". Checked by MintFind; prices may have changed.";
+    var img = "";
+    if (!x.amazon && x.image) img = x.image.charAt(0) === "/" ? window.location.origin + x.image : (safeUrl(x.image) ? x.image : "");
+    setMeta('meta[name="description"]', "content", text);
+    setMeta('link[rel="canonical"]', "href", pageUrl);
+    setMeta('meta[property="og:title"]', "content", title);
+    setMeta('meta[property="og:description"]', "content", text);
+    setMeta('meta[property="og:url"]', "content", pageUrl);
+    setMeta('meta[property="og:type"]', "content", "article");
+    setMeta('meta[name="twitter:title"]', "content", title);
+    setMeta('meta[name="twitter:description"]', "content", text);
+    if (img) {
+      setMeta('meta[property="og:image"]', "content", img);
+      setMeta('meta[name="twitter:image"]', "content", img);
+      setMeta('meta[property="og:image:alt"]', "content", x.title);
+      var w = document.querySelector('meta[property="og:image:width"]'); if (w) w.remove();
+      var hh = document.querySelector('meta[property="og:image:height"]'); if (hh) hh.remove();
+    }
+  }
+
   function render(d) {
     var aff = window.MintFindAffiliate;
     var amazon = !!(aff && aff.isAmazonDeal(d));
@@ -191,8 +225,10 @@
       retailer ? h("p", { class: "deal-detail-meta", text: retailer }) : null,
       d.sizes && d.sizes.length ? h("p", { class: "deal-detail-meta", text: d.sizes.join(" · ") }) : null,
       note,
-      cta
+      cta,
+      window.MintFindShare ? window.MintFindShare.pageButton(d) : null
     ]);
+    setShareMeta(d, { title: title, amazon: amazon, sale: sale, retailer: retailer, uc: uc, image: image, badge: badge });
 
     root.replaceChildren(h("div", { class: "wrap deal-detail-grid" }, [media, copy]));
   }

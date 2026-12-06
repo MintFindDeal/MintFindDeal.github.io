@@ -29,6 +29,9 @@ used_compare object holds, as checked in js/affiliate.js:
 
 Also accepted on the used row itself:
 
+- gender: optional, who it is for: "men", "women", "kids" or "unisex".
+  Leave it out unless it is obvious from the product. A deal without it
+  shows under All only; unisex shows under both Men and Women.
 - postage: optional GBP. 0 means free postage. When present, it is
   added to the used price before the 30% figure is worked out.
 - seller_type: on used eBay items, "private" or "business". Used eBay
@@ -183,6 +186,9 @@ def as_item(row: dict, retailer: str, *, amazon: bool = False) -> dict:
     for key in ("condition_label", "share_url", "used_compare", "postage", "checked_at", "seller_type", "evidence"):
         if row.get(key) is not None and row.get(key) != "":
             item[key] = row[key]
+    gender = str(row.get("gender") or "").strip().lower()
+    if gender in ("men", "women", "kids", "unisex"):
+        item["gender"] = gender
     if was_evidenced(row):
         item["ref_label"] = "Was"
         if row.get("ref_caption"):
