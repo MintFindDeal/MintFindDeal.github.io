@@ -60,6 +60,14 @@ The home shortlist, deal pages and the browse page read the public `deals` table
 - Scheduled checks: `.github/workflows/deal-checks.yml` runs `scripts/deals-health.mjs` every 6 hours once it is switched on. It does nothing until the repository variable `MINTFIND_CHECKS_ENABLED` is `true`.
 - What to renew and what to do when an alert arrives: `docs/MAINTENANCE.md`.
 
+## Discount codes
+
+`/codes/` lists shop discount codes of at least 30% off. The page reads the public `discount_codes` table in Supabase with the same read-only anon key. Visitors only see rows that are active, not expired, at least 30% off, and checked within the last 7 days. If the table cannot be reached, the page falls back to `assets/codes/codes.json`, which is kept empty until real codes exist. Nothing is invented to fill the page.
+
+The database migration `supabase/migrations/20261206133000_discount_codes.sql` is a draft. Do not apply it until Steven says Publish.
+
+A tap on a code copies it and opens the shop in a new tab through our tracked link. The share button shares the MintFind codes page, never the shop link.
+
 ## Fonts
 
 Cormorant Garamond (wordmark and headings) and Inter (body) are licensed under the SIL Open Font License. See `fonts/OFL-CormorantGaramond.txt` and `fonts/OFL-Inter.txt`.

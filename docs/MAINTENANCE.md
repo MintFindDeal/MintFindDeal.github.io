@@ -12,6 +12,7 @@ Note: this repository is public and is also the website, so this file can be rea
 - **The deals** live in one Supabase table (`deals`, project `lgnfmrfynbicpwgypmfm`). The website and the app both read it.
 - **The database decides what visitors see.** A deal is only shown when it is published, has not expired, and its price was checked in the last 7 days. A used deal also needs its new-price comparison checked in the last 7 days. Anything older disappears by itself, even if every scheduled job stops.
 - **If Supabase cannot be reached**, the home page and deal pages fall back to `assets/shortlist/items.json`, with the same 7-day rule. If nothing passes, the page says new deals are on their way. It never shows made-up deals.
+- **Discount codes** (once the draft migration `supabase/migrations/20261206133000_discount_codes.sql` has been applied after Publish) live in the `discount_codes` table. The `/codes/` page only shows a code that is active, at least 30% off, not expired, and checked in the last 7 days. If the table cannot be reached, it falls back to `assets/codes/codes.json`, which is empty until real codes exist. It never shows made-up codes.
 - **Scheduled checks** run on GitHub's computers every 6 hours (`.github/workflows/deal-checks.yml`). They expire stale deals, unpublish deals whose shop page has gone (404 or 410), and raise an alert when something is wrong.
 - **Alerts** are GitHub's own failure emails. No other email service is used.
 

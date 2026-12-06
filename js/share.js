@@ -122,7 +122,42 @@
     return b;
   }
 
-  var api = { dealUrl: dealUrl, share: share, iconButton: iconButton, pageButton: pageButton, say: say };
+  /* Share any MintFind page (for example a discount code). The URL must be a page on
+     this site, never a retailer or affiliate link. */
+  function shareLink(opts) {
+    opts = opts || {};
+    var url = String(opts.url || "");
+    var title = String(opts.title || "MintFind");
+    var text = String(opts.text || title);
+    function copy() {
+      return copyText(url).then(function () { say("Link copied"); return "copied"; }, function () {
+        say("Could not copy. The link is " + url, 7000);
+        return "failed";
+      });
+    }
+    var nav = root.navigator;
+    if (nav && typeof nav.share === "function") {
+      var data = { title: title, text: text, url: url };
+      if (typeof nav.canShare === "function") { try { if (!nav.canShare(data)) return copy(); } catch (e) { /* try anyway */ } }
+      return nav.share(data).then(function () { return "shared"; }, function (err) {
+        if (err && err.name === "AbortError") return "cancelled";
+        return copy();
+      });
+    }
+    return copy();
+  }
+
+  function iconButtonForLink(opts) {
+    var b = doc.createElement("button");
+    b.type = "button";
+    b.className = "share-btn";
+    b.setAttribute("aria-label", String(opts && opts.label || "Share this page"));
+    b.appendChild(icon());
+    b.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); shareLink(opts || {}); });
+    return b;
+  }
+
+  var api = { dealUrl: dealUrl, share: share, shareLink: shareLink, iconButton: iconButton, iconButtonForLink: iconButtonForLink, pageButton: pageButton, say: say, copyText: copyText };
   root.MintFindShare = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
