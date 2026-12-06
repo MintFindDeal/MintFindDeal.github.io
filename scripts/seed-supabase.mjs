@@ -132,9 +132,60 @@ export function toRow(item) {
     new_delivery_gbp: null,
     new_retailer: null,
     new_url: null,
-    new_checked_at: null
+    new_checked_at: null,
+    travel_type: null,
+    travel_key: null,
+    destination: null,
+    stay_from: null,
+    stay_to: null,
+    nights: null,
+    price_per_person: null,
+    travel_total_gbp: null,
+    party_size: null,
+    included: null,
+    departure_airport: null,
+    usual_price_gbp: null,
+    usual_source_name: null,
+    usual_source_url: null,
+    usual_checked_at: null,
+    usual_history_from: null
   };
   if (row.rrp) throw new Error(`${item.slug}: RRP comparisons are not listed`);
+  const travelType = item.travel_type == null || item.travel_type === "" ? null : String(item.travel_type).trim().toLowerCase();
+  if (travelType && !["hotel", "flight", "holiday"].includes(travelType)) {
+    throw new Error(`${item.slug}: travel_type must be hotel, flight or holiday`);
+  }
+  if (travelType) {
+    row.travel_type = travelType;
+    row.travel_key = item.travel_key || item.slug;
+    row.destination = item.destination || null;
+    row.stay_from = item.stay_from || item.check_in || null;
+    row.stay_to = item.stay_to || item.check_out || null;
+    row.nights = item.nights == null ? null : Number(item.nights);
+    row.price_per_person = money(item.price_per_person);
+    row.travel_total_gbp = money(item.travel_total_gbp != null ? item.travel_total_gbp : item.total_price);
+    row.party_size = item.party_size == null ? null : Number(item.party_size);
+    row.included = item.included || null;
+    row.departure_airport = item.departure_airport || item.departure || null;
+    row.usual_price_gbp = money(item.usual_price != null ? item.usual_price : item.usual_price_gbp);
+    row.usual_source_name = item.usual_source_name || item.retailer || null;
+    row.usual_source_url = item.usual_source_url || null;
+    row.usual_checked_at = checkTime(item.usual_checked_at || item.usual_checked);
+    row.usual_history_from = checkTime(item.usual_history_from);
+    const headline = row.price_per_person != null ? row.price_per_person : row.sale_price;
+    if (!row.usual_price_gbp || !row.usual_source_name || !row.usual_source_url || !row.usual_checked_at || !row.usual_history_from || !row.stay_from || !row.stay_to) {
+      throw new Error(`${item.slug}: a travel deal needs usual_price, usual_source_name, usual_source_url, usual_checked_at, usual_history_from, stay_from and stay_to`);
+    }
+    if (headline == null || headline >= row.usual_price_gbp || ((row.usual_price_gbp - headline) / row.usual_price_gbp) * 100 < 20) {
+      throw new Error(`${item.slug}: a travel deal must be at least 20% below the 30-day usual price`);
+    }
+    const from = new Date(row.usual_history_from);
+    const checked = new Date(row.usual_checked_at);
+    if (!isFinite(from.getTime()) || !isFinite(checked.getTime()) || (checked - from) < 30 * 24 * 3600 * 1000) {
+      throw new Error(`${item.slug}: a travel deal needs at least 30 days of recorded price checks before it can be listed`);
+    }
+  }
+
   const c = item.used_compare;
   if (condition === "used") {
     if (!c) throw new Error(`${item.slug}: a used deal needs used_compare`);
@@ -211,7 +262,10 @@ const UPDATE_COLUMNS = [
   "image_url", "sale_price", "original_price", "discount_percent", "hide_price", "affiliate", "rrp",
   "ref_label", "ref_caption", "condition_label", "seller_name", "seller_type", "postage",
   "checked_at", "published", "expires_at", "new_price_gbp", "new_delivery_gbp", "new_retailer",
-  "new_url", "new_checked_at"
+  "new_url", "new_checked_at",
+  "travel_type", "travel_key", "destination", "stay_from", "stay_to", "nights",
+  "price_per_person", "travel_total_gbp", "party_size", "included", "departure_airport",
+  "usual_price_gbp", "usual_source_name", "usual_source_url", "usual_checked_at", "usual_history_from"
 ];
 
 export function toSql(items) {

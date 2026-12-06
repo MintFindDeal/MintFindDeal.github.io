@@ -75,7 +75,7 @@ The email comes from GitHub and says **"Run failed: Deal checks"**. Open it, the
 
 | The run says | What it means | What to do |
 | --- | --- | --- |
-| "No deals were added or re-checked in the last 24 hours" | The importer ran but found nothing, or did not run | Open the **Import deals** job. If it says 401 or 403, an eBay or Awin key has stopped working: check the dashboard, then update the GitHub secret. If it found no deals that pass the 30% rule, nothing needs fixing; it will pick up again. |
+| "No deals were added or re-checked in the last 24 hours" | The importer ran but found nothing, or did not run | Open the **Import deals** job. If it says 401 or 403, an eBay or Awin key has stopped working: check the dashboard, then update the GitHub secret. If it found no deals that pass the 30% rule (or 20% for travel), nothing needs fixing; it will pick up again. |
 | "The site has no deals to show" | Every deal is older than 7 days or expired | Same as above. The site is showing an honest "new deals are on their way" message meanwhile. |
 | "The import job failed" | The importer crashed | Open the **Import deals** job and read the last red lines. Most often a key has expired or eBay or Awin had an outage. Run it again from the Actions tab once fixed. |
 | "Step ... failed: ... answered 401" | The Supabase secret key is wrong or was replaced | Make a new secret key in Supabase and update `SUPABASE_SECRET_KEY`. |
@@ -83,6 +83,19 @@ The email comes from GitHub and says **"Run failed: Deal checks"**. Open it, the
 | "MINTFIND_IMPORT_ENABLED is true but scripts/import-deals.mjs is missing" | The importer switch was turned on early | Set `MINTFIND_IMPORT_ENABLED` back to `false` until the importer is added. |
 
 To stop all scheduled checks at once, set `MINTFIND_CHECKS_ENABLED` to `false`. Visitors are still protected: the database hides stale deals by itself.
+
+
+## Travel deals (20% below the 30-day usual price)
+
+Hotel, flight and holiday deals use a different floor from product deals.
+
+- **Floor:** at least 20% below the usual price. Luggage and holiday clothing in Travel & Holiday still have to clear 30%.
+- **Usual price:** the same seller's average price for those same dates, taken from the prices recorded for that seller, hotel or route, and dates, over the last 30 days. Never a list price, an RRP, or a "from" price we cannot show.
+- **History required:** do not list a travel deal until there are at least 30 days of recorded price checks for that seller, hotel or route, and dates. The earliest check is stored as `usual_history_from`. The checks themselves live in the private `travel_price_checks` table (and may also be noted in `deal_evidence`). Visitors never see those tables.
+- **Working out the average:** `public.travel_usual_price(seller, travel_key, stay_from, stay_to, as_of)` averages checks from the last 30 days and returns `history_ok` only when the recorded history spans at least 30 days. The importer should call this (or the same rule in `js/travel.js`) before publishing.
+- **On the card:** badge `−X%`, gold line “Save X% vs usual price”, and “Usual: £X at [Seller], 30-day average for these dates, checked …”, with the seller linked.
+- **Freshness:** `usual_checked_at` and the deal's own `checked_at` must be within 7 days, like every other deal. The scheduled check unpublishes a travel deal that is no longer 20% below its usual price.
+- **Migration:** `supabase/migrations/20261206120000_travel_deals.sql`. Do not apply it to production until Steven says Publish.
 
 ## Adding or fixing a deal by hand
 

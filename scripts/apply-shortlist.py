@@ -9,6 +9,14 @@ Associates rules do not license hand-copied Amazon prices. Those figures, and
 the Camel price-history notes, are kept for the private deal_evidence seed
 (see scripts/seed-supabase.mjs) and are never shown on the site.
 
+Hotel, flight and holiday rows (travel_type: hotel, flight or holiday) use a
+20% floor against the same seller's 30-day average price for those same dates
+(usual_price / usual_source_name / usual_source_url / usual_checked_at /
+usual_history_from). They are only listed after at least 30 days of recorded
+checks for that seller, hotel or route, and dates. Luggage and holiday clothing
+in Travel & Holiday stay on the 30% product rule. See js/travel.js and
+supabase/migrations/20261206120000_travel_deals.sql.
+
 Amazon deals sitting exactly on the 30% line are held back: there is no
 margin if the price moves. The two Google Pixel Watch 4 deals in the
 5 Dec 2026 shortlist are examples.
@@ -281,6 +289,28 @@ def as_item(row: dict, retailer: str, *, amazon: bool = False) -> dict:
     gender = str(row.get("gender") or "").strip().lower()
     if gender in ("men", "women", "boys", "girls", "baby", "kids", "unisex"):
         item["gender"] = gender
+    travel_type = str(row.get("travel_type") or "").strip().lower()
+    if travel_type in ("hotel", "flight", "holiday"):
+        item["travel_type"] = travel_type
+        for key in (
+            "travel_key", "destination", "stay_from", "stay_to", "nights",
+            "price_per_person", "travel_total_gbp", "total_price", "party_size",
+            "included", "departure_airport", "usual_price", "usual_price_gbp",
+            "usual_source_name", "usual_source_url", "usual_checked_at",
+            "usual_history_from",
+        ):
+            if row.get(key) is not None and row.get(key) != "":
+                item[key] = row[key]
+        usual = row.get("usual_price") if row.get("usual_price") is not None else row.get("usual_price_gbp")
+        headline = row.get("price_per_person")
+        if headline is None:
+            headline = row.get("now_price_gbp")
+        try:
+            usual_n, head_n = float(usual), float(headline)
+            if usual_n <= 0 or head_n >= usual_n or ((usual_n - head_n) / usual_n) * 100 < 20:
+                raise ValueError("below 20%")
+        except (TypeError, ValueError) as exc:
+            raise SystemExit(f"{item.get('slug')}: travel deals must be at least 20% below the 30-day usual price ({exc})")
     if was_evidenced(row):
         item["ref_label"] = "Was"
         if row.get("ref_caption"):

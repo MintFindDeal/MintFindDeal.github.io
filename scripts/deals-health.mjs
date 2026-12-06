@@ -7,7 +7,10 @@
    2. Dead links: for retailers other than eBay and Amazon, a deal whose page answers
       404 or 410 is unpublished. Other answers (for example 403 from a bot blocker) are
       only noted, never acted on.
-   3. Alerts: exits with an error, so GitHub emails the account owner, when
+   3. Discount floors: unpublishes a hotel, flight or holiday deal that is no longer
+      20% below its 30-day usual price, or a product deal (with a stored percentage)
+      that is no longer 30% off. Amazon cards have no stored percentage and are skipped.
+   4. Alerts: exits with an error, so GitHub emails the account owner, when
       - the database cannot be reached or a step fails, or
       - EXPECT_DAILY_DEALS is "true" and no deal was added or re-checked in the last 24 hours, or
       - EXPECT_DAILY_DEALS is "true" and the site has no deals to show.
@@ -105,6 +108,46 @@ async function checkLinks(now) {
   summary.push(`Retailer links checked: ${checked}, gone and unpublished: ${gone}`);
 }
 
+async function checkDiscountFloors(now) {
+  const cutoff = freshCutoff(now);
+  const travelCols = "id,slug,category,travel_type,hide_price,discount_percent,sale_price,price_per_person,usual_price_gbp,usual_checked_at,usual_history_from,condition";
+  const basicCols = "id,slug,category,hide_price,discount_percent,sale_price,condition";
+  const q = (cols) => `deals?select=${cols}&published=is.true&source=neq.seed&checked_at=gte.${cutoff}&or=(expires_at.is.null,expires_at.gt.${v(now.toISOString())})&limit=1000`;
+  let rows;
+  try {
+    rows = await api("GET", q(travelCols));
+  } catch (e) {
+    notes.push(`Travel columns not on the database yet (${String(e && e.message || e).slice(0, 120)}). Checking the 30% floor only.`);
+    rows = await api("GET", q(basicCols));
+  }
+  const travelTypes = new Set(["hotel", "flight", "holiday"]);
+  let travelFail = 0, otherFail = 0;
+  for (const r of rows) {
+    const travel = travelTypes.has(String(r.travel_type || "").toLowerCase());
+    if (travel) {
+      const price = Number(r.price_per_person != null ? r.price_per_person : r.sale_price);
+      const usual = Number(r.usual_price_gbp);
+      const pct = (isFinite(usual) && usual > 0 && isFinite(price)) ? ((usual - price) / usual) * 100 : Number(r.discount_percent);
+      const historyFrom = r.usual_history_from ? new Date(r.usual_history_from) : null;
+      const usualChecked = r.usual_checked_at ? new Date(r.usual_checked_at) : null;
+      const spanOk = historyFrom && usualChecked && (usualChecked - historyFrom) >= 30 * 24 * 3600 * 1000;
+      if (!isFinite(pct) || pct < 20 || !spanOk) {
+        travelFail++;
+        notes.push(`travel deal below 20% or missing 30-day usual price: ${r.slug || r.id}`);
+        if (!DRY) await api("PATCH", `deals?id=eq.${r.id}`, { published: false, expired_reason: `Travel deal no longer 20% below the 30-day usual price on ${londonDay(now)}` }, "return=minimal");
+      }
+      continue;
+    }
+    if (r.hide_price === true || r.discount_percent == null) continue;
+    if (Number(r.discount_percent) < 30) {
+      otherFail++;
+      notes.push(`deal below 30%: ${r.slug || r.id} (${r.discount_percent}%)`);
+      if (!DRY) await api("PATCH", `deals?id=eq.${r.id}`, { published: false, expired_reason: `Deal no longer 30% off on ${londonDay(now)}` }, "return=minimal");
+    }
+  }
+  summary.push(`Discount floor: travel below 20% unpublished ${travelFail}, other deals below 30% unpublished ${otherFail}`);
+}
+
 async function checkFlow(now) {
   const since = new Date(now.getTime() - 24 * 3600000).toISOString();
   /* New or re-checked only. Expiry bookkeeping also changes updated_at, so it is not counted. */
@@ -126,7 +169,7 @@ async function main() {
   }
   /* CHECK_TIME is only for testing the rules against another date. */
   const now = process.env.CHECK_TIME ? new Date(process.env.CHECK_TIME) : new Date();
-  const steps = [["expire", expireStale], ["links", checkLinks], ["flow", checkFlow]];
+  const steps = [["expire", expireStale], ["links", checkLinks], ["floors", checkDiscountFloors], ["flow", checkFlow]];
   for (const [name, fn] of steps) {
     try { await fn(now); } catch (e) { problems.push(`Step "${name}" failed: ${String(e && e.message || e)}`); }
   }

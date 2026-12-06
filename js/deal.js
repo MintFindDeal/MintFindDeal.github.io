@@ -111,9 +111,12 @@
     var retailer = aff ? aff.displayRetailer(d) : (d.retailer || "");
     var title = d.title || "Deal";
     var ctaText = aff ? aff.ctaLabel(d) : "View deal";
+    var travel = window.MintFindTravel;
     var uc = aff && d.condition === "used" ? aff.usedCompare(d) : null;
-    var showCond = !!(aff && (aff.isEbayDeal(d) || amazon || uc) && (d.condition === "new" || d.condition === "used"));
+    var tv = !amazon && !uc && travel && travel.isTravelDeal(d) ? travel.travelCompare(d) : null;
+    var showCond = !tv && !!(aff && (aff.isEbayDeal(d) || amazon || uc) && (d.condition === "new" || d.condition === "used"));
     if (uc) badge = { text: "\u2212" + uc.pct + "% vs new", label: uc.pct + "% off versus new" };
+    if (tv) badge = { text: travel.COPY.badgeText(tv.pct), label: travel.COPY.badgeLabel(tv.pct) };
 
     document.title = title + " — MintFind";
     var h1 = document.querySelector('meta[name="description"]');
@@ -126,32 +129,44 @@
           d.category ? h("span", { class: "ph-cat", text: d.category }) : null
         ])
       : h("span", { class: "deal-placeholder", text: retailer || "MintFind" }));
-    if (!amazon && image && (image.charAt(0) === "/" || safeUrl(image))) {
+    if (!amazon && image && (image.charAt(0) === "/" || safeUrl(image) || (d.example && typeof location !== "undefined" && /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /^data:image\//.test(image)))) {
       var img = h("img", { src: image, alt: title, width: "800", height: "1066", decoding: "async" });
       img.addEventListener("error", function () { img.remove(); });
       media.appendChild(img);
     }
     if (badge) media.appendChild(badgeEl(badge));
-    if (showCond) media.appendChild(h("span", { class: "deal-cond", text: aff.conditionLabel(d) }));
+    if (d.example) media.appendChild(h("span", { class: "deal-cond deal-example", text: travel ? travel.COPY.exampleBadge : "Example" }));
+    else if (showCond) media.appendChild(h("span", { class: "deal-cond", text: aff.conditionLabel(d) }));
 
     var refLabel = d.ref_label || (rrp ? "RRP" : "Was");
     var previously = String(refLabel).toLowerCase() === "previously";
-    var prices = h("p", { class: "deal-detail-prices" }, [
+    var prices = tv
+      ? travel.pricesEl(h, tv)
+      : h("p", { class: "deal-detail-prices" }, [
       h("span", { class: "deal-now", text: sale || "—" }),
       extrasEl(uc),
       uc ? h("span", { class: "deal-save", text: "Save " + uc.pct + "% vs new" }) : null,
-      !uc && orig && orig !== sale
+      !uc && !tv && orig && orig !== sale
         ? (rrp
             ? h("span", { class: "deal-rrp", text: "RRP " + orig })
             : previously
               ? h("span", { class: "deal-prev", text: "Previously " + orig })
               : h("s", { class: "deal-was" }, [h("span", { class: "visually-hidden", text: "Previous price " }), "Was " + orig]))
         : null,
-      !uc && badge ? h("span", { class: "deal-detail-mark", text: badge.text }) : null
+      !uc && !tv && badge ? h("span", { class: "deal-detail-mark", text: badge.text }) : null
     ]);
 
     var caption = null;
-    if (uc) {
+    if (tv) {
+      caption = h("div", { class: "deal-used-detail deal-travel-detail" }, [
+        travel.usualRefEl(h, tv)
+      ].concat(travel.travelFactsEls(h, tv)).concat([
+        h("p", { class: "deal-detail-caption" }, [
+          "The saving is against the same seller's 30-day average price for these dates, never a list price or a 'from' price. ",
+          h("a", { href: travel.COPY.howWePriceHref }, [travel.COPY.howWePriceLabel])
+        ])
+      ]));
+    } else if (uc) {
       var cond = aff.conditionLabel(d);
       caption = h("div", { class: "deal-used-detail" }, [
         usedRefEl(d, uc),
@@ -221,14 +236,14 @@
 
     var copy = h("div", { class: "deal-detail-copy" }, [
       crumb,
-      d.brand || d.category
-        ? h("p", { class: "deal-brand", text: [amazon && aff && aff.displayBrand ? aff.displayBrand(d) : d.brand, d.category].filter(Boolean).join("  ·  ") })
+      d.brand || d.category || (tv && tv.destination)
+        ? h("p", { class: "deal-brand", text: [tv && tv.destination ? tv.destination : (amazon && aff && aff.displayBrand ? aff.displayBrand(d) : d.brand), d.category].filter(Boolean).join("  ·  ") })
         : null,
       h("h1", { class: "deal-detail-title", text: title }),
       (function () { var b = aff && aff.amazonBlurb ? aff.amazonBlurb(d) : d.blurb; return b ? h("p", { class: "deal-blurb", text: b }) : null; })(),
       pricesBlock,
       caption,
-      !uc && checked ? h("p", { class: "deal-detail-caption", text: checked }) : null,
+      !uc && !tv && checked ? h("p", { class: "deal-detail-caption", text: checked }) : null,
       retailer ? h("p", { class: "deal-detail-meta", text: retailer }) : null,
       d.sizes && d.sizes.length ? h("p", { class: "deal-detail-meta", text: d.sizes.join(" · ") }) : null,
       note,

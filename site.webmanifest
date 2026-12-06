@@ -1,7 +1,7 @@
 {
   "name": "MintFind",
   "short_name": "MintFind",
-  "description": "Deals of at least 30% off across nine categories, new and used. Launching soon in the UK.",
+  "description": "Deals of at least 30% off (20% for travel) across nine categories, new and used. Launching soon in the UK.",
   "start_url": "/",
   "display": "browser",
   "background_color": "#0E0E0C",

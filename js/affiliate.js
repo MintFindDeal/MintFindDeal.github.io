@@ -277,9 +277,13 @@
     };
   }
 
-  /* A used deal is only listed when its comparison holds. New deals are unaffected. */
+  /* A used deal is only listed when its comparison holds. A hotel, flight or
+     holiday deal is only listed when it is at least 20% below the same seller's
+     30-day usual price (js/travel.js). Other new deals are unaffected. */
   function isListable(deal, now) {
     if (!deal) return false;
+    var travel = root.MintFindTravel;
+    if (travel && travel.isTravelDeal(deal)) return !!travel.travelCompare(deal, now);
     if (deal.condition === "used") return !!usedCompare(deal, now);
     return true;
   }
@@ -368,6 +372,9 @@
     ebayBuyerProtectionFee: ebayBuyerProtectionFee,
     usedBuyerFee: usedBuyerFee,
     isListable: isListable,
+    minDiscountPercent: function (deal) {
+      return root.MintFindTravel ? root.MintFindTravel.minDiscountPercent(deal) : 30;
+    },
     conditionLabel: conditionLabel,
     hideAmazonPrice: hideAmazonPrice,
     showAmazonBadge: showAmazonBadge,

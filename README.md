@@ -1,6 +1,6 @@
 # MintFind
 
-Static marketing site for MintFind, a UK iOS and Android app (launching soon) that lists deals of at least 30% off, new and used, across nine categories: Clothing & Shoes, Home & Furniture, Electricals, Jewellery & Watches, Outdoor & Camping, Travel & Holiday, Sports & Fitness, Beauty & Hair, and Office.
+Static marketing site for MintFind, a UK iOS and Android app (launching soon) that lists deals of at least 30% off (20% for travel), new and used, across nine categories: Clothing & Shoes, Home & Furniture, Electricals, Jewellery & Watches, Outdoor & Camping, Travel & Holiday, Sports & Fitness, Beauty & Hair, and Office.
 
 The site is plain HTML, CSS and JavaScript in the repository root. There is no build step and no server. The public domain is `mintfind.co.uk` (`CNAME` is already in the root). It can later be hosted on GitHub Pages from the root of `main` in `MintFindDeal/MintFindDeal.github.io`. Do not publish until the pages have been reviewed.
 
@@ -40,6 +40,12 @@ When Steven has approved a preview, and only then:
 ## Used and refurbished shortlist rows
 
 A used deal is only listed when it is at least 30% below the same model sold new today, including postage when that is recorded, and including any eBay Buyer Protection fee on used items from private eBay sellers. Both the used price and the new price must have been checked within 7 days, or the deal is hidden automatically. The fields, including a private `evidence` record that is never shown on the site, are documented in `scripts/apply-shortlist.py`. The comparison is applied in `js/affiliate.js`.
+
+## Travel deals
+
+Hotel, flight and holiday bookings (including B&Bs listed through a booking site) use a 20% minimum, measured against the same seller's average price for those same dates over the last 30 days. A travel deal is only listed once we have at least 30 days of recorded price checks for that seller, hotel or route, and dates. The public card shows a `−X%` badge, “Save X% vs usual price”, and “Usual: £X at [Seller], 30-day average for these dates, checked …”, with the seller linked. Luggage and holiday clothing in Travel & Holiday stay on the 30% product rule.
+
+Optional fields (items.json and the `deals` table) are documented in `js/travel.js` and `supabase/migrations/20261206120000_travel_deals.sql`. The 20% check is applied in `js/travel.js` (`travelCompare`) and by `scripts/deals-health.mjs`. Private price history is stored in `travel_price_checks`, not shown to visitors. Do not invent travel deals or prices; example cards used in design previews are injected only on localhost and are never written to `items.json`.
 
 ## Live deals (Supabase)
 

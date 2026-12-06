@@ -138,6 +138,25 @@
       };
       if (present(row.new_delivery_gbp)) d.used_compare.delivery = num(row.new_delivery_gbp);
     }
+    /* Optional travel-booking fields. Luggage and holiday clothing leave these blank. */
+    if (row.travel_type) {
+      d.travel_type = String(row.travel_type).trim().toLowerCase();
+      d.travel_key = row.travel_key || "";
+      d.destination = row.destination || "";
+      d.stay_from = row.stay_from || null;
+      d.stay_to = row.stay_to || null;
+      d.nights = num(row.nights);
+      d.price_per_person = num(row.price_per_person);
+      d.travel_total_gbp = num(row.travel_total_gbp);
+      d.party_size = num(row.party_size);
+      d.included = row.included || "";
+      d.departure_airport = row.departure_airport || "";
+      d.usual_price = num(row.usual_price_gbp);
+      d.usual_source_name = row.usual_source_name || "";
+      d.usual_source_url = row.usual_source_url || "";
+      d.usual_checked_at = londonDay(row.usual_checked_at);
+      d.usual_history_from = londonDay(row.usual_history_from);
+    }
     var day = dayText(d.checked_at);
     var a = aff();
     var amazon = !!(a && a.isAmazonDeal(d));

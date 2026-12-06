@@ -743,3 +743,26 @@ a.view-deal:hover { border-color: var(--gold); color: var(--gold); }
   .browse-feed .top-deals { order: 2; position: sticky; top: 140px; }
   .browse-feed .deal-grid { order: 1; }
 }
+
+/* ---------- Travel cards ---------- */
+.browse-note { margin: 14px 0 0; color: var(--ink-soft); max-width: 68ch; font-size: 0.95rem; line-height: 1.5; }
+.browse-note[hidden] { display: none; }
+.deal-card-travel .deal-media { aspect-ratio: 4 / 3; }
+.deal-stay, .deal-included, .deal-fly { margin: 2px 0 0; color: var(--ink-soft); font-size: 0.85rem; line-height: 1.35; }
+.deal-pp { font-size: 0.85rem; color: var(--muted); font-weight: 400; letter-spacing: 0; }
+.deal-total { color: var(--muted); font-size: 0.85rem; }
+.deal-usualref { margin-top: 4px; }
+.deal-example { letter-spacing: 0.14em; border: 1px solid var(--gold); color: var(--gold); background: var(--badge-bg); }
+.deal-card-example { outline: 1px dashed rgba(196, 165, 116, 0.55); outline-offset: 4px; }
+.deal-travel .deal-prices { flex-wrap: wrap; row-gap: 4px; align-items: baseline; }
+.deal-detail-copy .deal-travel .deal-now { font-size: 1.25rem; font-weight: 500; }
+.deal-travel-detail .deal-stay,
+.deal-travel-detail .deal-included,
+.deal-travel-detail .deal-fly { color: var(--ink-soft); font-size: 0.95rem; max-width: 56ch; }
+:root[data-theme="light"] .deal-card-example { outline-color: rgba(136, 111, 48, 0.45); }
+
+/* Travel booking cards carry dates, a usual-price line and a seller link, so
+   they use the full grid width on a phone. Product cards in the same category stay in two columns. */
+@media (max-width: 720px) {
+  .deal-card-travel { grid-column: 1 / -1; }
+}
