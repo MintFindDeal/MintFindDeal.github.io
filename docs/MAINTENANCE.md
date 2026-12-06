@@ -134,7 +134,7 @@ You do not need to create a double opt-in template, a confirmation landing page,
 
 Do not do any of these until Steven has said Publish (or has clearly approved sending):
 
-- Do not run `supabase/migrations/20261206120000_subscribers.sql` or `supabase/migrations/20261206133000_subscriber_confirm.sql` on the live database.
+- Do not run `supabase/migrations/20261206120000_subscribers.sql` or `supabase/migrations/20261206134500_subscriber_confirm.sql` on the live database.
 - Do not set the GitHub variable `MINTFIND_BREVO_SYNC_ENABLED` to `true`.
 - Do not set `MINTFIND_CONFIRM_EMAIL_ENABLED` to `true` (GitHub variable or Supabase Edge Function secret).
 - Do not deploy `supabase/functions/send-confirm-email`, and do not add the database webhook that would call it on a new sign-up.
