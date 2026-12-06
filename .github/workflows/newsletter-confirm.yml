@@ -1,20 +1,24 @@
-# Backup sender for confirmation emails, if the Edge Function did not
-# mark a pending row as sent. Runs on GitHub's computers, not in the
-# browser, and never puts a Brevo key in the website.
+# Send confirmation emails for pending weekly-email sign-ups.
+# Runs on GitHub's computers, not in the browser, and never puts a
+# Brevo key in the website. The key lives only as the Actions secret
+# BREVO_API_KEY. There is no Supabase access-token secret documented
+# in this repository, so this workflow is the sender: an Edge Function
+# cannot read a GitHub secret.
 #
-# The Edge Function is the normal path (it can send as soon as someone
-# signs up). This workflow is only a safety net, and nothing runs until
-# these are set in the repository settings:
-#   Secrets:   SUPABASE_URL, SUPABASE_SECRET_KEY, BREVO_API_KEY
-#   Variables: MINTFIND_CONFIRM_EMAIL_ENABLED = true
+# Needed secrets (the same ones deal checks already use, plus Brevo):
+#   SUPABASE_URL, SUPABASE_SECRET_KEY, BREVO_API_KEY
 #
-# Leave the flag unset or false until Publish.
+# Sending is switched on in this file. Only pending rows with no
+# confirm_sent_at are emailed. A run after a push to main covers the
+# first minutes; the schedule then checks every 10 minutes.
 
 name: Newsletter confirm emails
 
 on:
   schedule:
-    - cron: "17 * * * *"   # hourly, at 17 minutes past (UTC)
+    - cron: "7/10 * * * *"   # every 10 minutes, at 7, 17, 27, 37, 47, 57 (UTC)
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       dry_run:
@@ -32,7 +36,6 @@ concurrency:
 jobs:
   send:
     name: Send pending confirmation emails
-    if: vars.MINTFIND_CONFIRM_EMAIL_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -42,7 +45,7 @@ jobs:
           node-version: "20"
       - name: Send
         env:
-          MINTFIND_CONFIRM_EMAIL_ENABLED: ${{ vars.MINTFIND_CONFIRM_EMAIL_ENABLED }}
+          MINTFIND_CONFIRM_EMAIL_ENABLED: "true"
           BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}

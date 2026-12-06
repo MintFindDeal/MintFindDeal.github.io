@@ -47,7 +47,7 @@ Where each key is kept, and when it needs attention. Values are never written he
 | Supabase secret key (or service_role key) | GitHub > Settings > Secrets and variables > Actions > `SUPABASE_SECRET_KEY` | No fixed expiry | Never put it in the website, the app or any file. If it may have leaked, make a new one in Supabase > Project Settings > API Keys, update the GitHub secret, then delete the old one. |
 | eBay developer keys (client ID and secret) | GitHub secrets `EBAY_CLIENT_ID`, `EBAY_CLIENT_SECRET` | The keys do not expire. The short-lived access token is fetched fresh on each run. | eBay can switch keys off if the account-deletion notification setting is not kept up in the eBay developer portal (Alerts and notifications). Check there if eBay imports start failing. |
 | Awin API token and publisher ID | GitHub secrets `AWIN_API_TOKEN`, `AWIN_PUBLISHER_ID` | Valid until you make a new one | If you make a new token in Awin, update the GitHub secret the same day. |
-| Brevo API key | GitHub > Settings > Secrets and variables > Actions > `BREVO_API_KEY`. After Publish, the same key also lives as a Supabase Edge Function secret. | Until you delete it in Brevo | Never put it in the website, the app or any file. Confirmation emails and the list sync stay off until their flags are set after Publish. The key needs Contacts, Email campaigns, and Transactional emails. If it may have leaked, make a new one in Brevo, update the GitHub (and later Supabase) secret, then delete the old key in Brevo. |
+| Brevo API key | GitHub > Settings > Secrets and variables > Actions > `BREVO_API_KEY` only. | Until you delete it in Brevo | Never put it in the website, the app, a file or a chat. Confirmation emails and the list sync run in GitHub Actions and read this secret there. The key needs Contacts, Email campaigns, and Transactional emails. If it may have leaked, make a new one in Brevo, update the GitHub secret, then delete the old key in Brevo. |
 | `EXPO_TOKEN` | Expo account and wherever app builds run | Depends on how it was made; Expo tokens can be set with no expiry | If builds fail with an authentication error, make a new robot token in Expo and replace the old one. |
 | GitHub access used by build helpers | GitHub > Settings > Developer settings | Fine-grained tokens have an end date | Note the end date here: ____. Make a new one a week before. |
 
@@ -106,41 +106,40 @@ Hotel, flight and holiday deals use a different floor from product deals.
 - To copy the hand-kept list in `items.json` into Supabase: run `node scripts/seed-supabase.mjs` and paste the SQL it prints into the Supabase SQL editor. It only uses prices already in `items.json`.
 - Never type an RRP or a "was" price that the shop did not actually charge recently. Used deals must compare with the same model sold new today at a UK shop we can link to (never Amazon or eBay), and be at least 30% cheaper including postage and any eBay Buyer Protection fee.
 
-## Weekly deals email (not sending yet)
+## Weekly deals email
 
-The website can record a request for the weekly deals email (home page, footer, and an in-feed card in deal lists). Those requests are stored in the Supabase `subscribers` table as `pending`. We send our own confirmation email (double opt-in) and only then copy the person to Brevo's "Weekly deals" list (id 3). No confirmation email and no weekly email is sent until the steps below that stay off until Publish are switched on, and Steven has approved sending.
+The website can record a request for the weekly deals email (home page, footer, and an in-feed card in deal lists). Those requests are stored in the Supabase `subscribers` table as `pending`. We send our own confirmation email (double opt-in) from GitHub Actions, and only then copy the person to Brevo's "Weekly deals" list (id 3). The weekly campaign itself is still sent by hand in Brevo from `emails/weekly.html`.
 
-Steven has chosen **Brevo** as the sending service. The account, domain, sender and list are already in place: `mintfind.co.uk` is authenticated (DKIM `brevo1` / `brevo2`, DMARC `p=none`, branded links `em.mintfind.co.uk`), the sender is `hello@mintfind.co.uk` ("MintFind"), and the contact list "Weekly deals" has id 3. The script defaults `BREVO_LIST_ID` to 3; you can also set that as a GitHub Actions variable, but it is not a secret.
+Steven has chosen **Brevo** as the sending service. The account, domain, sender and list are in place: `mintfind.co.uk` is authenticated (DKIM `brevo1` / `brevo2`, DMARC `p=none`, branded links `em.mintfind.co.uk`), the sender is `hello@mintfind.co.uk` ("MintFind"), and the contact list "Weekly deals" has id 3. The script defaults `BREVO_LIST_ID` to 3; you can also set that as a GitHub Actions variable, but it is not a secret.
 
-The Brevo API key must never be put in the website, in this file, in a chat or in a screenshot. It lives only as a GitHub Actions secret, and later as a Supabase Edge Function secret. `scripts/send-confirm-email.mjs` and `supabase/functions/send-confirm-email` send the confirmation email. `scripts/sync-brevo.mjs` and `.github/workflows/newsletter-sync.yml` copy only confirmed subscribers to list 3. Both stay off until their flags are set.
+The two migrations were applied to the live database on 6 December 2026: `subscribers` then `subscriber_confirm`. The form can record a request once this branch is on the live site.
+
+The Brevo API key must never be put in the website, in this file, in a chat or in a screenshot. It lives only as the GitHub Actions secret `BREVO_API_KEY`. There is no Supabase access-token secret in this repository, so confirmation emails are sent by `.github/workflows/newsletter-confirm.yml` (every 10 minutes, and after a push to `main`). `.github/workflows/newsletter-sync.yml` then copies only confirmed subscribers to list 3 (every 30 minutes). Both are switched on in those workflow files. Sending is on only after this branch is pushed to `main`.
 
 We use MintFind's own confirm-token links (`/confirm/?t=…`), not Brevo's double opt-in (DOI) templates. You do **not** need to create a DOI template in Brevo. The postal address for the legal email footer should stay in your Brevo profile only. Do not put it on the website or in this repository.
 
-### What Steven still needs to do in Brevo (on your phone is fine)
+An Edge Function draft remains in `supabase/functions/send-confirm-email`, but it is not deployed: it cannot read the GitHub secret.
 
-The key you already stored as `BREVO_API_KEY` can manage contacts and email campaigns. Sending the confirmation email also needs **Transactional emails**. Brevo usually does not let you add a permission to an existing key, so make a new one and swap it.
+### What Steven still needs to do
 
-1. Open [brevo.com](https://www.brevo.com/) and sign in.
-2. Open **Settings** (the gear) **> SMTP & API > API keys**. On a phone: menu **> Settings > SMTP & API**.
-3. Create a new key, for example "MintFind confirm and sync".
-4. Give it **Contacts: All**, **Email campaigns: All**, and **Transactional emails: All**. Nothing else is needed.
-5. Copy the key once. In GitHub, open the website repository **> Settings > Secrets and variables > Actions**, edit `BREVO_API_KEY`, paste the new key, and save. Do not paste it into an email, a chat, a file or a screenshot.
-6. Back in Brevo, delete the old key.
-7. In your Brevo profile or company settings, keep your own postal address for the legal footer of emails you send through Brevo. We will not put an address in the website or in our templates.
+The new API key (Contacts, Email campaigns, and Transactional emails) is already in the GitHub secret, and the old key has been deleted.
 
-You do not need to create a double opt-in template, a confirmation landing page, or a new list. List id 3 is already the default.
+1. In your Brevo profile or company settings, keep your own postal address for the legal footer of emails you send through Brevo. We will not put an address in the website or in our templates.
+2. **Add Brevo to the existing SPF record.** `mintfind.co.uk` already has a single SPF TXT (`v=spf1 include:_spf.mx.cloudflare.net ~all`). Do not add a second SPF record. Edit that one record to:
 
-### What stays switched off until Publish
+   `v=spf1 include:_spf.mx.cloudflare.net include:spf.brevo.com ~all`
 
-Do not do any of these until Steven has said Publish (or has clearly approved sending):
+   DKIM and DMARC (`p=none`) are already in place, so mail can still authenticate on DKIM until SPF is updated, but including Brevo in the one SPF record is the right setup.
+3. After this branch is pushed to `main`, do the post-push test in the release notes: a test sign-up with mintfinddeals@gmail.com, then clean it up.
 
-- Do not run `supabase/migrations/20261206120000_subscribers.sql` or `supabase/migrations/20261206134500_subscriber_confirm.sql` on the live database.
-- Do not set the GitHub variable `MINTFIND_BREVO_SYNC_ENABLED` to `true`.
-- Do not set `MINTFIND_CONFIRM_EMAIL_ENABLED` to `true` (GitHub variable or Supabase Edge Function secret).
-- Do not deploy `supabase/functions/send-confirm-email`, and do not add the database webhook that would call it on a new sign-up.
-- Do not send a test confirmation or weekly email to anyone.
+You do not need to create a double opt-in template, a confirmation landing page, a new list, or any GitHub variable to turn sending on.
 
-When sending is approved, the order is: run both migrations in the Supabase SQL editor (subscribers first, then confirm); put `BREVO_API_KEY`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY` and a new `CONFIRM_WEBHOOK_SECRET` on the Edge Function; deploy the function; add a Database Webhook on insert into `public.subscribers` that posts to the function with the header `x-webhook-secret`; then set `MINTFIND_CONFIRM_EMAIL_ENABLED=true`. Only after confirmation emails are arriving should `MINTFIND_BREVO_SYNC_ENABLED` be set to `true`, so only people who have confirmed are copied to list 3. The weekly campaign itself is still sent by hand in Brevo (or a later script) from `emails/weekly.html`.
+### How sending works, once `main` has this branch
+
+- A sign-up is stored as `pending`. The browser never sees the Brevo key or the tokens.
+- **Newsletter confirm emails** runs after a push to `main`, then every 10 minutes, and can be started by hand (Actions > Newsletter confirm emails > Run workflow). Leave "Report only, send nothing" **unchecked** when you want a real send. Needed secrets: `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `BREVO_API_KEY`.
+- The person taps the link on `/confirm/?t=…` and is sent to `/subscribed/` or `/confirm-failed/`.
+- **Newsletter sync** then copies only `confirmed` rows to list 3, every 30 minutes, or by hand (Actions > Newsletter sync > Run workflow, again uncheck "Report only" for a real copy).
 
 ### Checklist
 
@@ -148,11 +147,10 @@ When sending is approved, the order is: run both migrations in the Supabase SQL 
 - [x] `mintfind.co.uk` authenticated in Brevo (DKIM `brevo1` / `brevo2`, DMARC `p=none`, branded links `em.mintfind.co.uk`).
 - [x] Sender `hello@mintfind.co.uk` ("MintFind") is ready.
 - [x] Contact list "Weekly deals" created (id 3). The sync script defaults to 3.
-- [x] `BREVO_API_KEY` stored as a GitHub secret (never written here). Replace it once Transactional emails is included, as above.
-- [ ] API key includes **Transactional emails** (and the GitHub secret has been updated if you made a new key).
+- [x] `BREVO_API_KEY` stored as a GitHub secret, with Contacts, Email campaigns and Transactional emails. The old key has been deleted.
+- [x] Subscriber migrations applied to the live database on 6 December 2026 (`subscribers`, then `subscriber_confirm`).
+- [x] Confirmation sending and confirmed-only list sync switched on in the GitHub workflow files (they start after the push to `main`).
 - [ ] Your postal address is in your Brevo profile for the legal footer, not on the site.
-- [ ] Run the two subscriber migrations in the Supabase SQL editor (once, after Publish).
-- [ ] Deploy the confirm-email Edge Function, add the webhook, and only then set `MINTFIND_CONFIRM_EMAIL_ENABLED`.
-- [ ] Only after confirmations work, set `MINTFIND_BREVO_SYNC_ENABLED` to `true`.
-- [ ] Privacy page already names Brevo. Re-check it before the first email goes out.
+- [ ] Add `include:spf.brevo.com` to the existing single SPF TXT (do not create a second SPF record).
+- [ ] Privacy page already names Brevo. Re-check it before the first weekly campaign goes out.
 - [ ] Keep the ICO data protection fee up to date if it applies (tier 1 is £52 a year, or £47 by direct debit — see the [ICO fee guide](https://ico.org.uk/fee-guide)). Write the renewal date here: ____
