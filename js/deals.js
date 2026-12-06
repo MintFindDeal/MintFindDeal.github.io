@@ -636,6 +636,7 @@
         return;
       }
       r.rows.forEach(function (d) { grid.appendChild(shortlistCard(d)); });
+      if (window.MintFindNewsletter && window.MintFindNewsletter.placeInfeed) window.MintFindNewsletter.placeInfeed(grid);
       if (heading) heading.textContent = countPhrase(r.rows.length);
       if (note) note.textContent = window.MintFindLive.checkedRangeText(r.rows) || note.textContent;
     }, function () { /* leave the cards written in the HTML */ });
@@ -916,6 +917,7 @@
         if (state.saved && !nowSaved) { page = 0; load(false); }
       }));
     });
+    if (window.MintFindNewsletter && window.MintFindNewsletter.placeInfeed) window.MintFindNewsletter.placeInfeed(els.grid);
     var shown = els.grid.querySelectorAll(".deal-card").length;
     var total = result.total;
     els.toolbarCount.textContent = total !== null ? (total === 1 ? "1 deal" : total.toLocaleString("en-GB") + " deals") : shown + " deals";

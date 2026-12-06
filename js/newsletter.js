@@ -1,8 +1,9 @@
 /* MintFind weekly deals email sign-up.
-   Handles the home-page box and injects a matching form into the footer on
-   every page. Submits a pending request to the public subscribers table.
-   No email is sent from this file: confirmation is a later step, once a
-   sending service is appointed.
+   Handles the home-page box, a dismissible in-feed card in deal lists, and
+   the footer form on every page. Submits a pending request to the public
+   subscribers table only. No email is sent from this file, and no Brevo
+   key is used in the browser. Confirmation and a later sync to Brevo are
+   server-side steps, switched off until keys exist.
 
    The consent wording here must match the checkbox label and the database
    check constraint, character for character. */
@@ -18,6 +19,10 @@
   var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   var MIN_MS = 1500;
   var COOLDOWN_MS = 30000;
+  var DISMISS_KEY = "mintfind.newsletter.infeed-hidden";
+  var INFEED_AFTER = 6;
+  var PREFIX = { home: "newsletter", footer: "newsletter-footer", infeed: "newsletter-infeed" };
+  var HEADING_ID = { home: "newsletter-heading", footer: "newsletter-footer-heading", infeed: "newsletter-infeed-heading" };
 
   function config() {
     var c = window.MINTFIND_CONFIG || {};
@@ -102,7 +107,8 @@
       var email = emailInput ? emailInput.value.trim() : "";
       var honeypot = $(form, 'input[name="company"]');
       var sourceInput = $(form, 'input[name="source"]');
-      var source = sourceInput && sourceInput.value === "footer" ? "footer" : "home";
+      var raw = sourceInput ? sourceInput.value : "";
+      var source = PREFIX[raw] ? raw : "home";
       var ok = true;
 
       if (!validEmail(email)) {
@@ -207,6 +213,15 @@
       button.disabled = false;
       button.removeAttribute("aria-busy");
     }
+    rememberDismissed();
+  }
+
+  function isDismissed() {
+    try { return localStorage.getItem(DISMISS_KEY) === "1"; } catch (e) { return false; }
+  }
+
+  function rememberDismissed() {
+    try { localStorage.setItem(DISMISS_KEY, "1"); } catch (e) { /* private mode */ }
   }
 
   function footerMarkup() {
@@ -223,8 +238,8 @@
   }
 
   function formMarkup(source) {
-    var prefix = source === "footer" ? "newsletter-footer" : "newsletter";
-    var heading = source === "footer" ? "newsletter-footer-heading" : "newsletter-heading";
+    var prefix = PREFIX[source] || PREFIX.home;
+    var heading = HEADING_ID[source] || HEADING_ID.home;
     return (
       '<div class="newsletter-card">' +
         '<form class="newsletter-form" method="post" action="#" data-source="' + source + '" aria-describedby="' + heading + '">' +
@@ -254,6 +269,51 @@
     );
   }
 
+  function infeedMarkup() {
+    return (
+      '<li class="newsletter-infeed">' +
+        '<div class="newsletter-infeed-card">' +
+          '<button class="newsletter-infeed-dismiss" type="button" aria-label="Hide this sign-up">&times;</button>' +
+          '<p class="eyebrow">Weekly email</p>' +
+          '<h2 id="newsletter-infeed-heading">Want the week’s best deals in your inbox?</h2>' +
+          '<p class="newsletter-infeed-lede">A weekly round-up of the best deals, each at least 30% off. You can unsubscribe at any time.</p>' +
+          formMarkup("infeed") +
+        "</div>" +
+      "</li>"
+    );
+  }
+
+  function placeInfeed(grid) {
+    if (!grid) return;
+    var existing = grid.querySelector(":scope > .newsletter-infeed");
+    if (isDismissed()) {
+      if (existing) existing.remove();
+      return;
+    }
+    var cards = grid.querySelectorAll(":scope > .deal-card:not([aria-hidden])");
+    if (cards.length < INFEED_AFTER) {
+      if (existing) existing.remove();
+      return;
+    }
+    var after = cards[INFEED_AFTER - 1];
+    if (existing) {
+      if (existing.previousElementSibling !== after) after.after(existing);
+      return;
+    }
+    var wrap = document.createElement("div");
+    wrap.innerHTML = infeedMarkup();
+    var li = wrap.firstElementChild;
+    after.after(li);
+    bind(li.querySelector("form"));
+    var hide = li.querySelector(".newsletter-infeed-dismiss");
+    if (hide) {
+      hide.addEventListener("click", function () {
+        rememberDismissed();
+        li.remove();
+      });
+    }
+  }
+
   function injectFooter() {
     if (document.getElementById("newsletter-footer")) return;
     var footer = document.querySelector(".site-footer .wrap");
@@ -269,4 +329,10 @@
 
   injectFooter();
   document.querySelectorAll("form.newsletter-form").forEach(bind);
+
+  window.MintFindNewsletter = {
+    bind: bind,
+    placeInfeed: placeInfeed,
+    consentText: CONSENT_TEXT
+  };
 })();

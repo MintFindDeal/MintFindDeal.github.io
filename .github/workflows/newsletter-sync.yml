@@ -1,0 +1,56 @@
+# Copy confirmed weekly-email subscribers to Brevo.
+# Runs on GitHub's computers, not on the box, and never puts a Brevo key
+# in the website.
+#
+# Nothing runs until these are set in the repository settings
+# (Settings > Secrets and variables > Actions):
+#   Secrets:   SUPABASE_URL, SUPABASE_SECRET_KEY, BREVO_API_KEY
+#   Variables: MINTFIND_BREVO_SYNC_ENABLED = true, BREVO_LIST_ID = <numeric id>
+#
+# Leave the flag unset or false until Steven has created the Brevo account,
+# authenticated mintfind.co.uk, made a list, and stored the API key as a
+# secret. The website will still record pending sign-ups in Supabase.
+
+name: Newsletter sync
+
+on:
+  schedule:
+    - cron: "47 */6 * * *"   # every 6 hours, at 47 minutes past (UTC)
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Report only, send nothing to Brevo"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: newsletter-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Copy confirmed subscribers to Brevo
+    if: vars.MINTFIND_BREVO_SYNC_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Sync
+        env:
+          MINTFIND_BREVO_SYNC_ENABLED: ${{ vars.MINTFIND_BREVO_SYNC_ENABLED }}
+          BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+          BREVO_LIST_ID: ${{ vars.BREVO_LIST_ID }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.dry_run }}" = "true" ]; then
+            node scripts/sync-brevo.mjs --dry-run
+          else
+            node scripts/sync-brevo.mjs
+          fi

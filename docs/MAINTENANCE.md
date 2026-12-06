@@ -47,6 +47,7 @@ Where each key is kept, and when it needs attention. Values are never written he
 | Supabase secret key (or service_role key) | GitHub > Settings > Secrets and variables > Actions > `SUPABASE_SECRET_KEY` | No fixed expiry | Never put it in the website, the app or any file. If it may have leaked, make a new one in Supabase > Project Settings > API Keys, update the GitHub secret, then delete the old one. |
 | eBay developer keys (client ID and secret) | GitHub secrets `EBAY_CLIENT_ID`, `EBAY_CLIENT_SECRET` | The keys do not expire. The short-lived access token is fetched fresh on each run. | eBay can switch keys off if the account-deletion notification setting is not kept up in the eBay developer portal (Alerts and notifications). Check there if eBay imports start failing. |
 | Awin API token and publisher ID | GitHub secrets `AWIN_API_TOKEN`, `AWIN_PUBLISHER_ID` | Valid until you make a new one | If you make a new token in Awin, update the GitHub secret the same day. |
+| Brevo API key | GitHub > Settings > Secrets and variables > Actions > `BREVO_API_KEY` | Until you delete it in Brevo | Never put it in the website, the app or any file. The newsletter sync stays off until `MINTFIND_BREVO_SYNC_ENABLED` is true. If the key may have leaked, make a new one in Brevo, update the GitHub secret, then delete the old key in Brevo. |
 | `EXPO_TOKEN` | Expo account and wherever app builds run | Depends on how it was made; Expo tokens can be set with no expiry | If builds fail with an authentication error, make a new robot token in Expo and replace the old one. |
 | GitHub access used by build helpers | GitHub > Settings > Developer settings | Fine-grained tokens have an end date | Note the end date here: ____. Make a new one a week before. |
 
@@ -107,8 +108,26 @@ Hotel, flight and holiday deals use a different floor from product deals.
 
 ## Weekly deals email (not sending yet)
 
-The website can record a request for a weekly deals email. No confirmation or weekly email is sent until a sending service is appointed and Steven has approved it. When that happens:
+The website can record a request for the weekly deals email (home page, footer, and an in-feed card in deal lists). Those requests are stored in the Supabase `subscribers` table as `pending`. No confirmation email and no weekly email is sent until the steps below are done and Steven has approved sending.
+
+Steven has chosen **Brevo** as the sending service. He creates the account himself. The Brevo API key must never be put in the website, in this file, in a chat or in a screenshot. It lives only as a GitHub Actions secret (and, if we add it later, a Supabase secret). `scripts/sync-brevo.mjs` and `.github/workflows/newsletter-sync.yml` copy confirmed subscribers to Brevo, and they stay off until the flag below is set.
+
+### What Steven needs to do in Brevo
+
+1. **Create the account.** Go to [brevo.com](https://www.brevo.com/), sign up, and pick the Free plan to start (300 emails a day). Use hello@mintfind.co.uk if Brevo asks for a contact address, or mintfinddeals@gmail.com if you prefer and change it later.
+2. **Authenticate the sending domain `mintfind.co.uk`.** In Brevo, open **Settings > Senders, Domains, IPs > Domains**, add `mintfind.co.uk`, and choose to add the DNS records yourself. Brevo will show the exact records to add at the company where the domain was bought (a Brevo code TXT, DKIM — often two CNAME records such as `brevo1._domainkey` and `brevo2._domainkey` — and a DMARC TXT). Copy those values from the Brevo screen, not from a guide. After they are saved, go back to Brevo and click authenticate. DNS can take up to 48 hours. Write the registrar login place here, not the passwords: ____
+3. **Add a sender.** In the same Senders area, add `hello@mintfind.co.uk` as a sender once the domain is authenticated.
+4. **Make a list.** Create a contact list named something like “Weekly deals”. Open it and note its numeric list id. That id later goes in the GitHub variable `BREVO_LIST_ID`.
+5. **Create an API key.** In Brevo, open **SMTP & API > API keys**, create a new key (for example “MintFind newsletter sync”), and copy it once. Add it yourself as the GitHub secret `BREVO_API_KEY` (repository Settings > Secrets and variables > Actions). Do not paste the key into an email, a chat or a file. If it is ever shown by mistake, delete it in Brevo and make a new one.
+6. When the domain shows as authenticated, the sender is ready, the list id is in `BREVO_LIST_ID`, and the key is in GitHub, tell MintFind Build. Then we can switch `MINTFIND_BREVO_SYNC_ENABLED` to `true` (and first run the subscribers migration, if it is not already on the database) after you have approved sending. Confirmation emails still need to be wired before anyone is marked `confirmed` and copied to Brevo.
+
+### Checklist
 
 - [ ] Run `supabase/migrations/20261206120000_subscribers.sql` in the Supabase SQL editor (once).
-- [ ] Name the sending company on the privacy page before the first email goes out.
-- [ ] Keep the ICO data protection fee up to date if it applies (see the ICO fee guide). Write the renewal date here: ____
+- [ ] Brevo account created (Free plan is enough to start).
+- [ ] `mintfind.co.uk` authenticated in Brevo (DNS records added, domain shows as authenticated).
+- [ ] Sender `hello@mintfind.co.uk` is ready.
+- [ ] Weekly-deals list created; `BREVO_LIST_ID` set as a GitHub variable.
+- [ ] `BREVO_API_KEY` stored as a GitHub secret (never written here).
+- [ ] Privacy page already names Brevo. Re-check it before the first email goes out.
+- [ ] Keep the ICO data protection fee up to date if it applies (tier 1 is £52 a year, or £47 by direct debit — see the [ICO fee guide](https://ico.org.uk/fee-guide)). Write the renewal date here: ____

@@ -1032,3 +1032,75 @@ body.codes-drawer-lock { overflow: hidden; }
   .newsletter-block { padding: 56px 0; }
   .newsletter-card { padding: 22px; }
 }
+
+/* In-feed sign-up, shown once after the sixth deal in a list. */
+.newsletter-infeed {
+  grid-column: 1 / -1;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.newsletter-infeed-card {
+  position: relative;
+  padding: 28px 24px 24px;
+  background:
+    radial-gradient(ellipse 80% 80% at 100% 0%, rgba(196,165,116,.12), transparent 55%),
+    var(--surface);
+  border: 1px solid var(--hair);
+}
+:root[data-theme="light"] .newsletter-infeed-card {
+  background:
+    radial-gradient(ellipse 80% 80% at 100% 0%, rgba(136,111,48,.10), transparent 55%),
+    var(--surface);
+}
+.newsletter-infeed-card h2 {
+  font-size: clamp(1.7rem, 4vw, 2.3rem);
+  margin: 0 0 10px;
+  max-width: 20ch;
+}
+.newsletter-infeed-lede {
+  margin: 0 0 22px;
+  color: var(--ink-soft);
+  max-width: 42ch;
+}
+.newsletter-infeed-card .newsletter-card {
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+.newsletter-infeed-card .newsletter-form .primary { width: auto; min-width: 12rem; }
+.newsletter-infeed-dismiss {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1.6rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.newsletter-infeed-dismiss:hover { color: var(--ink); }
+@media (min-width: 721px) {
+  .newsletter-infeed-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(16rem, .9fr);
+    column-gap: 40px;
+    align-items: start;
+    padding: 32px 36px 28px;
+  }
+  .newsletter-infeed-card .eyebrow,
+  .newsletter-infeed-card h2,
+  .newsletter-infeed-lede { grid-column: 1; }
+  .newsletter-infeed-card .newsletter-card { grid-column: 2; grid-row: 1 / span 4; }
+  .newsletter-infeed-card .newsletter-success { grid-column: 2; }
+}
+@media (max-width: 720px) {
+  .newsletter-infeed-card { padding: 24px 18px 20px; }
+  .newsletter-infeed-card .newsletter-form .primary { width: 100%; }
+}

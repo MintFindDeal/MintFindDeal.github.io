@@ -30,6 +30,8 @@ create table if not exists public.subscribers (
   created_at timestamptz not null default now(),
   confirmed_at timestamptz,
   unsubscribed_at timestamptz,
+  brevo_id text,
+  brevo_synced_at timestamptz,
   constraint subscribers_email_format check (
     char_length(email) >= 3
     and char_length(email) <= 254
@@ -38,7 +40,7 @@ create table if not exists public.subscribers (
   constraint subscribers_consent_text_known check (
     consent_text = 'Email me the best deals each week. Unsubscribe any time.'
   ),
-  constraint subscribers_source_known check (source in ('home', 'footer')),
+  constraint subscribers_source_known check (source in ('home', 'footer', 'infeed')),
   constraint subscribers_status_known check (status in ('pending', 'confirmed', 'unsubscribed')),
   constraint subscribers_confirmed_state check (
     (status = 'confirmed' and confirmed_at is not null)
@@ -58,6 +60,9 @@ comment on column public.subscribers.source is 'Which form was used: home (the b
 comment on column public.subscribers.status is 'pending until the confirm email is followed; then confirmed or unsubscribed.';
 comment on column public.subscribers.confirm_token is 'Secret for the double opt-in link. Never returned to the browser.';
 comment on column public.subscribers.unsubscribe_token is 'Secret for the unsubscribe link in each email. Never returned to the browser.';
+comment on column public.subscribers.brevo_id is 'Brevo contact id, set by the server-side sync once it is switched on. Never written from the browser.';
+comment on column public.subscribers.brevo_synced_at is 'When the confirmed row was last copied to Brevo. Null means not yet synced. The browser cannot set this.';
+
 
 create unique index if not exists subscribers_email_key
   on public.subscribers (lower(email));
@@ -137,7 +142,7 @@ create policy "Visitors may request a subscription"
     status = 'pending'
     and confirmed_at is null
     and unsubscribed_at is null
-    and source in ('home', 'footer')
+    and source in ('home', 'footer', 'infeed')
     and consent_text = 'Email me the best deals each week. Unsubscribe any time.'
   );
 
