@@ -37,6 +37,35 @@
     return AUDIENCES.indexOf(g) !== -1 ? g : "";
   }
 
+  /* Optional sections inside a locked category. These are not new top-level categories.
+     garden-diy belongs only in Home & Furniture; gaming only in Electricals.
+     A deal without a section, or with a value that does not match its category, is
+     treated as unsectioned and appears under All on that category page. */
+  var SECTIONS = {
+    "garden-diy": { key: "garden-diy", label: "Garden & DIY", category: "home" },
+    "gaming": { key: "gaming", label: "Gaming", category: "electricals" }
+  };
+  function categoryKeyOf(d) {
+    var k = String(d && (d.category_key || d.category) || "").trim();
+    if (CATEGORY_LABELS[k]) return k;
+    var keys = Object.keys(CATEGORY_LABELS);
+    for (var i = 0; i < keys.length; i++) {
+      if (CATEGORY_LABELS[keys[i]] === k) return keys[i];
+    }
+    return "";
+  }
+  function sectionOf(d) {
+    var s = String(d && d.section || "").trim().toLowerCase();
+    var meta = SECTIONS[s];
+    if (!meta) return "";
+    var ck = categoryKeyOf(d);
+    return !ck || ck === meta.category ? meta.key : "";
+  }
+  function sectionsFor(category) {
+    var ck = category && CATEGORY_LABELS[category] ? category : categoryKeyOf({ category: category });
+    return Object.keys(SECTIONS).map(function (k) { return SECTIONS[k]; }).filter(function (s) { return s.category === ck; });
+  }
+
   function aff() { return root.MintFindAffiliate || null; }
   function present(v) { return v !== null && v !== undefined && v !== ""; }
   function num(v) { if (!present(v)) return null; var n = Number(v); return isFinite(n) ? n : null; }
@@ -73,9 +102,11 @@
     Object.keys(row).forEach(function (k) { d[k] = row[k]; });
     d.live = true;
     d.gender = audienceOf(row);
+    d.category_key = row.category || categoryKeyOf(row) || null;
+    var sec = sectionOf({ section: row.section, category: row.category, category_key: d.category_key });
+    if (sec) d.section = sec; else delete d.section;
     if (d.blurb) d.blurb = String(d.blurb);
     delete d.evidence;
-    d.category_key = row.category || null;
     d.category = CATEGORY_LABELS[row.category] || row.category || "";
     d.url = row.affiliate_url || "";
     d.image = siteImage(row.image_url);
@@ -177,7 +208,12 @@
       .then(function (res) { if (!res.ok) throw new Error("missing"); return res.json(); })
       .then(function (list) {
         return (Array.isArray(list) ? list.filter(Boolean) : []).map(function (d) {
-          if (d && d.evidence) { d = Object.assign({}, d); delete d.evidence; }
+          if (!d) return d;
+          d = Object.assign({}, d);
+          if (d.evidence) delete d.evidence;
+          d.category_key = d.category_key || categoryKeyOf(d) || null;
+          var sec = sectionOf(d);
+          if (sec) d.section = sec; else delete d.section;
           return d;
         });
       });
@@ -234,6 +270,44 @@
       });
   }
 
+  /* Verified percentage saved, used to rank Top deals.
+     Used deals use the used-versus-new total (including postage and any Buyer Protection fee).
+     Amazon cards have no public price or %, so they return null and are left out.
+     Travel deals use their own stored percentage when one is present. */
+  function savingPercent(d) {
+    var a = aff();
+    if (!d || !a) return null;
+    if (a.isAmazonDeal(d) || d.hide_price === true) return null;
+    if (d.condition === "used" && a.usedCompare) {
+      var uc = a.usedCompare(d);
+      if (!uc) return null;
+      var usedPct = num(uc.pct);
+      return usedPct == null ? null : usedPct;
+    }
+    return num(d.percent_off != null ? d.percent_off : d.discount_percent);
+  }
+  function rankBySaving(d) { return savingPercent(d); }
+  /* The three biggest real savings currently live. Pass a different rank function
+     later (for example most-clicked) without changing the panel. Deals that are
+     hidden, stale, seed rows or missing a usable score are left out. */
+  function topDeals(rows, opts) {
+    opts = opts || {};
+    var limit = opts.limit || 3;
+    var rank = opts.rank || rankBySaving;
+    var now = opts.now;
+    var scored = [];
+    (rows || []).forEach(function (d, order) {
+      if (!isShowable(d, now)) return;
+      var score = rank(d);
+      if (score == null || !isFinite(Number(score))) return;
+      scored.push({ deal: d, score: Number(score), order: order });
+    });
+    scored.sort(function (a, b) {
+      return b.score - a.score || a.order - b.order;
+    });
+    return scored.slice(0, limit).map(function (x) { return x.deal; });
+  }
+
   /* "Prices checked 5 Dec 2026" or "Prices checked between 3 Dec and 5 Dec 2026". */
   function checkedRangeText(rows) {
     var a = aff();
@@ -250,9 +324,16 @@
     CATEGORY_LABELS: CATEGORY_LABELS,
     AUDIENCES: AUDIENCES,
     audienceOf: audienceOf,
+    SECTIONS: SECTIONS,
+    categoryKeyOf: categoryKeyOf,
+    sectionOf: sectionOf,
+    sectionsFor: sectionsFor,
     fromRow: fromRow,
     isFresh: isFresh,
     isShowable: isShowable,
+    savingPercent: savingPercent,
+    rankBySaving: rankBySaving,
+    topDeals: topDeals,
     loadShortlist: loadShortlist,
     loadAll: loadAll,
     loadOne: loadOne,
@@ -260,4 +341,34 @@
   };
   root.MintFindLive = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
+
+  /* Browse (footer) menu: list each section under its parent category. The nine
+     top-level categories in the header are left unchanged. */
+  function decorateShopMenu() {
+    var doc = root.document;
+    if (!doc) return;
+    var lists = doc.querySelectorAll('nav[aria-label="Shop by category"] .footer-links');
+    if (!lists.length) return;
+    var keys = Object.keys(SECTIONS);
+    for (var i = 0; i < lists.length; i++) {
+      var ul = lists[i];
+      keys.forEach(function (k) {
+        var s = SECTIONS[k];
+        var href = "/deals/?category=" + s.category + "&section=" + s.key;
+        if (ul.querySelector('a[href="' + href + '"]')) return;
+        var parent = ul.querySelector('a[href="/deals/?category=' + s.category + '"]');
+        var li = parent && parent.parentElement;
+        if (!li || li.parentElement !== ul) return;
+        var child = doc.createElement("li");
+        child.className = "footer-sub";
+        var a = doc.createElement("a");
+        a.href = href;
+        a.textContent = s.label;
+        child.appendChild(a);
+        if (li.nextSibling) ul.insertBefore(child, li.nextSibling);
+        else ul.appendChild(child);
+      });
+    }
+  }
+  if (root.document) decorateShopMenu();
 })(typeof window !== "undefined" ? window : globalThis);

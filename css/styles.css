@@ -643,3 +643,103 @@ a.view-deal:hover { border-color: var(--gold); color: var(--gold); }
   font-size: 1.05rem;
   max-width: 46ch;
 }
+
+/* ---------- Footer: sections under their parent category ---------- */
+.footer-sub { margin-left: 14px; }
+.footer-sub a { color: var(--ink-soft); font-size: 0.95em; }
+
+/* ---------- Top deals panel (home and browse) ---------- */
+.top-deals {
+  border: 1px solid var(--gold);
+  background: var(--surface);
+  padding: 18px 16px 16px;
+  min-width: 0;
+}
+.top-deals-eyebrow {
+  margin: 0 0 14px;
+  font-size: .72rem;
+  font-weight: 500;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.top-deals-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+  counter-reset: topdeal;
+}
+.top-deals-item { min-width: 0; }
+.top-deals-item + .top-deals-item { border-top: 1px solid var(--hair); }
+.top-deals-hit {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding: 10px 0;
+  color: inherit;
+  text-decoration: none;
+  min-height: 84px;
+}
+.top-deals-hit:hover .top-deals-name { color: var(--gold); }
+.top-deals-thumb {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  overflow: hidden;
+  background: var(--wash);
+  border: 1px solid var(--hair);
+}
+.top-deals-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.top-deals-thumb.is-empty { background: var(--wash); }
+.top-deals-copy { display: grid; gap: 4px; min-width: 0; }
+.top-deals-name {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: .92rem;
+  line-height: 1.3;
+  font-weight: 500;
+}
+.top-deals-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.top-deals-price { color: var(--gold); font-weight: 600; font-variant-numeric: tabular-nums; }
+.top-deals-save { color: var(--gold); font-size: .82rem; font-weight: 500; letter-spacing: .02em; }
+.top-deals-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  margin-top: 8px;
+  padding: 0 4px;
+  color: var(--gold);
+  font: 500 .75rem/1 var(--sans);
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  text-decoration: none;
+}
+.top-deals-more:hover { color: var(--gold-hi); text-decoration: underline; text-underline-offset: 3px; }
+
+/* Home: side panel on wide screens, compact card above the shortlist on smaller screens. */
+.shortlist-layout {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 28px 36px;
+  align-items: start;
+}
+.shortlist-layout .top-deals { position: sticky; top: 140px; }
+@media (max-width: 1100px) {
+  .shortlist-layout { grid-template-columns: 1fr; }
+  .shortlist-layout .top-deals { position: static; }
+}
+
+/* Browse: side panel to the right of the grid on wide screens; compact card in the feed on smaller screens. */
+.browse-feed { display: grid; gap: 22px; align-items: start; }
+@media (min-width: 1280px) {
+  .browse-feed { grid-template-columns: minmax(0, 1fr) 280px; }
+  .browse-feed .top-deals { order: 2; position: sticky; top: 140px; }
+  .browse-feed .deal-grid { order: 1; }
+}

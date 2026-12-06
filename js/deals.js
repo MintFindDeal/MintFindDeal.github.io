@@ -223,7 +223,9 @@
     return { qs: q.join("&"), range: (page * PAGE_SIZE) + "-" + (page * PAGE_SIZE + PAGE_SIZE - 1) };
   }
   function fetchPage(s, page) {
-    if (s.under) {
+    /* Price and section filters are applied here, not in the database query: the total
+       you pay is not stored, and the section column is only added after Publish. */
+    if (s.under || s.section) {
       return fetchView(s).then(function (rows) {
         var all = applyQuick(rows, s), slice = all.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
         return { rows: slice, total: all.length, raw: slice.length };
@@ -245,21 +247,32 @@
     }
     return viewCache[qs];
   }
+  function sectionOf(d) { var live = window.MintFindLive; return live ? live.sectionOf(d) : ""; }
+  function sectionsFor(cat) { var live = window.MintFindLive; return live && live.sectionsFor ? live.sectionsFor(cat) : []; }
+  function sectionMeta(key) {
+    var live = window.MintFindLive;
+    return live && live.SECTIONS && live.SECTIONS[key] ? live.SECTIONS[key] : null;
+  }
   function applyQuick(rows, s, skip) {
     return rows.filter(function (d) {
       if (s.for && skip !== "for" && !audienceMatch(d, s.for)) return false;
       if (s.under && skip !== "under" && !underMatch(d, Number(s.under))) return false;
+      if (s.section && skip !== "section" && sectionOf(d) !== s.section) return false;
       return true;
     });
   }
   function quickCounts(rows, s) {
-    var c = { all: 0, audience: {}, under: {} };
+    var c = { all: 0, audience: {}, under: {}, section: {} };
     AUDIENCE.forEach(function (a) { c.audience[a[0]] = 0; });
     UNDER.forEach(function (n) { c.under[n] = 0; });
     var forAudience = applyQuick(rows, s, "for");
     c.all = forAudience.length;
     forAudience.forEach(function (d) { AUDIENCE.forEach(function (a) { if (audienceMatch(d, a[0])) c.audience[a[0]] += 1; }); });
     applyQuick(rows, s, "under").forEach(function (d) { UNDER.forEach(function (n) { if (underMatch(d, n)) c.under[n] += 1; }); });
+    applyQuick(rows, s, "section").forEach(function (d) {
+      var sec = sectionOf(d);
+      if (sec) c.section[sec] = (c.section[sec] || 0) + 1;
+    });
     return c;
   }
   var optionCache = {};
@@ -422,29 +435,6 @@
   function skeletons(n) { var out = []; for (var i = 0; i < n; i++) out.push(h("li", { class: "deal-card", "aria-hidden": "true" }, [h("div", { class: "skeleton" })])); return out; }
   function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); }
 
-  /* ================= Home: top deals strip ================= */
-  var strip = document.getElementById("top-deals");
-  if (strip) {
-    var holder = strip.parentNode;
-    clear(strip); skeletons(5).forEach(function (s) { strip.appendChild(s); });
-    strip.className = "strip";
-    var done = function (rows, err) {
-      clear(strip);
-      if (rows.length) {
-        rows.forEach(function (d) { strip.appendChild(card(d)); });
-        holder.appendChild(adNote());
-        return;
-      }
-      strip.className = "deal-grid";
-      strip.appendChild(emptyState(err
-        ? { title: "Deals will appear here", body: "We could not reach the deals list just now. Please try again in a moment.", actions: [{ label: "Browse all deals", href: "/deals/" }] }
-        : { title: "Shortlist coming soon", body: "The live list has nothing in it yet. Nothing is listed until it is at least 30% off, and we do not invent deals to fill a gap. See the current shortlist on the home page.", actions: [{ label: "Current shortlist", href: "/#shortlist" }, { label: "How we price", href: "/how-we-price/", ghost: true }] }));
-    };
-    if (!configured) done([], true);
-    else fetchPage({ sort: "discount" }, 0).then(function (r) { done(r.rows.slice(0, 8)); }, function () { done([], true); });
-  }
-
-
   /* ================= Home: shortlist cards =================
      Plain URLs are stored; tracking is applied at display time (js/affiliate.js). */
   function shortlistCard(d) {
@@ -545,6 +535,55 @@
     return w + (n === 1 ? " deal" : " deals") + " of at least 30% off.";
   }
 
+  /* Top deals: the three biggest verified savings currently live, in a compact gold
+     panel. Ranking lives in js/live-deals.js (topDeals) so it can later switch to
+     most-clicked. Amazon cards have no public %, so they are left out. */
+  function topDealPrice(d) {
+    var aff = window.MintFindAffiliate;
+    if (aff && aff.isAmazonDeal(d)) return null;
+    var uc = aff && aff.usedCompare ? aff.usedCompare(d) : null;
+    if (uc) return price(uc.usedTotal);
+    return price(d.now_price_gbp != null ? d.now_price_gbp : d.sale_price);
+  }
+  function renderTopDeals() {
+    var el = document.getElementById("top-deals");
+    if (!el || !window.MintFindLive) return;
+    window.MintFindLive.loadAll().then(function (rows) {
+      var top = window.MintFindLive.topDeals(rows, { limit: 3 });
+      clear(el);
+      if (!top.length) { el.hidden = true; return; }
+      el.hidden = false;
+      el.className = "top-deals";
+      el.appendChild(h("p", { class: "top-deals-eyebrow", id: "top-deals-title", text: "Top deals" }));
+      el.setAttribute("role", "region");
+      el.setAttribute("aria-labelledby", "top-deals-title");
+      var list = h("ol", { class: "top-deals-list" });
+      top.forEach(function (d) {
+        var href = d.slug ? "/deal/?s=" + encodeURIComponent(d.slug) : "/deal/?id=" + encodeURIComponent(d.id);
+        var title = String(d.title || "Deal");
+        var now = topDealPrice(d);
+        var pct = window.MintFindLive.savingPercent(d);
+        var img = d.image ? h("img", { src: d.image, alt: "", width: "72", height: "72", loading: "lazy", decoding: "async" }) : null;
+        var thumb = h("span", { class: "top-deals-thumb" + (img ? "" : " is-empty") }, [img]);
+        var metaKids = [];
+        if (now) metaKids.push(h("span", { class: "top-deals-price", text: now }));
+        if (pct != null) metaKids.push(h("span", { class: "top-deals-save", text: "−" + Math.round(pct) + "%" }));
+        list.appendChild(h("li", { class: "top-deals-item" }, [
+          h("a", { class: "top-deals-hit", href: href }, [
+            thumb,
+            h("span", { class: "top-deals-copy" }, [
+              h("span", { class: "top-deals-name", text: title }),
+              metaKids.length ? h("span", { class: "top-deals-meta" }, metaKids) : null
+            ])
+          ])
+        ]));
+      });
+      el.appendChild(list);
+      el.appendChild(h("a", { class: "top-deals-more", href: "/deals/?sort=discount" }, ["See more"]));
+    }, function () { el.hidden = true; });
+  }
+  renderTopDeals();
+
   /* The home shortlist comes from the live deals list (js/live-deals.js), or from
      items.json if the deals service cannot be reached. The cards written in the HTML
      are only for visitors without JavaScript. */
@@ -595,12 +634,20 @@
   };
 
   var state = {}, page = 0, generation = 0, options = { brands: [], retailers: [], sizes: [] };
-  var KEYS = ["category", "condition", "q", "sort", "subcategory", "brand", "retailer", "size", "for", "under", "metal", "type", "discount", "saved"];
+  var KEYS = ["category", "condition", "q", "sort", "subcategory", "section", "brand", "retailer", "size", "for", "under", "metal", "type", "discount", "saved"];
 
   function readUrl() {
     var p = new URLSearchParams(location.search), s = {};
     KEYS.forEach(function (k) { var v = p.get(k); if (v) s[k] = v; });
     if (s.category && !dept(s.category)) delete s.category;
+    /* ?section=garden-diy is enough on its own: the parent category is filled in.
+       A section that does not belong to the chosen category is dropped. */
+    if (s.section) {
+      var sec = sectionMeta(s.section);
+      if (!sec) delete s.section;
+      else if (!s.category) s.category = sec.category;
+      else if (s.category !== sec.category) delete s.section;
+    }
     if (s.condition && s.condition !== "new" && s.condition !== "used") delete s.condition;
     if (s.saved && s.saved !== "1") delete s.saved;
     if (s.saved) s.saved = "1";
@@ -629,7 +676,7 @@
     Object.keys(patch).forEach(function (k) { if (patch[k] === null || patch[k] === "") delete next[k]; else next[k] = patch[k]; });
     if (patch.category !== undefined || patch.subcategory !== undefined) {
       /* Filters that only make sense inside one department or shelf reset when it changes. */
-      var dropped = patch.category !== undefined ? ["subcategory", "brand", "size", "for", "metal", "type", "retailer"] : ["size", "type"];
+      var dropped = patch.category !== undefined ? ["subcategory", "section", "brand", "size", "for", "metal", "type", "retailer"] : ["size", "type"];
       dropped.forEach(function (k) { if (patch[k] === undefined) delete next[k]; });
     }
     state = next;
@@ -639,15 +686,20 @@
 
   function setHead() {
     var d = state.category ? dept(state.category) : null;
-    var name = state.saved ? "Saved" : d ? d.label : state.q ? "Search results" : "All deals";
+    var sec = state.section ? sectionMeta(state.section) : null;
+    var name = state.saved ? "Saved" : sec ? sec.label : d ? d.label : state.q ? "Search results" : "All deals";
     els.title.textContent = name;
     var base = "Deals at least 30% off, new and used";
     els.lede.textContent = state.saved ? "Deals you have saved. They stay on this device, not in an account."
       : state.q ? "Showing matches for “" + state.q + "”. " + base + "."
+      : sec && d ? base + ". " + d.label + ", " + sec.label + "."
       : d ? base + ". " + d.label + "." : base + ", across nine categories.";
     clear(els.crumb);
     els.crumb.appendChild(h("li", null, [h("a", { href: "/" }, ["Home"])]));
     if (d || state.saved || state.q) els.crumb.appendChild(h("li", null, [h("a", { href: "/deals/" }, ["All deals"])]));
+    if (sec && d) {
+      els.crumb.appendChild(h("li", null, [h("a", { href: "/deals/?category=" + d.key }, [d.label])]));
+    }
     els.crumb.appendChild(h("li", { "aria-current": "page" }, [name]));
     document.title = name + " — MintFind";
     document.querySelectorAll(".cats a").forEach(function (a) {
@@ -694,6 +746,19 @@
       var under = UNDER.filter(function (n) { return c.under[n] > 0 || Number(state.under) === n; });
       var forceWho = !!(state.category && ALWAYS_FOR[state.category]);
       var who = forceWho ? AUDIENCE.slice() : AUDIENCE.filter(function (a) { return c.audience[a[0]] > 0 || state.for === a[0]; });
+      /* Sections are always shown on their parent category page, like Shop for on clothing.
+         A section with no deals yet is muted, not hidden. */
+      var sectionList = state.category ? sectionsFor(state.category) : [];
+      if (sectionList.length) {
+        var sectionAll = applyQuick(rows, state, "section").length;
+        var sectionChips = [{ label: "All", n: sectionAll, on: !state.section, empty: false, aria: "All, " + plural(sectionAll), click: function () { go({ section: null }); } }];
+        sectionList.forEach(function (sec) {
+          var on = state.section === sec.key;
+          var n = c.section[sec.key] || 0;
+          sectionChips.push({ label: sec.label, n: n, on: on, empty: n === 0, aria: sec.label + ", " + plural(n), click: function () { go({ section: on ? null : sec.key }); } });
+        });
+        quickEl.appendChild(quickGroup("quick-section-title", "Section", sectionChips));
+      }
       if (under.length) {
         quickEl.appendChild(quickGroup("quick-under-title", "Price", under.map(function (n) {
           var on = Number(state.under) === n;
@@ -755,6 +820,10 @@
     var labels = { subcategory: "Shelf", brand: "Brand", retailer: "Retailer", size: "Size", metal: "Metal", type: "Type" };
     var items = [];
     Object.keys(labels).forEach(function (k) { if (state[k]) items.push([k, labels[k] + ": " + state[k]]); });
+    if (state.section) {
+      var sm = sectionMeta(state.section);
+      items.push(["section", "Section: " + (sm ? sm.label : state.section)]);
+    }
     if (state.for) items.push(["for", "For: " + audienceLabel(state.for)]);
     if (state.under) items.push(["under", "Under £" + state.under + " in total"]);
     if (state.discount) items.push(["discount", state.discount + "%+ off"]);
@@ -765,10 +834,10 @@
       els.active.appendChild(b);
     });
     if (items.length > 1) {
-      els.active.appendChild(h("button", { class: "clear-link", type: "button", onclick: function () { go({ subcategory: null, brand: null, retailer: null, size: null, for: null, under: null, metal: null, type: null, discount: null, q: null }); } }, ["Clear all"]));
+      els.active.appendChild(h("button", { class: "clear-link", type: "button", onclick: function () { go({ subcategory: null, section: null, brand: null, retailer: null, size: null, for: null, under: null, metal: null, type: null, discount: null, q: null }); } }, ["Clear all"]));
     }
   }
-  function hasFilters() { return ["subcategory", "brand", "retailer", "size", "for", "under", "metal", "type", "discount", "q", "condition"].some(function (k) { return state[k]; }); }
+  function hasFilters() { return ["subcategory", "section", "brand", "retailer", "size", "for", "under", "metal", "type", "discount", "q", "condition"].some(function (k) { return state[k]; }); }
 
   function announce(msg) { if (els.live) els.live.textContent = msg; }
 
@@ -783,7 +852,7 @@
       if (state.saved && !favs.all().length) {
         empty = emptyState({ title: "Nothing saved", body: "Tap the heart on a deal to keep it here. Saved deals stay on this device.", actions: [{ label: "Browse all deals", href: "/deals/" }] });
       } else if (hasFilters()) {
-        empty = emptyState({ title: "No matches", body: "Nothing fits those filters. Try loosening them.", actions: [{ label: "Clear filters", onclick: function () { go({ subcategory: null, brand: null, retailer: null, size: null, for: null, under: null, metal: null, type: null, discount: null, q: null, condition: null }); } }] });
+        empty = emptyState({ title: "No matches", body: "Nothing fits those filters. Try loosening them.", actions: [{ label: "Clear filters", onclick: function () { go({ subcategory: null, section: null, brand: null, retailer: null, size: null, for: null, under: null, metal: null, type: null, discount: null, q: null, condition: null }); } }] });
       } else {
         empty = emptyState({ title: "Shortlist coming soon", body: (d ? d.label + " has no live deals yet. " : "") + "We only list items that are at least 30% off, and we do not invent deals to fill a gap. See the current shortlist on the home page.", actions: [{ label: "Current shortlist", href: "/#shortlist" }, { label: "How we price", href: "/how-we-price/", ghost: true }] });
       }

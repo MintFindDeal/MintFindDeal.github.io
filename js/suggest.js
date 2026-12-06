@@ -1,8 +1,10 @@
 /* MintFind search suggestions.
    As the visitor types in the header search box, this lists matches from the deals that are
    actually loaded right now (js/live-deals.js: live deals, or items.json if the deals service
-   is down): retailers, brands, the nine categories and deal titles. Nothing is sent anywhere
-   else and nothing is invented: a retailer or brand only appears if a deal on show has it.
+   is down): retailers, brands, the nine categories, the sections inside them (Garden & DIY,
+   Gaming) and deal titles. Nothing is sent anywhere else and nothing is invented: a retailer
+   or brand only appears if a deal on show has it. Sections are always offered, even before
+   any deal is tagged, so they can be found by typing.
 
    Accessible combobox (ARIA 1.2 list autocomplete): the input keeps focus, the list is a
    listbox, aria-activedescendant points at the highlighted option. Arrow keys move, Enter
@@ -17,6 +19,10 @@
   };
   var LABEL_TO_KEY = {};
   Object.keys(CATEGORY_LABELS).forEach(function (k) { LABEL_TO_KEY[CATEGORY_LABELS[k]] = k; });
+  var SECTIONS = (root.MintFindLive && root.MintFindLive.SECTIONS) || {
+    "garden-diy": { key: "garden-diy", label: "Garden & DIY", category: "home" },
+    "gaming": { key: "gaming", label: "Gaming", category: "electricals" }
+  };
 
   /* ---- Matching (pure; also used by the tests) ---- */
   function lower(s) { return String(s == null ? "" : s).toLowerCase(); }
@@ -58,6 +64,11 @@
   function buildIndex(deals) {
     var retailers = {}, brands = {}, cats = {}, titles = [];
     Object.keys(CATEGORY_LABELS).forEach(function (k) { cats[k] = { kind: "category", key: k, label: CATEGORY_LABELS[k], count: 0 }; });
+    var sections = {};
+    Object.keys(SECTIONS).forEach(function (k) {
+      var s = SECTIONS[k];
+      sections[k] = { kind: "section", key: s.key, category: s.category, label: s.label, sub: CATEGORY_LABELS[s.category] || s.category, count: 0 };
+    });
     (deals || []).forEach(function (d) {
       if (!d) return;
       var r = String(d.retailer || "").trim(), b = String(d.brand || "").trim();
@@ -65,12 +76,14 @@
       if (r) { var rk = r.toLowerCase(); (retailers[rk] = retailers[rk] || { kind: "retailer", label: r, count: 0 }).count += 1; }
       if (b) { var bk = b.toLowerCase(); (brands[bk] = brands[bk] || { kind: "brand", label: b, count: 0 }).count += 1; }
       if (ck && cats[ck]) cats[ck].count += 1;
+      var sk = d.section && sections[d.section] ? d.section : "";
+      if (sk) sections[sk].count += 1;
       if (d.title && (d.slug || d.id)) titles.push({ kind: "deal", label: String(d.title), slug: d.slug || "", id: d.id || "", sub: r });
     });
     /* A brand that is also a shop (Dunelm) is listed once, as the retailer. */
     Object.keys(brands).forEach(function (k) { if (retailers[k]) delete brands[k]; });
     function vals(o) { return Object.keys(o).map(function (k) { return o[k]; }); }
-    return { retailers: vals(retailers), brands: vals(brands), categories: vals(cats), deals: titles };
+    return { retailers: vals(retailers), brands: vals(brands), categories: vals(cats).concat(vals(sections)), deals: titles };
   }
 
   function pickTop(list, query, limit, allowTokens) {
@@ -210,7 +223,7 @@
         var name = el("span", "suggest-name");
         highlighted(name, it.label, row.ranges);
         main.appendChild(name);
-        if (it.kind === "deal" && it.sub) main.appendChild(el("span", "suggest-sub", it.sub));
+        if ((it.kind === "deal" || it.kind === "section") && it.sub) main.appendChild(el("span", "suggest-sub", it.sub));
         o.appendChild(main);
         if (it.kind !== "deal" && it.count > 0) o.appendChild(el("span", "suggest-hint", it.count === 1 ? "1 deal" : it.count + " deals"));
         o.addEventListener("mousedown", function (e) { e.preventDefault(); }); /* keep the keyboard open */
@@ -226,23 +239,32 @@
     status.textContent = options.length + (options.length === 1 ? " suggestion" : " suggestions") + " available. Use the up and down arrows to review.";
   }
 
-  var RESET = { category: null, subcategory: null, brand: null, retailer: null, size: null, for: null, under: null, metal: null, type: null, discount: null, q: null, saved: null, condition: null };
+  var RESET = { category: null, subcategory: null, section: null, brand: null, retailer: null, size: null, for: null, under: null, metal: null, type: null, discount: null, q: null, saved: null, condition: null };
   function pick(it) {
     close();
     if (it.kind === "deal") {
       root.location.href = "/deal/?" + (it.slug ? "s=" + encodeURIComponent(it.slug) : "id=" + encodeURIComponent(it.id));
       return;
     }
-    var key = it.kind === "category" ? "category" : it.kind === "brand" ? "brand" : "retailer";
-    var value = it.kind === "category" ? it.key : it.label;
     input.blur();
+    var patch = {}; Object.keys(RESET).forEach(function (k) { patch[k] = RESET[k]; });
+    if (it.kind === "section") {
+      patch.category = it.category;
+      patch.section = it.key;
+    } else if (it.kind === "category") {
+      patch.category = it.key;
+    } else if (it.kind === "brand") {
+      patch.brand = it.label;
+    } else {
+      patch.retailer = it.label;
+    }
     if (root.MintFindBrowse) {
-      var patch = {}; Object.keys(RESET).forEach(function (k) { patch[k] = RESET[k]; });
-      patch[key] = value;
       root.MintFindBrowse.go(patch);
       return;
     }
-    root.location.href = "/deals/?" + key + "=" + encodeURIComponent(value);
+    var q = [];
+    Object.keys(patch).forEach(function (k) { if (patch[k]) q.push(k + "=" + encodeURIComponent(patch[k])); });
+    root.location.href = "/deals/" + (q.length ? "?" + q.join("&") : "");
   }
 
   input.addEventListener("focus", function () { ensureLoaded(); if (input.value.trim()) render(); });
