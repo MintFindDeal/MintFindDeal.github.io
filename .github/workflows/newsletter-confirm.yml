@@ -1,0 +1,54 @@
+# Backup sender for confirmation emails, if the Edge Function did not
+# mark a pending row as sent. Runs on GitHub's computers, not in the
+# browser, and never puts a Brevo key in the website.
+#
+# The Edge Function is the normal path (it can send as soon as someone
+# signs up). This workflow is only a safety net, and nothing runs until
+# these are set in the repository settings:
+#   Secrets:   SUPABASE_URL, SUPABASE_SECRET_KEY, BREVO_API_KEY
+#   Variables: MINTFIND_CONFIRM_EMAIL_ENABLED = true
+#
+# Leave the flag unset or false until Publish.
+
+name: Newsletter confirm emails
+
+on:
+  schedule:
+    - cron: "17 * * * *"   # hourly, at 17 minutes past (UTC)
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Report only, send nothing"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: newsletter-confirm
+  cancel-in-progress: false
+
+jobs:
+  send:
+    name: Send pending confirmation emails
+    if: vars.MINTFIND_CONFIRM_EMAIL_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Send
+        env:
+          MINTFIND_CONFIRM_EMAIL_ENABLED: ${{ vars.MINTFIND_CONFIRM_EMAIL_ENABLED }}
+          BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.dry_run }}" = "true" ]; then
+            node scripts/send-confirm-email.mjs --dry-run
+          else
+            node scripts/send-confirm-email.mjs
+          fi

@@ -5,7 +5,7 @@
    Switched off until all of these are set:
      MINTFIND_BREVO_SYNC_ENABLED=true
      BREVO_API_KEY          (Brevo API key; never commit this)
-     BREVO_LIST_ID          (numeric id of the weekly-deals list in Brevo)
+     BREVO_LIST_ID          (optional; defaults to 3, the Weekly deals list)
      SUPABASE_URL
      SUPABASE_SECRET_KEY    (the secret or service_role key, never the anon key)
 
@@ -23,7 +23,7 @@ import process from "node:process";
 const ENABLED = String(process.env.MINTFIND_BREVO_SYNC_ENABLED || "").toLowerCase() === "true";
 const DRY = process.argv.includes("--dry-run");
 const API_KEY = process.env.BREVO_API_KEY || "";
-const LIST_ID = Number(process.env.BREVO_LIST_ID || "");
+const LIST_ID = Number(process.env.BREVO_LIST_ID || "3");
 const SUPABASE_URL = String(process.env.SUPABASE_URL || "").replace(/\/+$/, "");
 const SUPABASE_SECRET = process.env.SUPABASE_SECRET_KEY || "";
 const BREVO = "https://api.brevo.com/v3";
@@ -34,7 +34,7 @@ function fail(message) {
 }
 
 if (!ENABLED) {
-  console.log("Brevo sync is off. Nothing was sent. To switch it on later, set MINTFIND_BREVO_SYNC_ENABLED=true and provide BREVO_API_KEY, BREVO_LIST_ID, SUPABASE_URL and SUPABASE_SECRET_KEY. Do not put the Brevo key in the website or in this repository.");
+  console.log("Brevo sync is off. Nothing was sent. To switch it on later, set MINTFIND_BREVO_SYNC_ENABLED=true and provide BREVO_API_KEY, SUPABASE_URL and SUPABASE_SECRET_KEY. BREVO_LIST_ID defaults to 3 (Weekly deals) if unset. Do not put the Brevo key in the website or in this repository.");
   process.exit(0);
 }
 

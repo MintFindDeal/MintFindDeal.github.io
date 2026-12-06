@@ -349,6 +349,11 @@ a.view-deal:hover { border-color: var(--gold); color: var(--gold); }
 .missing h1 { margin: 10px 0 14px; font-size: clamp(2.6rem, 6vw, 4.4rem); max-width: 10ch; }
 .missing p { max-width: 46ch; color: var(--ink-soft); }
 
+.confirm-page { padding: 80px 0 120px; }
+.confirm-page h1 { margin: 10px 0 14px; font-size: clamp(2.4rem, 5vw, 3.6rem); max-width: 16ch; }
+.confirm-page p { max-width: 46ch; color: var(--ink-soft); }
+.confirm-page .btn { margin: 8px 12px 0 0; }
+
 /* ---------- Footer ---------- */
 .site-footer { background: var(--surface); border-top: 1px solid var(--hair); color: var(--ink-soft); padding: 56px 0 26px; }
 .site-footer a { color: var(--ink); text-decoration: none; }

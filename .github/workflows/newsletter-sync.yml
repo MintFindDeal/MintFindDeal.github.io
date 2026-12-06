@@ -2,14 +2,14 @@
 # Runs on GitHub's computers, not on the box, and never puts a Brevo key
 # in the website.
 #
-# Nothing runs until these are set in the repository settings
-# (Settings > Secrets and variables > Actions):
+# Nothing copies anyone to Brevo until these are set in the repository
+# settings (Settings > Secrets and variables > Actions):
 #   Secrets:   SUPABASE_URL, SUPABASE_SECRET_KEY, BREVO_API_KEY
-#   Variables: MINTFIND_BREVO_SYNC_ENABLED = true, BREVO_LIST_ID = <numeric id>
+#   Variables: MINTFIND_BREVO_SYNC_ENABLED = true
+#              BREVO_LIST_ID (optional; the script defaults to 3, Weekly deals)
 #
-# Leave the flag unset or false until Steven has created the Brevo account,
-# authenticated mintfind.co.uk, made a list, and stored the API key as a
-# secret. The website will still record pending sign-ups in Supabase.
+# Leave the flag unset or false until Publish. Domain, sender, list and
+# API key are already in place. Only confirmed subscribers are copied.
 
 name: Newsletter sync
 
