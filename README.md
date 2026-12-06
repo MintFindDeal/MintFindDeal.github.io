@@ -68,6 +68,28 @@ The database migration `supabase/migrations/20261206133000_discount_codes.sql` w
 
 A tap on a code copies it and opens the shop in a new tab through our tracked link. The share button shares the MintFind codes page, never the shop link.
 
+## Weekly deals email
+
+The home page (just after the shortlist) and the footer include a sign-up box for a weekly "best deals" email. The box is never pre-ticked. A successful sign-up stores the email address, the exact consent wording, the time, and which form was used, as a `pending` row in `public.subscribers`. Confirmation and sending are designed as a later double opt-in step; this repository does not send any email.
+
+- Run `supabase/migrations/20261206120000_subscribers.sql` in the Supabase SQL editor before the form can succeed. Until then, the form fails gracefully and asks the visitor to try later or to write to hello@mintfind.co.uk. Do not run it until Steven has approved going live.
+- Row-level security lets the public anon key insert a pending row only. It cannot read, update or delete the list, and it cannot set a row to confirmed. Tokens are created in the database, not in the browser.
+- A hidden honeypot and a short server-side flood cap (20 new rows in 10 minutes) are there to blunt spam.
+- Rebuild the HTML preview from the current shortlist with `node scripts/build-weekly-email.mjs`. It uses only deals in `assets/shortlist/items.json` whose prices were checked within 7 days, and never invents a deal or a price. Amazon cards are included without a price or an image. Output: `emails/weekly.html`, from `emails/weekly.template.html`. The unsubscribe link in the preview points at the privacy page until a sending service is appointed.
+
+### Provider options (not signed up, for later)
+
+Limits below were checked on 6 December 2026 from the vendors' own help or pricing pages, or (for one paid-tier figure) a recent secondary source. Confirm on the official page before choosing. None of these has been signed up for.
+
+| Provider | Free plan (as checked) | Fits a weekly email? | Notes |
+| --- | --- | --- | --- |
+| [Brevo](https://help.brevo.com/hc/en-us/articles/208580669-What-are-the-limits-of-the-Free-plans) | 300 emails a day, 100,000 contacts, no time limit. "Sent with Brevo" stays on Free. | Yes, for a list of up to 300. A larger list has to be sent over more than one day (Requeue), 300 a day. | Official help page, checked 6 Dec 2026. A common first choice. |
+| [Buttondown](https://buttondown.com/pricing) | Free for the first 100 subscribers. Assumes at most one email a day to the whole list. | Yes, while the list is under 100. | Official pricing page, checked 6 Dec 2026. Simple, newsletter-only. Past 100 it charges a monthly fee (the page asks for your list size). |
+| [Resend](https://resend.com/docs/knowledge-base/account-quotas-and-limits) | Transactional: 100 emails a day and 3,000 a month. Marketing: unlimited emails to up to 1,000 contacts a month. 3 domains. | Yes, as a transactional sender for confirm and unsubscribe mail, or for marketing to up to 1,000 contacts. The 100-a-day cap applies to transactional mail only. | Official docs, checked 6 Dec 2026. Better as the sending API than as a full newsletter tool. |
+| [Mailchimp](https://mailchimp.com/help/about-mailchimp-pricing-plans/) | 250 contacts and 500 sends a month, at most 250 a day. 1 audience, 1 user. Branding stays. | Tight for a weekly email: 500 sends a month covers a weekly send to at most 125 people (4 weeks), or 250 people if you send only twice a month. | Official help page, checked 6 Dec 2026. Fine for a very small start; the send cap is the constraint. |
+
+Steven would still need to approve any sign-up, add the provider's name to the privacy page, and pay the ICO data protection fee if it applies (tier 1 is £52 a year, or £47 by direct debit, from the [ICO fee guide](https://ico.org.uk/fee-guide), checked 6 Dec 2026) before the list is used.
+
 ## Fonts
 
 Cormorant Garamond (wordmark and headings) and Inter (body) are licensed under the SIL Open Font License. See `fonts/OFL-CormorantGaramond.txt` and `fonts/OFL-Inter.txt`.

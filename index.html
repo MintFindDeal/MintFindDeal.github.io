@@ -277,6 +277,38 @@
       <p class="shortlist-foot">Only deals with a recent reference price are listed. If a category has nothing verified, it is left out. Each card opens a deal page, the same way as the app. View deal takes you to the retailer&rsquo;s own listing in a new tab. The Dunelm and Currys deals use ordinary links, not affiliate links. eBay and Amazon deal links, when listed, are affiliate links and are labelled Ad. Always check the price there before you pay. <a href="/how-we-price/">How we price</a>.</p>
     </div>
   </section>
+  <!-- newsletter: weekly deals email sign-up -->
+  <section id="newsletter" class="section newsletter-block" aria-labelledby="newsletter-heading">
+    <div class="wrap newsletter-panel">
+      <div class="newsletter-copy">
+        <p class="eyebrow">Weekly email</p>
+        <h2 id="newsletter-heading">The week&rsquo;s best deals, in one email.</h2>
+        <p>A short list of deals at least 30% off, sent once a week. No fillers, and you can unsubscribe at any time.</p>
+      </div>
+      <div class="newsletter-card">
+        <form id="newsletter-form" class="newsletter-form" method="post" action="#" data-source="home" aria-describedby="newsletter-heading">
+          <input type="hidden" name="source" value="home">
+          <div class="newsletter-pot" aria-hidden="true">
+            <label for="newsletter-company">Company</label>
+            <input id="newsletter-company" name="company" type="text" tabindex="-1" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="newsletter-email"><span>Your email</span></label>
+            <input id="newsletter-email" name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" maxlength="254" required>
+            <p class="newsletter-email-error" id="newsletter-email-error" hidden></p>
+          </div>
+          <div class="newsletter-consent">
+            <input id="newsletter-consent" name="consent" type="checkbox" value="yes" required>
+            <label for="newsletter-consent"><span>Email me the best deals each week. Unsubscribe any time.</span> <a href="/privacy/#newsletter">Privacy policy</a>.</label>
+            <p class="newsletter-consent-error" id="newsletter-consent-error" hidden></p>
+          </div>
+          <button class="primary" type="submit">Subscribe</button>
+          <p class="newsletter-status" role="status"></p>
+        </form>
+        <p class="newsletter-success" role="status" hidden>Thank you. We&rsquo;ve recorded your request. We&rsquo;ll send a short email to confirm before the first weekly send, and you can unsubscribe at any time.</p>
+      </div>
+    </div>
+  </section>
   <section id="categories" class="section section-alt" aria-labelledby="categories-heading">
     <div class="wrap">
       <div class="section-head">
@@ -504,6 +536,7 @@
 <script src="/js/main.js" defer></script>
 <script src="/js/share.js" defer></script>
 <script src="/js/suggest.js" defer></script>
+<script src="/js/newsletter.js" defer></script>
 <script src="/js/deals.js" defer></script>
 </body>
 </html>

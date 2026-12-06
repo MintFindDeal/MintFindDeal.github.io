@@ -1,0 +1,272 @@
+/* MintFind weekly deals email sign-up.
+   Handles the home-page box and injects a matching form into the footer on
+   every page. Submits a pending request to the public subscribers table.
+   No email is sent from this file: confirmation is a later step, once a
+   sending service is appointed.
+
+   The consent wording here must match the checkbox label and the database
+   check constraint, character for character. */
+(function () {
+  "use strict";
+
+  var CONSENT_TEXT = "Email me the best deals each week. Unsubscribe any time.";
+  var SUCCESS = "Thank you. We\u2019ve recorded your request. We\u2019ll send a short email to confirm before the first weekly send, and you can unsubscribe at any time.";
+  var UNAVAILABLE = "The weekly list isn\u2019t taking sign-ups just yet. Please try again later, or write to hello@mintfind.co.uk.";
+  var RATE = "Please wait a moment before trying again.";
+  var EMAIL_ERROR = "Please enter a valid email address.";
+  var CONSENT_ERROR = "Please tick the box if you\u2019d like the weekly email.";
+  var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  var MIN_MS = 1500;
+  var COOLDOWN_MS = 30000;
+
+  function config() {
+    var c = window.MINTFIND_CONFIG || {};
+    var url = String(c.SUPABASE_URL || "").replace(/\/+$/, "");
+    var key = String(c.SUPABASE_ANON_KEY || "");
+    if (!url || !key) return null;
+    return { url: url, key: key };
+  }
+
+  function $(root, sel) { return root.querySelector(sel); }
+
+  function setError(input, message, errorEl) {
+    if (!input) return;
+    if (message) {
+      input.setAttribute("aria-invalid", "true");
+      if (errorEl) {
+        errorEl.hidden = false;
+        errorEl.textContent = message;
+        input.setAttribute("aria-describedby", errorEl.id);
+      }
+    } else {
+      input.removeAttribute("aria-invalid");
+      if (errorEl) {
+        errorEl.hidden = true;
+        errorEl.textContent = "";
+        input.removeAttribute("aria-describedby");
+      }
+    }
+  }
+
+  function setStatus(form, message, kind) {
+    var status = $(form, ".newsletter-status");
+    if (!status) return;
+    status.textContent = message || "";
+    status.classList.toggle("is-ok", kind === "ok");
+    status.classList.toggle("is-error", kind === "error");
+    if (kind === "error") status.setAttribute("role", "alert");
+    else status.setAttribute("role", "status");
+  }
+
+  function validEmail(value) {
+    var email = String(value || "").trim();
+    return email.length <= 254 && EMAIL_RE.test(email);
+  }
+
+  function bind(form) {
+    if (!form || form.getAttribute("data-newsletter-bound") === "1") return;
+    form.setAttribute("data-newsletter-bound", "1");
+    form.setAttribute("novalidate", "");
+    form.dataset.readyAt = String(Date.now());
+
+    var emailInput = $(form, 'input[name="email"]');
+    var consentInput = $(form, 'input[name="consent"]');
+    var emailError = $(form, ".newsletter-email-error");
+    var consentError = $(form, ".newsletter-consent-error");
+    var button = $(form, 'button[type="submit"]');
+    var card = form.closest(".newsletter-card") || form;
+
+    function clearFieldErrors() {
+      setError(emailInput, "", emailError);
+      setError(consentInput, "", consentError);
+    }
+
+    if (emailInput) {
+      emailInput.addEventListener("input", function () {
+        if (emailInput.getAttribute("aria-invalid") === "true" && validEmail(emailInput.value)) {
+          setError(emailInput, "", emailError);
+        }
+      });
+    }
+    if (consentInput) {
+      consentInput.addEventListener("change", function () {
+        if (consentInput.checked) setError(consentInput, "", consentError);
+      });
+    }
+
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      clearFieldErrors();
+      setStatus(form, "", "");
+
+      var email = emailInput ? emailInput.value.trim() : "";
+      var honeypot = $(form, 'input[name="company"]');
+      var sourceInput = $(form, 'input[name="source"]');
+      var source = sourceInput && sourceInput.value === "footer" ? "footer" : "home";
+      var ok = true;
+
+      if (!validEmail(email)) {
+        setError(emailInput, EMAIL_ERROR, emailError);
+        ok = false;
+      }
+      if (!consentInput || !consentInput.checked) {
+        setError(consentInput, CONSENT_ERROR, consentError);
+        ok = false;
+      }
+      if (!ok) {
+        var first = form.querySelector('[aria-invalid="true"]');
+        if (first) first.focus();
+        return;
+      }
+
+      /* Honeypot: pretend it worked, and do not send anything. */
+      if (honeypot && String(honeypot.value || "").trim() !== "") {
+        showSuccess(form, card, button);
+        return;
+      }
+
+      /* Too-fast submit is likely a bot; same success, no request. */
+      var readyAt = Number(form.dataset.readyAt || 0);
+      if (readyAt && Date.now() - readyAt < MIN_MS) {
+        showSuccess(form, card, button);
+        return;
+      }
+
+      var last = 0;
+      try { last = Number(sessionStorage.getItem("mintfind.newsletter.last") || 0); } catch (e) { last = 0; }
+      if (last && Date.now() - last < COOLDOWN_MS) {
+        setStatus(form, RATE, "error");
+        return;
+      }
+
+      var cfg = config();
+      if (!cfg) {
+        setStatus(form, UNAVAILABLE, "error");
+        return;
+      }
+
+      if (button) {
+        button.disabled = true;
+        button.setAttribute("aria-busy", "true");
+      }
+
+      fetch(cfg.url + "/rest/v1/subscribers", {
+        method: "POST",
+        headers: {
+          "apikey": cfg.key,
+          "Authorization": "Bearer " + cfg.key,
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "Prefer": "return=minimal"
+        },
+        body: JSON.stringify({
+          email: email,
+          consent_text: CONSENT_TEXT,
+          source: source
+        })
+      }).then(function (res) {
+        /* 201 = inserted. 409 = this address is already on the list.
+           Both are shown as the same success, so the form does not reveal
+           whether an address is already held. */
+        if (res.ok || res.status === 409) {
+          try { sessionStorage.setItem("mintfind.newsletter.last", String(Date.now())); } catch (e) { /* private mode */ }
+          showSuccess(form, card, button);
+          return;
+        }
+        setStatus(form, res.status === 429 || res.status === 400 ? RATE : UNAVAILABLE, "error");
+        if (button) {
+          button.disabled = false;
+          button.removeAttribute("aria-busy");
+        }
+      }).catch(function () {
+        setStatus(form, UNAVAILABLE, "error");
+        if (button) {
+          button.disabled = false;
+          button.removeAttribute("aria-busy");
+        }
+      });
+    });
+  }
+
+  function showSuccess(form, card, button) {
+    if (card) card.classList.add("is-success");
+    form.hidden = true;
+    var done = (card || form.parentNode) && (card || form.parentNode).querySelector(".newsletter-success");
+    if (done) {
+      done.hidden = false;
+      if (!done.textContent.trim()) done.textContent = SUCCESS;
+      if (typeof done.focus === "function") {
+        done.setAttribute("tabindex", "-1");
+        done.focus();
+      }
+    } else {
+      setStatus(form, SUCCESS, "ok");
+      form.hidden = false;
+    }
+    if (button) {
+      button.disabled = false;
+      button.removeAttribute("aria-busy");
+    }
+  }
+
+  function footerMarkup() {
+    return (
+      '<div class="newsletter-footer-grid">' +
+        '<div class="newsletter-copy">' +
+          '<p class="eyebrow">Weekly email</p>' +
+          '<h2 id="newsletter-footer-heading">The week\u2019s best deals, in one email.</h2>' +
+          '<p>Deals of at least 30% off, sent once a week. You can unsubscribe at any time.</p>' +
+        "</div>" +
+        formMarkup("footer") +
+      "</div>"
+    );
+  }
+
+  function formMarkup(source) {
+    var prefix = source === "footer" ? "newsletter-footer" : "newsletter";
+    var heading = source === "footer" ? "newsletter-footer-heading" : "newsletter-heading";
+    return (
+      '<div class="newsletter-card">' +
+        '<form class="newsletter-form" method="post" action="#" data-source="' + source + '" aria-describedby="' + heading + '">' +
+          '<input type="hidden" name="source" value="' + source + '">' +
+          '<div class="newsletter-pot" aria-hidden="true">' +
+            '<label for="' + prefix + '-company">Company</label>' +
+            '<input id="' + prefix + '-company" name="company" type="text" tabindex="-1" autocomplete="off">' +
+          "</div>" +
+          '<div class="field">' +
+            '<label for="' + prefix + '-email"><span>Your email</span></label>' +
+            '<input id="' + prefix + '-email" name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" maxlength="254" required>' +
+            '<p class="newsletter-email-error" id="' + prefix + '-email-error" hidden></p>' +
+          "</div>" +
+          '<div class="newsletter-consent">' +
+            '<input id="' + prefix + '-consent" name="consent" type="checkbox" value="yes" required>' +
+            '<label for="' + prefix + '-consent">' +
+              '<span>' + CONSENT_TEXT + '</span> ' +
+              '<a href="/privacy/#newsletter">Privacy policy</a>.' +
+            "</label>" +
+            '<p class="newsletter-consent-error" id="' + prefix + '-consent-error" hidden></p>' +
+          "</div>" +
+          '<button class="primary" type="submit">Subscribe</button>' +
+          '<p class="newsletter-status" role="status"></p>' +
+        "</form>" +
+        '<p class="newsletter-success" role="status" hidden>' + SUCCESS + "</p>" +
+      "</div>"
+    );
+  }
+
+  function injectFooter() {
+    if (document.getElementById("newsletter-footer")) return;
+    var footer = document.querySelector(".site-footer .wrap");
+    var base = footer && footer.querySelector(".footer-base");
+    if (!footer || !base) return;
+    var aside = document.createElement("aside");
+    aside.id = "newsletter-footer";
+    aside.className = "newsletter-footer";
+    aside.setAttribute("aria-labelledby", "newsletter-footer-heading");
+    aside.innerHTML = footerMarkup();
+    footer.insertBefore(aside, base);
+  }
+
+  injectFooter();
+  document.querySelectorAll("form.newsletter-form").forEach(bind);
+})();

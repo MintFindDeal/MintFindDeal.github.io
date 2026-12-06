@@ -104,3 +104,11 @@ Hotel, flight and holiday deals use a different floor from product deals.
 - To hide a deal: set `published` to `false`.
 - To copy the hand-kept list in `items.json` into Supabase: run `node scripts/seed-supabase.mjs` and paste the SQL it prints into the Supabase SQL editor. It only uses prices already in `items.json`.
 - Never type an RRP or a "was" price that the shop did not actually charge recently. Used deals must compare with the same model sold new today at a UK shop we can link to (never Amazon or eBay), and be at least 30% cheaper including postage and any eBay Buyer Protection fee.
+
+## Weekly deals email (not sending yet)
+
+The website can record a request for a weekly deals email. No confirmation or weekly email is sent until a sending service is appointed and Steven has approved it. When that happens:
+
+- [ ] Run `supabase/migrations/20261206120000_subscribers.sql` in the Supabase SQL editor (once).
+- [ ] Name the sending company on the privacy page before the first email goes out.
+- [ ] Keep the ICO data protection fee up to date if it applies (see the ICO fee guide). Write the renewal date here: ____
