@@ -21,7 +21,7 @@ const outPath = path.join(ROOT, "emails", "confirm.preview.html");
 const SAMPLE = "00000000-0000-4000-8000-000000000000";
 
 const vars = {
-  preheader: "Please confirm your email, then we\u2019ll send the week\u2019s best deals.",
+  preheader: "Please confirm your email, then we\u2019ll send the best deals on Mondays and Thursdays.",
   logo_url: SITE + "/assets/logo.png",
   confirm_url: SITE + "/confirm/?t=" + SAMPLE,
   unsubscribe_url: SITE + "/unsubscribe/?t=" + SAMPLE,

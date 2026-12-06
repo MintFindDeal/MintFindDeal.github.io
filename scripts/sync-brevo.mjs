@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-/* Copy confirmed weekly-email subscribers from Supabase to a Brevo list.
+/* Copy confirmed deals-email subscribers from Supabase to a Brevo list.
    This is the server-side half of sign-up. The website never sees a Brevo key.
 
    Switched off until all of these are set:
      MINTFIND_BREVO_SYNC_ENABLED=true
      BREVO_API_KEY          (Brevo API key; never commit this)
-     BREVO_LIST_ID          (optional; defaults to 3, the Weekly deals list)
+     BREVO_LIST_ID          (optional; defaults to 3; the list is still named Weekly deals)
      SUPABASE_URL
      SUPABASE_SECRET_KEY    (the secret or service_role key, never the anon key)
 
@@ -15,7 +15,12 @@
 
    Only rows with status = confirmed and no brevo_synced_at are sent.
    Pending rows stay in Supabase until the subscriber has confirmed
-   (double opt-in). This script does not send the weekly email itself.
+   (double opt-in). This script does not send the deals email itself.
+
+   Optional category picks are copied to the CATEGORIES contact attribute
+   (multiple-choice, slug values) when the array is not empty. An empty
+   array means all deals, and the attribute is omitted. Create that
+   attribute in Brevo before the first sync of someone who ticked boxes.
 */
 
 import process from "node:process";
@@ -34,13 +39,35 @@ function fail(message) {
 }
 
 if (!ENABLED) {
-  console.log("Brevo sync is off. Nothing was sent. To switch it on later, set MINTFIND_BREVO_SYNC_ENABLED=true and provide BREVO_API_KEY, SUPABASE_URL and SUPABASE_SECRET_KEY. BREVO_LIST_ID defaults to 3 (Weekly deals) if unset. Do not put the Brevo key in the website or in this repository.");
+  console.log("Brevo sync is off. Nothing was sent. To switch it on later, set MINTFIND_BREVO_SYNC_ENABLED=true and provide BREVO_API_KEY, SUPABASE_URL and SUPABASE_SECRET_KEY. BREVO_LIST_ID defaults to 3 (the list is still named Weekly deals) if unset. Do not put the Brevo key in the website or in this repository.");
   process.exit(0);
 }
 
 if (!API_KEY) fail("BREVO_API_KEY is missing. Add it as a GitHub or Supabase secret, not in a file.");
-if (!Number.isInteger(LIST_ID) || LIST_ID <= 0) fail("BREVO_LIST_ID must be the numeric id of the weekly-deals list in Brevo.");
+if (!Number.isInteger(LIST_ID) || LIST_ID <= 0) fail("BREVO_LIST_ID must be the numeric id of the deals-email list in Brevo.");
 if (!SUPABASE_URL || !SUPABASE_SECRET) fail("SUPABASE_URL and SUPABASE_SECRET_KEY are required.");
+
+
+const KNOWN_CATEGORIES = [
+  "clothing", "home", "electricals", "jewellery", "outdoor",
+  "travel", "sports", "beauty", "office"
+];
+
+
+function contactAttributes(row) {
+  const attributes = {
+    SIGNUP_SOURCE: row.source || "",
+    CONSENT_AT: row.consent_at || ""
+  };
+  const categories = categoriesAttr(row);
+  if (categories.length) attributes.CATEGORIES = categories;
+  return attributes;
+}
+
+function categoriesAttr(row) {
+  const raw = Array.isArray(row && row.categories) ? row.categories : [];
+  return KNOWN_CATEGORIES.filter((slug) => raw.indexOf(slug) !== -1);
+}
 
 async function supabase(path, options) {
   const res = await fetch(SUPABASE_URL + "/rest/v1/" + path, {
@@ -85,7 +112,7 @@ async function brevo(method, path, body) {
 }
 
 const rows = await supabase(
-  "subscribers?status=eq.confirmed&brevo_synced_at=is.null&select=id,email,source,consent_at&order=consent_at.asc&limit=100"
+  "subscribers?status=eq.confirmed&brevo_synced_at=is.null&select=id,email,source,consent_at,categories&order=consent_at.asc&limit=100"
 );
 
 if (!Array.isArray(rows) || !rows.length) {
@@ -107,10 +134,7 @@ for (const row of rows) {
       email: row.email,
       listIds: [LIST_ID],
       updateEnabled: true,
-      attributes: {
-        SIGNUP_SOURCE: row.source || "",
-        CONSENT_AT: row.consent_at || ""
-      }
+      attributes: contactAttributes(row)
     });
     /* Brevo returns { id } on create, or a smaller payload on update. */
     const brevoId = created && created.id != null ? String(created.id) : null;

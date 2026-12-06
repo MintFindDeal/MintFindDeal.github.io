@@ -1,4 +1,4 @@
-# Copy confirmed weekly-email subscribers to Brevo list 3 (Weekly deals).
+# Copy confirmed deals-email subscribers to Brevo list 3 (still named Weekly deals).
 # Runs on GitHub's computers, not in the browser, and never puts a
 # Brevo key in the website.
 #

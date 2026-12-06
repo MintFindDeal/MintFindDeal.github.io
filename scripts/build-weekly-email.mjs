@@ -1,11 +1,14 @@
 #!/usr/bin/env node
 /* Fill emails/weekly.html from real shortlist deals that were checked
-   within the last 7 days. It never invents a deal, a price or a date.
+   within the last 7 days. The filename is kept; the campaign is sent
+   on Mondays and Thursdays. It never invents a deal, a price or a date.
+   Deals are grouped by category, and deal links carry UTM tags.
 
    Usage (from the repository root):
      node scripts/build-weekly-email.mjs
      node scripts/build-weekly-email.mjs --json path/to/items.json
      node scripts/build-weekly-email.mjs --limit 6 --out emails/weekly.html
+     node scripts/build-weekly-email.mjs --category office
 
    Deals come from assets/shortlist/items.json unless --json is given.
    Amazon cards are included without a price or an image. If fewer than
@@ -37,11 +40,13 @@ const itemsPath = path.resolve(arg("--json", path.join(ROOT, "assets", "shortlis
 const templatePath = path.resolve(arg("--template", path.join(ROOT, "emails", "weekly.template.html")));
 const outPath = path.resolve(arg("--out", path.join(ROOT, "emails", "weekly.html")));
 const limit = Math.max(1, Number(arg("--limit", "6")) || 6);
+const categoryFilter = String(arg("--category", "") || "").trim().toLowerCase();
+
 
 function parseDay(value) {
   if (value == null || value === "") return null;
   const s = String(value).trim();
-  const iso = s.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
+  const iso = s.match(/\b(\d{4})-(\d{2})-(\d{2})(?:[T\s]|$|\b)/);
   if (iso) {
     const y = Number(iso[1]), m = Number(iso[2]) - 1, d = Number(iso[3]);
     const dt = new Date(y, m, d);
@@ -101,6 +106,45 @@ function escapeHtml(value) {
     .replace(/"/g, "&quot;");
 }
 
+
+const CATEGORY_ORDER = [
+  ["clothing", "Clothing & Shoes"],
+  ["home", "Home & Furniture"],
+  ["electricals", "Electricals"],
+  ["jewellery", "Jewellery & Watches"],
+  ["outdoor", "Outdoor & Camping"],
+  ["travel", "Travel & Holiday"],
+  ["sports", "Sports & Fitness"],
+  ["beauty", "Beauty & Hair"],
+  ["office", "Office"]
+];
+const LABEL_TO_KEY = Object.fromEntries(CATEGORY_ORDER.map(([key, label]) => [label.toLowerCase(), key]));
+const KEY_TO_LABEL = Object.fromEntries(CATEGORY_ORDER);
+
+function categoryKey(deal) {
+  const raw = String((deal && (deal.category_key || deal.category)) || "").trim();
+  if (!raw) return "";
+  const lower = raw.toLowerCase();
+  if (KEY_TO_LABEL[lower]) return lower;
+  return LABEL_TO_KEY[lower] || "";
+}
+
+function campaignStamp(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return y + "-" + m + "-" + d;
+}
+
+function withUtm(url, campaign, content) {
+  const u = new URL(url, SITE);
+  u.searchParams.set("utm_source", "newsletter");
+  u.searchParams.set("utm_medium", "email");
+  u.searchParams.set("utm_campaign", campaign);
+  u.searchParams.set("utm_content", content);
+  return u.toString();
+}
+
 function absoluteUrl(value) {
   if (!value) return "";
   const s = String(value);
@@ -121,11 +165,11 @@ function checkedLabel(deal, date, amazon) {
   return day ? "Price checked " + day : "Price checked recently";
 }
 
-function cardHtml(deal) {
+function cardHtml(deal, href) {
   const amazon = isAmazon(deal);
   const title = escapeHtml(deal.title || "Deal");
   const retailer = escapeHtml(deal.retailer || "");
-  const href = escapeHtml(dealPage(deal));
+  href = escapeHtml(href || dealPage(deal));
   const date = parseDay(deal.checked_at || deal.checked);
   const image = !amazon && deal.image ? absoluteUrl(deal.image) : "";
   const price = amazon ? null : money(deal.now_price_gbp);
@@ -184,18 +228,64 @@ if (!Array.isArray(items)) {
 const now = new Date();
 const fresh = items.filter((deal) => {
   const date = parseDay(deal.checked_at || deal.checked);
-  return isFreshCheck(date, now);
+  if (!isFreshCheck(date, now)) return false;
+  if (!categoryFilter) return true;
+  return categoryKey(deal) === categoryFilter;
 });
 const chosen = fresh.slice(0, limit);
 
-const dealsHtml = chosen.length ? chosen.map(cardHtml).join("\n              ") : emptyHtml();
-const weekLabel = "Week of " + formatDay(now);
+const campaign = campaignStamp(now);
+
+function groupedDealsHtml(deals) {
+  if (!deals.length) return emptyHtml();
+  const buckets = {};
+  const other = [];
+  deals.forEach((deal) => {
+    const key = categoryKey(deal);
+    if (key) {
+      if (!buckets[key]) buckets[key] = [];
+      buckets[key].push(deal);
+    } else {
+      other.push(deal);
+    }
+  });
+  const sections = [];
+  CATEGORY_ORDER.forEach(([key, label]) => {
+    const rows = buckets[key];
+    if (!rows || !rows.length) return;
+    const heading = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:8px 0 4px;">
+                <tr>
+                  <td style="padding:8px 0 12px;">
+                    <p class="gold" style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:11px;letter-spacing:0.22em;text-transform:uppercase;color:#C4A574;">${escapeHtml(label)}</p>
+                  </td>
+                </tr>
+              </table>`;
+    const cards = rows.map((deal) => cardHtml(deal, withUtm(dealPage(deal), campaign, key))).join("\n              ");
+    sections.push(heading + "\n              " + cards);
+  });
+  if (other.length) {
+    const heading = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:8px 0 4px;">
+                <tr>
+                  <td style="padding:8px 0 12px;">
+                    <p class="gold" style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:11px;letter-spacing:0.22em;text-transform:uppercase;color:#C4A574;">Other deals</p>
+                  </td>
+                </tr>
+              </table>`;
+    const cards = other.map((deal) => cardHtml(deal, withUtm(dealPage(deal), campaign, "other"))).join("\n              ");
+    sections.push(heading + "\n              " + cards);
+  }
+  return sections.join("\n              ");
+}
+
+const weekday = now.toLocaleDateString("en-GB", { weekday: "long" });
+const weekLabel = weekday + " " + formatDay(now);
 const intro = chosen.length
-  ? "Here are this week\u2019s shortlisted deals, each at least 30% off. Prices can change, so check at the retailer before you pay."
-  : "We only send deals whose prices have been checked in the last 7 days. There are none to show this week, so this email has no made-up listings.";
+  ? "Here are the latest shortlisted deals, each at least 30% off. Prices can change, so check at the retailer before you pay."
+  : "We only send deals whose prices have been checked in the last 7 days. There are none to show today, so this email has no made-up listings.";
 const preheader = chosen.length
-  ? "This week\u2019s shortlisted deals, each at least 30% off."
-  : "No fresh deals to show this week. We do not invent listings to fill a gap.";
+  ? "The latest shortlisted deals, each at least 30% off."
+  : "No fresh deals to show today. We do not invent listings to fill a gap.";
+const dealsHtml = groupedDealsHtml(chosen);
 
 let html = readFileSync(templatePath, "utf8");
 const vars = {
@@ -203,7 +293,7 @@ const vars = {
   week_label: weekLabel,
   intro,
   deals: dealsHtml,
-  see_all_url: SITE + "/deals/",
+  see_all_url: escapeHtml(withUtm(SITE + "/deals/", campaign, "all")),
   unsubscribe_url: CONSENT_UNSUB,
   privacy_url: SITE + "/privacy/#newsletter",
   logo_url: SITE + "/assets/logo.png"

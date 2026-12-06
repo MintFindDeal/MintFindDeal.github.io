@@ -1,4 +1,4 @@
-/* Send the weekly-email confirmation message through Brevo.
+/* Send the deals-email confirmation message through Brevo.
    Invoked by a Supabase database webhook on insert into public.subscribers.
    The browser never holds the Brevo key.
 
@@ -33,7 +33,7 @@ function fill(template: string, row: { confirm_token: string; unsubscribe_token:
   const confirmUrl = SITE + "/confirm/?t=" + row.confirm_token;
   const unsubUrl = SITE + "/unsubscribe/?t=" + row.unsubscribe_token;
   const vars: Record<string, string> = {
-    preheader: "Please confirm your email, then we’ll send the week’s best deals.",
+    preheader: "Please confirm your email, then we’ll send the best deals on Mondays and Thursdays.",
     logo_url: SITE + "/assets/logo.png",
     confirm_url: confirmUrl,
     unsubscribe_url: unsubUrl,
@@ -44,7 +44,7 @@ function fill(template: string, row: { confirm_token: string; unsubscribe_token:
   const text = [
     "Please confirm your email.",
     "",
-    "You asked for a weekly round-up of the best deals, each at least 30% off. Open this link to confirm. We won't send the weekly email until you do:",
+    "You asked for a short list of the best deals, each at least 30% off, on Mondays and Thursdays. Open this link to confirm. We won't send those emails until you do:",
     confirmUrl,
     "",
     "If you didn't ask for this, you can ignore this message, or unsubscribe:",
@@ -100,7 +100,7 @@ Deno.serve(async (req) => {
     body: JSON.stringify({
       sender: { name: "MintFind", email: "hello@mintfind.co.uk" },
       to: [{ email: String(row.email) }],
-      subject: "Confirm your weekly deals email",
+      subject: "Confirm your deals email",
       htmlContent: rendered.html,
       textContent: rendered.text
     })

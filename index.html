@@ -277,13 +277,13 @@
       <p class="shortlist-foot">Only deals with a recent reference price are listed. If a category has nothing verified, it is left out. Each card opens a deal page, the same way as the app. View deal takes you to the retailer&rsquo;s own listing in a new tab. The Dunelm and Currys deals use ordinary links, not affiliate links. eBay and Amazon deal links, when listed, are affiliate links and are labelled Ad. Always check the price there before you pay. <a href="/how-we-price/">How we price</a>.</p>
     </div>
   </section>
-  <!-- newsletter: weekly deals email sign-up -->
+  <!-- newsletter: deals email sign-up, Mondays and Thursdays -->
   <section id="newsletter" class="section newsletter-block" aria-labelledby="newsletter-heading">
     <div class="wrap newsletter-panel">
       <div class="newsletter-copy">
-        <p class="eyebrow">Weekly email</p>
-        <h2 id="newsletter-heading">The week&rsquo;s best deals, in one email.</h2>
-        <p>A short list of deals at least 30% off, sent once a week. No fillers, and you can unsubscribe at any time.</p>
+        <p class="eyebrow">Deals email</p>
+        <h2 id="newsletter-heading">The best deals, twice a week.</h2>
+        <p>A short list of deals at least 30% off, sent on Mondays and Thursdays. No fillers, and you can unsubscribe at any time.</p>
       </div>
       <div class="newsletter-card">
         <form id="newsletter-form" class="newsletter-form" method="post" action="#" data-source="home" aria-describedby="newsletter-heading">
@@ -297,15 +297,33 @@
             <input id="newsletter-email" name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" maxlength="254" required>
             <p class="newsletter-email-error" id="newsletter-email-error" hidden></p>
           </div>
+          <details class="newsletter-cats">
+            <summary>Choose categories <span class="newsletter-cats-optional">(optional)</span></summary>
+            <fieldset class="newsletter-cats-fieldset">
+              <legend class="visually-hidden">Categories to include in the email</legend>
+              <p class="newsletter-cats-hint" id="newsletter-cats-hint">Leave these unticked to get all deals.</p>
+              <ul class="newsletter-cats-list">
+              <li><label for="newsletter-cat-clothing"><input id="newsletter-cat-clothing" type="checkbox" name="categories" value="clothing"><span>Clothing &amp; Shoes</span></label></li>
+              <li><label for="newsletter-cat-home"><input id="newsletter-cat-home" type="checkbox" name="categories" value="home"><span>Home &amp; Furniture</span></label></li>
+              <li><label for="newsletter-cat-electricals"><input id="newsletter-cat-electricals" type="checkbox" name="categories" value="electricals"><span>Electricals</span></label></li>
+              <li><label for="newsletter-cat-jewellery"><input id="newsletter-cat-jewellery" type="checkbox" name="categories" value="jewellery"><span>Jewellery &amp; Watches</span></label></li>
+              <li><label for="newsletter-cat-outdoor"><input id="newsletter-cat-outdoor" type="checkbox" name="categories" value="outdoor"><span>Outdoor &amp; Camping</span></label></li>
+              <li><label for="newsletter-cat-travel"><input id="newsletter-cat-travel" type="checkbox" name="categories" value="travel"><span>Travel &amp; Holiday</span></label></li>
+              <li><label for="newsletter-cat-sports"><input id="newsletter-cat-sports" type="checkbox" name="categories" value="sports"><span>Sports &amp; Fitness</span></label></li>
+              <li><label for="newsletter-cat-beauty"><input id="newsletter-cat-beauty" type="checkbox" name="categories" value="beauty"><span>Beauty &amp; Hair</span></label></li>
+              <li><label for="newsletter-cat-office"><input id="newsletter-cat-office" type="checkbox" name="categories" value="office"><span>Office</span></label></li>
+              </ul>
+            </fieldset>
+          </details>
           <div class="newsletter-consent">
             <input id="newsletter-consent" name="consent" type="checkbox" value="yes" required>
-            <label for="newsletter-consent"><span>Email me the best deals each week. Unsubscribe any time.</span> <a href="/privacy/#newsletter">Privacy policy</a>.</label>
+            <label for="newsletter-consent"><span>Email me the best deals twice a week, on Mondays and Thursdays. Unsubscribe any time.</span> <a href="/privacy/#newsletter">Privacy policy</a>.</label>
             <p class="newsletter-consent-error" id="newsletter-consent-error" hidden></p>
           </div>
           <button class="primary" type="submit">Subscribe</button>
           <p class="newsletter-status" role="status"></p>
         </form>
-        <p class="newsletter-success" role="status" hidden>Thank you. We&rsquo;ve recorded your request. We&rsquo;ll send a short email to confirm before the first weekly send, and you can unsubscribe at any time.</p>
+        <p class="newsletter-success" role="status" hidden>Thank you. We&rsquo;ve recorded your request. We&rsquo;ll send a short email to confirm before the first send, and you can unsubscribe at any time.</p>
       </div>
     </div>
   </section>

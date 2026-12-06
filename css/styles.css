@@ -946,7 +946,7 @@ body.codes-drawer-lock { overflow: hidden; }
   .codes-shop-q { font-size: 16px; }
 }
 
-/* ---------- Weekly deals email sign-up (newsletter branch) ---------- */
+/* ---------- Deals email sign-up (Mondays and Thursdays) ---------- */
 .newsletter-block {
   padding: 84px 0;
   border-top: 1px solid var(--hair);
@@ -1109,3 +1109,74 @@ body.codes-drawer-lock { overflow: hidden; }
   .newsletter-infeed-card { padding: 24px 18px 20px; }
   .newsletter-infeed-card .newsletter-form .primary { width: 100%; }
 }
+
+.newsletter-cats { margin: 0 0 18px; }
+.newsletter-cats summary {
+  cursor: pointer;
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--ink);
+  font-size: 0.95rem;
+  letter-spacing: 0;
+  text-transform: none;
+  font-weight: 500;
+}
+.newsletter-cats summary::-webkit-details-marker { display: none; }
+.newsletter-cats summary::before {
+  content: "";
+  width: 0.45em;
+  height: 0.45em;
+  border-right: 1.5px solid var(--gold);
+  border-bottom: 1.5px solid var(--gold);
+  transform: rotate(-45deg);
+  transition: transform .15s ease;
+  flex: none;
+}
+.newsletter-cats[open] summary::before { transform: rotate(45deg); }
+.newsletter-cats-optional { color: var(--muted); font-weight: 400; }
+.newsletter-cats-fieldset { border: 0; margin: 0; padding: 0; }
+.newsletter-cats-hint { margin: 4px 0 12px; color: var(--ink-soft); font-size: 0.88rem; max-width: 42ch; }
+.newsletter-cats-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.newsletter-cats-list label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  min-height: 44px;
+  padding: 0 12px 0 10px;
+  border: 1px solid var(--hair);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 0.88rem;
+  letter-spacing: 0;
+  text-transform: none;
+  font-weight: 400;
+  cursor: pointer;
+}
+.newsletter-cats-list label:hover { border-color: var(--gold); }
+.newsletter-cats-list label:has(input:checked) {
+  border-color: var(--gold);
+  background: var(--wash);
+}
+.newsletter-cats-list input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--gold);
+  flex: none;
+  cursor: pointer;
+}
+.newsletter-cats summary:focus { outline: none; }
+.newsletter-cats summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+.newsletter-cats-list label:focus-within { outline: 2px solid var(--gold); outline-offset: 2px; }
+.newsletter-infeed-card .newsletter-cats { margin: 0 0 16px; }

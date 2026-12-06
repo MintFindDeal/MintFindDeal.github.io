@@ -106,13 +106,20 @@ Hotel, flight and holiday deals use a different floor from product deals.
 - To copy the hand-kept list in `items.json` into Supabase: run `node scripts/seed-supabase.mjs` and paste the SQL it prints into the Supabase SQL editor. It only uses prices already in `items.json`.
 - Never type an RRP or a "was" price that the shop did not actually charge recently. Used deals must compare with the same model sold new today at a UK shop we can link to (never Amazon or eBay), and be at least 30% cheaper including postage and any eBay Buyer Protection fee.
 
-## Weekly deals email
+## Deals email
 
-The website can record a request for the weekly deals email (home page, footer, and an in-feed card in deal lists). Those requests are stored in the Supabase `subscribers` table as `pending`. We send our own confirmation email (double opt-in) from GitHub Actions, and only then copy the person to Brevo's "Weekly deals" list (id 3). The weekly campaign itself is still sent by hand in Brevo from `emails/weekly.html`.
+The website can record a request for the deals email, sent on Mondays and Thursdays (home page, footer, and an in-feed card in deal lists). Those requests are stored in the Supabase `subscribers` table as `pending`. Sign-up can include optional category picks; an empty list means all deals. We send our own confirmation email (double opt-in) from GitHub Actions, and only then copy the person to Brevo's "Weekly deals" list (id 3). Do not rename or recreate that list in this change; you can rename "Weekly deals" in the Brevo dashboard later if you like, as long as the id stays 3. The campaign itself is still sent by hand in Brevo from `emails/weekly.html` (filename kept). Workflow schedules are unchanged.
 
 Steven has chosen **Brevo** as the sending service. The account, domain, sender and list are in place: `mintfind.co.uk` is authenticated (DKIM `brevo1` / `brevo2`, DMARC `p=none`, branded links `em.mintfind.co.uk`), the sender is `hello@mintfind.co.uk` ("MintFind"), and the contact list "Weekly deals" has id 3. The script defaults `BREVO_LIST_ID` to 3; you can also set that as a GitHub Actions variable, but it is not a secret.
 
-The two migrations were applied to the live database on 6 December 2026: `subscribers` then `subscriber_confirm`. The form can record a request once this branch is on the live site.
+The first two migrations were applied to the live database on 6 December 2026: `subscribers` then `subscriber_confirm`. Two further migrations are in this branch and must be applied on Publish, in this order, before or with the site push (not before, and not after the site is live on its own):
+
+1. `supabase/migrations/20261206164000_subscriber_consent_twice_a_week.sql` — allows the new consent wording ("Email me the best deals twice a week, on Mondays and Thursdays. Unsubscribe any time.") as well as the older weekly wording already stored for existing subscribers.
+2. `supabase/migrations/20261206164100_subscriber_categories.sql` — adds `categories text[]` (default `{}`), checks values against the nine slugs, and grants anon insert on that column only.
+
+New sign-ups will fail if the site goes live before those migrations. Do not apply them until Publish.
+
+Brevo's Free plan allows 300 emails a day (checked 6 December 2026). Each campaign send therefore reaches at most about 300 people, and confirmation emails count towards the same cap. Past about 250 subscribers you will need a paid plan or to split a send.
 
 The Brevo API key must never be put in the website, in this file, in a chat or in a screenshot. It lives only as the GitHub Actions secret `BREVO_API_KEY`. There is no Supabase access-token secret in this repository, so confirmation emails are sent by `.github/workflows/newsletter-confirm.yml` (every 10 minutes, and after a push to `main`). `.github/workflows/newsletter-sync.yml` then copies only confirmed subscribers to list 3 (every 30 minutes). Both are switched on in those workflow files. Sending is on only after this branch is pushed to `main`.
 
@@ -125,14 +132,15 @@ An Edge Function draft remains in `supabase/functions/send-confirm-email`, but i
 The new API key (Contacts, Email campaigns, and Transactional emails) is already in the GitHub secret, and the old key has been deleted.
 
 1. In your Brevo profile or company settings, keep your own postal address for the legal footer of emails you send through Brevo. We will not put an address in the website or in our templates.
-2. **Add Brevo to the existing SPF record.** `mintfind.co.uk` already has a single SPF TXT (`v=spf1 include:_spf.mx.cloudflare.net ~all`). Do not add a second SPF record. Edit that one record to:
+2. **Create a contact attribute in Brevo before the first sync of someone who ticked categories.** In Contacts > Settings > Contact attributes (or Settings > Contact attributes), add a **Multiple-choice** attribute named exactly `CATEGORIES` (uppercase). The choices must be these slugs, one per option: `clothing`, `home`, `electricals`, `jewellery`, `outdoor`, `travel`, `sports`, `beauty`, `office`. Do not use the on-site labels as the option values. The sync script sends an array of those slugs when the subscriber ticked at least one category, and omits the attribute when they left the boxes unticked (all deals). Existing contacts without picks can still sync if the attribute exists or if it is omitted.
+3. **Add Brevo to the existing SPF record.** `mintfind.co.uk` already has a single SPF TXT (`v=spf1 include:_spf.mx.cloudflare.net ~all`). Do not add a second SPF record. Edit that one record to:
 
    `v=spf1 include:_spf.mx.cloudflare.net include:spf.brevo.com ~all`
 
    DKIM and DMARC (`p=none`) are already in place, so mail can still authenticate on DKIM until SPF is updated, but including Brevo in the one SPF record is the right setup.
-3. After this branch is pushed to `main`, do the post-push test in the release notes: a test sign-up with mintfinddeals@gmail.com, then clean it up.
+4. After this branch is pushed to `main`, do the post-push test in the release notes: a test sign-up with mintfinddeals@gmail.com, then clean it up. Apply the two new migrations first (or in the same Publish step, migrations before the site).
 
-You do not need to create a double opt-in template, a confirmation landing page, a new list, or any GitHub variable to turn sending on.
+You do not need to create a double opt-in template, a confirmation landing page, a new list, or any GitHub variable to turn sending on. You can rename the existing "Weekly deals" list in Brevo if you like; keep list id 3.
 
 ### How sending works, once `main` has this branch
 
@@ -146,11 +154,13 @@ You do not need to create a double opt-in template, a confirmation landing page,
 - [x] Brevo account created (Free plan is enough to start).
 - [x] `mintfind.co.uk` authenticated in Brevo (DKIM `brevo1` / `brevo2`, DMARC `p=none`, branded links `em.mintfind.co.uk`).
 - [x] Sender `hello@mintfind.co.uk` ("MintFind") is ready.
-- [x] Contact list "Weekly deals" created (id 3). The sync script defaults to 3.
+- [x] Contact list "Weekly deals" created (id 3). The sync script defaults to 3. The list is not renamed in this change.
 - [x] `BREVO_API_KEY` stored as a GitHub secret, with Contacts, Email campaigns and Transactional emails. The old key has been deleted.
 - [x] Subscriber migrations applied to the live database on 6 December 2026 (`subscribers`, then `subscriber_confirm`).
-- [x] Confirmation sending and confirmed-only list sync switched on in the GitHub workflow files (they start after the push to `main`).
+- [x] Confirmation sending and confirmed-only list sync switched on in the GitHub workflow files (they start after the push to `main`). Schedules are unchanged.
+- [ ] On Publish, apply `20261206164000_subscriber_consent_twice_a_week.sql` then `20261206164100_subscriber_categories.sql` to production, before or with the site push.
+- [ ] Create the Brevo multiple-choice contact attribute `CATEGORIES` with the nine slugs listed above.
 - [ ] Your postal address is in your Brevo profile for the legal footer, not on the site.
 - [ ] Add `include:spf.brevo.com` to the existing single SPF TXT (do not create a second SPF record).
-- [ ] Privacy page already names Brevo. Re-check it before the first weekly campaign goes out.
+- [ ] Privacy page already names Brevo and the category picks. Re-check it before the first Monday or Thursday campaign goes out.
 - [ ] Keep the ICO data protection fee up to date if it applies (tier 1 is £52 a year, or £47 by direct debit — see the [ICO fee guide](https://ico.org.uk/fee-guide)). Write the renewal date here: ____

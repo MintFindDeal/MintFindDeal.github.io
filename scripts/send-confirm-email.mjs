@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Send confirmation emails for pending weekly-email sign-ups, through
+/* Send confirmation emails for pending deals-email sign-ups, through
    Brevo's transactional API. This runs only on a trusted machine
    (Supabase Edge Function or, as a backup, GitHub Actions). The website
    never sees the Brevo key.
@@ -51,7 +51,7 @@ function fillTemplate(row) {
   const confirmUrl = SITE + "/confirm/?t=" + row.confirm_token;
   const unsubUrl = SITE + "/unsubscribe/?t=" + row.unsubscribe_token;
   const vars = {
-    preheader: "Please confirm your email, then we\u2019ll send the week\u2019s best deals.",
+    preheader: "Please confirm your email, then we\u2019ll send the best deals on Mondays and Thursdays.",
     logo_url: SITE + "/assets/logo.png",
     confirm_url: confirmUrl,
     unsubscribe_url: unsubUrl,
@@ -62,7 +62,7 @@ function fillTemplate(row) {
   const text = [
     "Please confirm your email.",
     "",
-    "You asked for a weekly round-up of the best deals, each at least 30% off. Open this link to confirm. We won't send the weekly email until you do:",
+    "You asked for a short list of the best deals, each at least 30% off, on Mondays and Thursdays. Open this link to confirm. We won't send those emails until you do:",
     confirmUrl,
     "",
     "If you didn't ask for this, you can ignore this message, or unsubscribe:",
@@ -105,7 +105,7 @@ async function sendBrevo(row, rendered) {
     body: JSON.stringify({
       sender: { name: "MintFind", email: "hello@mintfind.co.uk" },
       to: [{ email: row.email }],
-      subject: "Confirm your weekly deals email",
+      subject: "Confirm your deals email",
       htmlContent: rendered.html,
       textContent: rendered.text
     })

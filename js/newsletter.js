@@ -1,4 +1,4 @@
-/* MintFind weekly deals email sign-up.
+/* MintFind deals email sign-up (Mondays and Thursdays).
    Handles the home-page box, a dismissible in-feed card in deal lists, and
    the footer form on every page. Submits a pending request to the public
    subscribers table only. No email is sent from this file, and no Brevo
@@ -10,12 +10,12 @@
 (function () {
   "use strict";
 
-  var CONSENT_TEXT = "Email me the best deals each week. Unsubscribe any time.";
-  var SUCCESS = "Thank you. We\u2019ve recorded your request. We\u2019ll send a short email to confirm before the first weekly send, and you can unsubscribe at any time.";
-  var UNAVAILABLE = "The weekly list isn\u2019t taking sign-ups just yet. Please try again later, or write to hello@mintfind.co.uk.";
+  var CONSENT_TEXT = "Email me the best deals twice a week, on Mondays and Thursdays. Unsubscribe any time.";
+  var SUCCESS = "Thank you. We\u2019ve recorded your request. We\u2019ll send a short email to confirm before the first send, and you can unsubscribe at any time.";
+  var UNAVAILABLE = "The deals email isn\u2019t taking sign-ups just yet. Please try again later, or write to hello@mintfind.co.uk.";
   var RATE = "Please wait a moment before trying again.";
   var EMAIL_ERROR = "Please enter a valid email address.";
-  var CONSENT_ERROR = "Please tick the box if you\u2019d like the weekly email.";
+  var CONSENT_ERROR = "Please tick the box if you\u2019d like the deals email.";
   var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   var MIN_MS = 1500;
   var COOLDOWN_MS = 30000;
@@ -23,6 +23,17 @@
   var INFEED_AFTER = 6;
   var PREFIX = { home: "newsletter", footer: "newsletter-footer", infeed: "newsletter-infeed" };
   var HEADING_ID = { home: "newsletter-heading", footer: "newsletter-footer-heading", infeed: "newsletter-infeed-heading" };
+  var CATEGORIES = [
+    ["clothing", "Clothing & Shoes"],
+    ["home", "Home & Furniture"],
+    ["electricals", "Electricals"],
+    ["jewellery", "Jewellery & Watches"],
+    ["outdoor", "Outdoor & Camping"],
+    ["travel", "Travel & Holiday"],
+    ["sports", "Sports & Fitness"],
+    ["beauty", "Beauty & Hair"],
+    ["office", "Office"]
+  ];
 
   function config() {
     var c = window.MINTFIND_CONFIG || {};
@@ -66,6 +77,41 @@
   function validEmail(value) {
     var email = String(value || "").trim();
     return email.length <= 254 && EMAIL_RE.test(email);
+  }
+
+  function selectedCategories(form) {
+    var boxes = form.querySelectorAll('input[name="categories"]:checked');
+    var allowed = {};
+    var i;
+    for (i = 0; i < CATEGORIES.length; i++) allowed[CATEGORIES[i][0]] = true;
+    var out = [];
+    for (i = 0; i < boxes.length; i++) {
+      var value = boxes[i].value;
+      if (allowed[value] && out.indexOf(value) === -1) out.push(value);
+    }
+    return out;
+  }
+
+  function categoriesMarkup(prefix) {
+    var hintId = prefix + "-cats-hint";
+    var chips = "";
+    var i;
+    for (i = 0; i < CATEGORIES.length; i++) {
+      var key = CATEGORIES[i][0];
+      var label = CATEGORIES[i][1];
+      var id = prefix + "-cat-" + key;
+      chips += '<li><label for="' + id + '"><input id="' + id + '" type="checkbox" name="categories" value="' + key + '"><span>' + label + "</span></label></li>";
+    }
+    return (
+      '<details class="newsletter-cats">' +
+        '<summary>Choose categories <span class="newsletter-cats-optional">(optional)</span></summary>' +
+        '<fieldset class="newsletter-cats-fieldset">' +
+          '<legend class="visually-hidden">Categories to include in the email</legend>' +
+          '<p class="newsletter-cats-hint" id="' + hintId + '">Leave these unticked to get all deals.</p>' +
+          '<ul class="newsletter-cats-list">' + chips + "</ul>" +
+        "</fieldset>" +
+      "</details>"
+    );
   }
 
   function bind(form) {
@@ -168,7 +214,8 @@
         body: JSON.stringify({
           email: email,
           consent_text: CONSENT_TEXT,
-          source: source
+          source: source,
+          categories: selectedCategories(form)
         })
       }).then(function (res) {
         /* 201 = inserted. 409 = this address is already on the list.
@@ -228,9 +275,9 @@
     return (
       '<div class="newsletter-footer-grid">' +
         '<div class="newsletter-copy">' +
-          '<p class="eyebrow">Weekly email</p>' +
-          '<h2 id="newsletter-footer-heading">The week\u2019s best deals, in one email.</h2>' +
-          '<p>Deals of at least 30% off, sent once a week. You can unsubscribe at any time.</p>' +
+          '<p class="eyebrow">Deals email</p>' +
+          '<h2 id="newsletter-footer-heading">The best deals, twice a week.</h2>' +
+          '<p>Deals of at least 30% off, sent on Mondays and Thursdays. You can unsubscribe at any time.</p>' +
         "</div>" +
         formMarkup("footer") +
       "</div>"
@@ -253,6 +300,7 @@
             '<input id="' + prefix + '-email" name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" maxlength="254" required>' +
             '<p class="newsletter-email-error" id="' + prefix + '-email-error" hidden></p>' +
           "</div>" +
+          categoriesMarkup(prefix) +
           '<div class="newsletter-consent">' +
             '<input id="' + prefix + '-consent" name="consent" type="checkbox" value="yes" required>' +
             '<label for="' + prefix + '-consent">' +
@@ -274,9 +322,9 @@
       '<li class="newsletter-infeed">' +
         '<div class="newsletter-infeed-card">' +
           '<button class="newsletter-infeed-dismiss" type="button" aria-label="Hide this sign-up">&times;</button>' +
-          '<p class="eyebrow">Weekly email</p>' +
-          '<h2 id="newsletter-infeed-heading">Want the week’s best deals in your inbox?</h2>' +
-          '<p class="newsletter-infeed-lede">A weekly round-up of the best deals, each at least 30% off. You can unsubscribe at any time.</p>' +
+          '<p class="eyebrow">Deals email</p>' +
+          '<h2 id="newsletter-infeed-heading">Want the best deals, twice a week?</h2>' +
+          '<p class="newsletter-infeed-lede">A short list of deals at least 30% off, sent on Mondays and Thursdays. You can unsubscribe at any time.</p>' +
           formMarkup("infeed") +
         "</div>" +
       "</li>"

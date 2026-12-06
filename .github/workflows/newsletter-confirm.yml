@@ -1,4 +1,4 @@
-# Send confirmation emails for pending weekly-email sign-ups.
+# Send confirmation emails for pending deals-email sign-ups.
 # Runs on GitHub's computers, not in the browser, and never puts a
 # Brevo key in the website. The key lives only as the Actions secret
 # BREVO_API_KEY. There is no Supabase access-token secret documented

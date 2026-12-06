@@ -2,7 +2,7 @@
    The public contact address is written directly in the HTML (hello@mintfind.co.uk).
    SUPABASE_URL and SUPABASE_ANON_KEY point at the same public project the app reads.
    The anon key is public by design. Row-level security lets it read live deals, and
-   insert a pending weekly-email sign-up. The confirm and unsubscribe pages may call
+   insert a pending deals-email sign-up. The confirm and unsubscribe pages may call
    the matching token RPCs; the anon key cannot read the subscriber list or change
    a deal. Never put the service role key, the Brevo key, or any other secret, in
    this file. */

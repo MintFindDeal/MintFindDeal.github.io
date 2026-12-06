@@ -1,4 +1,4 @@
-/* Confirm or unsubscribe from the weekly deals email.
+/* Confirm or unsubscribe from the deals email.
    The page only sends the token from the link to a public RPC. It never
    receives the address, and it does not talk to Brevo. */
 (function () {
@@ -76,7 +76,7 @@
       "unsub-body",
       "unsub-actions",
       "We couldn’t use that link.",
-      "The unsubscribe link is missing or no longer valid. If you still receive the weekly email, write to <a href=\"mailto:hello@mintfind.co.uk\">hello@mintfind.co.uk</a> and we will take you off the list."
+      "The unsubscribe link is missing or no longer valid. If you still receive the deals email, write to <a href=\"mailto:hello@mintfind.co.uk\">hello@mintfind.co.uk</a> and we will take you off the list."
     );
     return;
   }
@@ -101,7 +101,7 @@
         "unsub-body",
         "unsub-actions",
         "You’re unsubscribed.",
-        "You will not receive the weekly deals email. If you change your mind, you can sign up again on the home page."
+        "You will not receive the deals email. If you change your mind, you can sign up again on the home page."
       );
       return;
     }
@@ -110,7 +110,7 @@
       "unsub-body",
       "unsub-actions",
       "We couldn’t use that link.",
-      "The unsubscribe link is missing or no longer valid. If you still receive the weekly email, write to <a href=\"mailto:hello@mintfind.co.uk\">hello@mintfind.co.uk</a> and we will take you off the list."
+      "The unsubscribe link is missing or no longer valid. If you still receive the deals email, write to <a href=\"mailto:hello@mintfind.co.uk\">hello@mintfind.co.uk</a> and we will take you off the list."
     );
   }).catch(function () {
     setCopy(
