@@ -297,6 +297,12 @@
     var a = aff();
     if (!d || !a) return null;
     if (a.isAmazonDeal(d) || d.hide_price === true) return null;
+    var tr = root.MintFindTravel;
+    if (tr && tr.isTravelDeal && tr.isTravelDeal(d)) {
+      /* Same figure as the card badge: the verified 30-day usual price, not a stored column. */
+      var tc = tr.travelCompare(d);
+      return tc ? num(tc.pct) : null;
+    }
     if (d.condition === "used" && a.usedCompare) {
       var uc = a.usedCompare(d);
       if (!uc) return null;

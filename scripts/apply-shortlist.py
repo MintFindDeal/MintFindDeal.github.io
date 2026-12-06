@@ -15,7 +15,7 @@ Hotel, flight and holiday rows (travel_type: hotel, flight or holiday) use a
 usual_history_from). They are only listed after at least 30 days of recorded
 checks for that seller, hotel or route, and dates. Luggage and holiday clothing
 in Travel & Holiday stay on the 30% product rule. See js/travel.js and
-supabase/migrations/20261206120000_travel_deals.sql.
+supabase/migrations/20261206121000_travel_deals.sql.
 
 Amazon deals sitting exactly on the 30% line are held back: there is no
 margin if the price moves. The two Google Pixel Watch 4 deals in the

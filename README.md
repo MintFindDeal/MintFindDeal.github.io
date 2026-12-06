@@ -45,7 +45,7 @@ A used deal is only listed when it is at least 30% below the same model sold new
 
 Hotel, flight and holiday bookings (including B&Bs listed through a booking site) use a 20% minimum, measured against the same seller's average price for those same dates over the last 30 days. A travel deal is only listed once we have at least 30 days of recorded price checks for that seller, hotel or route, and dates. The public card shows a `−X%` badge, “Save X% vs usual price”, and “Usual: £X at [Seller], 30-day average for these dates, checked …”, with the seller linked. Luggage and holiday clothing in Travel & Holiday stay on the 30% product rule.
 
-Optional fields (items.json and the `deals` table) are documented in `js/travel.js` and `supabase/migrations/20261206120000_travel_deals.sql`. The 20% check is applied in `js/travel.js` (`travelCompare`) and by `scripts/deals-health.mjs`. Private price history is stored in `travel_price_checks`, not shown to visitors. Do not invent travel deals or prices; example cards used in design previews are injected only on localhost and are never written to `items.json`.
+Optional fields (items.json and the `deals` table) are documented in `js/travel.js` and `supabase/migrations/20261206121000_travel_deals.sql`. The 20% check is applied in `js/travel.js` (`travelCompare`) and by `scripts/deals-health.mjs`. Private price history is stored in `travel_price_checks`, not shown to visitors. Do not invent travel deals or prices; example cards used in design previews are injected only on localhost and are never written to `items.json`.
 
 ## Live deals (Supabase)
 
@@ -64,7 +64,7 @@ The home shortlist, deal pages and the browse page read the public `deals` table
 
 `/codes/` lists shop discount codes of at least 30% off. The page reads the public `discount_codes` table in Supabase with the same read-only anon key. Visitors only see rows that are active, not expired, at least 30% off, and checked within the last 7 days. If the table cannot be reached, the page falls back to `assets/codes/codes.json`, which is kept empty until real codes exist. Nothing is invented to fill the page.
 
-The database migration `supabase/migrations/20261206133000_discount_codes.sql` is a draft. Do not apply it until Steven says Publish.
+The database migration `supabase/migrations/20261206133000_discount_codes.sql` was applied to production on 6 Dec 2026 (the table starts empty).
 
 A tap on a code copies it and opens the shop in a new tab through our tracked link. The share button shares the MintFind codes page, never the shop link.
 
