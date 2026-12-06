@@ -38,8 +38,8 @@ export const CATEGORY_KEYS = {
 };
 
 /* Who a deal is for. Blank means "not set": the deal shows under All only. Unisex shows
-   under both Men and Women on the site. */
-export const GENDERS = ["men", "women", "kids", "unisex"];
+   under both Men and Women. The legacy value kids shows under both Boys and Girls. */
+export const GENDERS = ["men", "women", "boys", "girls", "baby", "kids", "unisex"];
 
 const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
 

@@ -28,9 +28,10 @@
     office: "Office"
   };
 
-  /* Who a deal is for: men, women, kids or unisex. Anything else (including blank) is "not set",
+  /* Who a deal is for: men, women, boys, girls, baby, unisex, or the legacy value kids
+     (treated as both Boys and Girls). Anything else (including blank) is "not set",
      and the deal shows under All only. */
-  var AUDIENCES = ["men", "women", "kids", "unisex"];
+  var AUDIENCES = ["men", "women", "boys", "girls", "baby", "kids", "unisex"];
   function audienceOf(d) {
     var g = String(d && d.gender || "").trim().toLowerCase();
     return AUDIENCES.indexOf(g) !== -1 ? g : "";
