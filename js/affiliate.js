@@ -149,7 +149,8 @@
   function parseDay(value) {
     if (value == null || value === "") return null;
     var s = String(value).trim();
-    var iso = s.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
+    // A bare word-boundary after the day would miss 2026-12-07T08:25:00Z, because T is a word character.
+    var iso = s.match(/\b(\d{4})-(\d{2})-(\d{2})(?:[T\s]|$|\b)/);
     if (iso) {
       var y = Number(iso[1]), m = Number(iso[2]) - 1, d = Number(iso[3]);
       var dt = new Date(y, m, d);
@@ -331,6 +332,12 @@
     if (t.indexOf("smart ring") !== -1 && t.indexOf("no subscription") !== -1) return "A smart ring with no subscription.";
     if (t.indexOf("cordless steam iron") !== -1) return "A cordless steam iron.";
     if (t.indexOf("frozen drinks maker") !== -1) return "A frozen drinks maker.";
+    if (t.indexOf("air fryer") !== -1) return t.indexOf("11l") !== -1 ? "An 11L air fryer." : "An air fryer.";
+    if (t.indexOf("frying pan set of 2") !== -1) return "A non-stick frying pan set of 2.";
+    if (t.indexOf("hair mask") !== -1) return t.indexOf("brightening") !== -1 ? "A brightening hair mask." : "A hair mask.";
+    if (t.indexOf("logo sweatshirt") !== -1) return (t.indexOf("men's") !== -1 || t.indexOf("mens ") !== -1) ? "A men's logo sweatshirt." : "A logo sweatshirt.";
+    if (t.indexOf("slim fit jeans") !== -1) return "Slim fit jeans.";
+    if (t.indexOf("portable camping toilet") !== -1) return t.indexOf("22l") !== -1 ? "A 22L portable camping toilet." : "A portable camping toilet.";
     return "";
   }
 

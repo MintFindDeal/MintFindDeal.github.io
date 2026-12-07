@@ -214,7 +214,7 @@ export function evidenceOf(item) {
   };
 }
 
-const DEFAULT_AMAZON_SHORTLIST = "/workspace/mintfind-deals/amazon-shortlist-2026-12-05.json";
+const DEFAULT_AMAZON_SHORTLIST = "/workspace/mintfind-deals/amazon-shortlist-2026-12-07.json";
 
 /* Private Amazon evidence: prices and Camel notes from the Deal Scout file.
    Never written to the public deals row or to items.json. */
@@ -228,20 +228,30 @@ export function amazonEvidence(item, scout) {
   const deals = Array.isArray(scout) ? scout : scout.deals || [];
   const row = deals.find((d) => String(d.asin || "").toUpperCase() === String(item.asin).toUpperCase());
   if (!row) return null;
+  const price = row.live_price != null ? row.live_price : row.price;
+  const seller = row.seller || row["seller/dispatch"];
+  const ev = String(row.evidence || "");
+  const shot = (ev.match(/evidence\/[^\s,)]+?\.png/) || [])[0] || (row.asin ? `evidence/big_${row.asin}_3m.png` : null);
+  const filesNote = ev.includes("evidence/")
+    ? `Scout files: ${ev}.`
+    : `Scout files: evidence/pg_${row.asin}.html and evidence/big_${row.asin}_3m.png in mintfind-deals.`;
   const notes = [
-    row.price != null ? `Live Amazon price seen: £${row.price}.` : null,
+    price != null ? `Live Amazon price seen: £${price}.` : null,
     row.reference_price != null ? `Reference price used: £${row.reference_price}${row.pct_off != null ? ` (${row.pct_off}% off)` : ""}.` : null,
-    row["seller/dispatch"] ? `Seller: ${row["seller/dispatch"]}.` : null,
-    row.evidence || null,
+    seller ? `Seller: ${seller}.` : null,
+    row.stock ? `Stock: ${row.stock}.` : null,
+    row.reference_source || null,
+    row.reason || null,
+    ev && !ev.includes("evidence/") ? ev : null,
     row.live_check_note || null,
-    `Scout files: evidence/pg_${row.asin}.html and evidence/big_${row.asin}_3m.png in mintfind-deals.`
+    filesNote
   ].filter(Boolean).join(" ");
   return {
     checked_at: checkTime(item.checked_at || item.checked) || checkTime(row.checked_at),
-    used_price_seen: money(row.price),
+    used_price_seen: money(price),
     new_price_seen: money(row.reference_price),
     postage_seen: null,
-    screenshot: `evidence/big_${row.asin}_3m.png`,
+    screenshot: shot,
     notes
   };
 }

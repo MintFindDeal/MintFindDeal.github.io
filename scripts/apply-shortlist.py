@@ -2,7 +2,7 @@
 """Merge live Deal Scout marketplace rows into assets/shortlist/items.json.
 
 Data files keep plain ebay.co.uk / amazon.co.uk URLs. Tracking is added
-in js/affiliate.js at display time. Existing Dunelm rows are left untouched.
+in js/affiliate.js at display time. Existing Dunelm and Currys rows are left untouched.
 
 Amazon now/was/percent figures are omitted from the public JSON, because
 Associates rules do not license hand-copied Amazon prices. Those figures, and
@@ -18,8 +18,9 @@ in Travel & Holiday stay on the 30% product rule. See js/travel.js and
 supabase/migrations/20261206121000_travel_deals.sql.
 
 Amazon deals sitting exactly on the 30% line are held back: there is no
-margin if the price moves. The two Google Pixel Watch 4 deals in the
-5 Dec 2026 shortlist are examples.
+margin if the price moves. The two Google Pixel Watch 4 deals from the
+5 Dec 2026 shortlist were held back for that reason, and were dropped on
+7 Dec 2026 when they were no longer at least 30% off.
 
 Used and refurbished rows (condition: "used") are only listed when a
 used_compare object holds, as checked in js/affiliate.js:
@@ -95,8 +96,8 @@ SITE = Path(__file__).resolve().parents[1]
 ITEMS = SITE / "assets" / "shortlist" / "items.json"
 DEFAULT_DEALS = Path("/workspace/mintfind-deals")
 EBAY_FILE = "ebay-shortlist-2026-12-05.json"
-AMAZON_FILE = "amazon-shortlist-2026-12-05.json"
-PROTECTED_RETAILERS = {"dunelm"}
+AMAZON_FILE = "amazon-shortlist-2026-12-07.json"
+PROTECTED_RETAILERS = {"dunelm", "currys"}
 
 CATEGORIES = {
     "clothing and shoes": "Clothing & Shoes",
@@ -120,16 +121,21 @@ CATEGORIES = {
 }
 
 
-# Scout filed this kitchen appliance under Home & Furniture. The 6 Dec 2026
-# brief places it in Electricals (Kitchen Appliances is a shelf of Electricals).
-AMAZON_CATEGORY_BY_ASIN = {
-    "B0DKXXSTJ1": "Electricals",
-}
+# Optional category overrides, used only when a later brief disagrees with Scout.
+# The 7 Dec 2026 shortlist files the Ninja SLUSHi under Home & Furniture, so
+# the earlier Electricals override is not applied.
+AMAZON_CATEGORY_BY_ASIN = {}
 # Keep the slugs already on the site, so a later import does not change deal URLs.
 AMAZON_SLUG_BY_ASIN = {
     "B0CJV5HY1P": "ultrahuman-ring-air",
     "B07PRBW52M": "morphy-richards-easycharge-iron",
     "B0DKXXSTJ1": "ninja-slushi-fs301uk",
+    "B0H26K8SNS": "tefal-ingenio-dual-xxl-air-fryer",
+    "B09QT3TW41": "prestige-scratch-guard-frying-pans",
+    "B0F3DKSDQ3": "osmo-super-ice-hair-mask",
+    "B097PYFD9W": "fjallraven-mens-logo-sweatshirt",
+    "B075VH42YJ": "jack-jones-glenn-slim-jeans",
+    "B0B4PY8PWN": "serenelife-22l-portable-camping-toilet",
 }
 
 
@@ -149,7 +155,12 @@ def load_json(path: Path):
     return json.loads(path.read_text())
 
 
-def live_rows(data):
+# The 5 Dec 2026 Scout file used status "live". Later files use "carried over"
+# or "new" for deals that should be listed, and keep rejects in a separate array.
+AMAZON_LISTABLE_STATUSES = {"live", "carried over", "new"}
+
+
+def live_rows(data, *, amazon=False):
     if not data:
         return []
     rows = data if isinstance(data, list) else data.get("deals") or data.get("items") or []
@@ -158,7 +169,9 @@ def live_rows(data):
         if not isinstance(row, dict):
             continue
         status = str(row.get("status") or "").strip().lower()
-        if status == "live":
+        if amazon and status in AMAZON_LISTABLE_STATUSES:
+            out.append(row)
+        elif not amazon and status == "live":
             out.append(row)
     return out
 
@@ -175,6 +188,8 @@ def amazon_brand(title: str) -> str:
     t = (title or "").strip()
     if t.lower().startswith("morphy richards"):
         return t[: len("Morphy Richards")]
+    if t.upper().startswith("JACK & JONES"):
+        return t[: len("JACK & JONES")]
     return t.split()[0] if t else ""
 
 
@@ -187,11 +202,23 @@ def amazon_blurb(title: str) -> str:
         return "A cordless steam iron."
     if "frozen drinks maker" in t:
         return "A frozen drinks maker."
+    if "air fryer" in t:
+        return "An 11L air fryer." if "11l" in t else "An air fryer."
+    if "frying pan set of 2" in t:
+        return "A non-stick frying pan set of 2."
+    if "hair mask" in t:
+        return "A brightening hair mask." if "brightening" in t else "A hair mask."
+    if "logo sweatshirt" in t:
+        return "A men's logo sweatshirt." if "men's" in t or "mens " in t else "A logo sweatshirt."
+    if "slim fit jeans" in t:
+        return "Slim fit jeans."
+    if "portable camping toilet" in t:
+        return "A 22L portable camping toilet." if "22l" in t else "A portable camping toilet."
     return ""
 
 
 def amazon_checked_at(row: dict) -> str:
-    """Start of the recorded check window, as UTC. The 5 Dec 2026 file gives 17:42-17:43 GMT."""
+    """Start of the recorded check window, as UTC. London is GMT in December."""
     raw = str(row.get("checked_at") or "")
     m = re.search(r"(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?", raw)
     if not m:
@@ -203,8 +230,8 @@ def amazon_checked_at(row: dict) -> str:
 
 
 def amazon_listable(row: dict) -> bool:
-    """Live Amazon rows strictly above 30% off. Exactly 30% is held back."""
-    if str(row.get("status") or "").strip().lower() != "live":
+    """Listable Amazon rows strictly above 30% off. Exactly 30% is held back."""
+    if str(row.get("status") or "").strip().lower() not in AMAZON_LISTABLE_STATUSES:
         return False
     pct = row.get("pct_off")
     if pct is None:
@@ -274,6 +301,9 @@ def as_item(row: dict, retailer: str, *, amazon: bool = False) -> dict:
             if day
             else "We checked the 30% rule. See today's price on Amazon."
         )
+        # Seller, RRP flag and prices stay out of the public Amazon row (prices go to deal_evidence).
+        item.pop("seller", None)
+        item.pop("rrp", None)
         return item
     item["was_price_gbp"] = row.get("was_price_gbp")
     item["now_price_gbp"] = row.get("now_price_gbp")
@@ -330,7 +360,7 @@ def main() -> int:
 
     added = []
     ebay = live_rows(load_json(deals_dir / EBAY_FILE))
-    amazon = live_rows(load_json(deals_dir / AMAZON_FILE))
+    amazon = live_rows(load_json(deals_dir / AMAZON_FILE), amazon=True)
     if not (deals_dir / EBAY_FILE).exists() and not (deals_dir / AMAZON_FILE).exists():
         print(f"No Deal Scout marketplace files in {deals_dir}; leaving items.json unchanged.")
         return 0

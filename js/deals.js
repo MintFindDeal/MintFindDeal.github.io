@@ -560,7 +560,7 @@
   }
 
   function countPhrase(n) {
-    var words = ["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
+    var words = ["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen", "Twenty"];
     var w = n < words.length ? words[n] : String(n);
     return w + (n === 1 ? " deal" : " deals") + " of " + atLeast30() + ".";
   }
@@ -622,7 +622,7 @@
     if (!grid || !window.MintFindLive) return;
     var heading = document.getElementById("shortlist-heading");
     var note = document.querySelector("#shortlist .price-check-note");
-    window.MintFindLive.loadShortlist(12).then(function (r) {
+    window.MintFindLive.loadShortlist(24).then(function (r) {
       grid.setAttribute("data-source", r.from);
       clear(grid);
       if (!r.rows.length) {
