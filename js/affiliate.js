@@ -18,7 +18,7 @@
 (function (root) {
   "use strict";
 
-  var EBAY_CAMPID = "5339263666";
+  var EBAY_CAMPID = "5339274263";
   var EBAY_MKRID = "710-53481-19255-0";
   var EBAY_SITEID = "3";
   var EBAY_TOOLID = "10001";
