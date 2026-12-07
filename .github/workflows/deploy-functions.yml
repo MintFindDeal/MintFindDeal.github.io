@@ -1,0 +1,96 @@
+# Deploy the send-confirm-email Edge Function (JWT verification off) and
+# confirm it can see its secrets and the email template. It does not apply
+# database migrations and does not send any confirmation emails.
+#
+# Needed secret (created by Steven, never committed):
+#   SUPABASE_ACCESS_TOKEN  — a Supabase access token with Edge Functions
+#   write permission, stored as a GitHub Actions secret. Make one at
+#   https://supabase.com/dashboard/account/tokens
+#
+# After a first successful run, the function is live but sign-ups are not
+# instant until the trigger migration is applied in a later step.
+
+name: Deploy Edge Functions
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "supabase/functions/**"
+      - "supabase/config.toml"
+      - ".github/workflows/deploy-functions.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-functions
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy send-confirm-email
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Deploy
+        # Current CLI (3.x) uses --remote, not --project-ref. Do not pass
+        # --use-api: static files such as confirm.html are only bundled
+        # when the CLI uses Docker, which is the default on this runner.
+        run: |
+          set -euo pipefail
+          if [ -z "${SUPABASE_ACCESS_TOKEN:-}" ]; then
+            echo "SUPABASE_ACCESS_TOKEN is missing. Add it as a GitHub Actions secret, then run this workflow again."
+            exit 1
+          fi
+          supabase functions deploy send-confirm-email \
+            --remote=lgnfmrfynbicpwgypmfm \
+            --no-verify-jwt \
+            --yes | tee /tmp/deploy.log
+          if ! grep -q 'confirm.html' /tmp/deploy.log; then
+            echo "confirm.html was not mentioned in the deploy output, so the email template may be missing. Failing."
+            exit 1
+          fi
+          echo "confirm.html: bundled"
+
+      - name: Check configuration
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp)"
+          code="$(curl -sS -o "$tmp" -w '%{http_code}' -X POST \
+            'https://lgnfmrfynbicpwgypmfm.supabase.co/functions/v1/send-confirm-email' \
+            -H 'Content-Type: application/json' \
+            --data '{"check":true}')"
+          python3 - "$tmp" "$code" <<'PY'
+          import json, sys
+          path, code = sys.argv[1], sys.argv[2]
+          if code != "200":
+              print("check: no")
+              print("http: " + code)
+              sys.exit(1)
+          try:
+              with open(path, encoding="utf-8") as f:
+                  data = json.load(f)
+              if not isinstance(data, dict):
+                  raise ValueError("not an object")
+          except Exception:
+              print("check: no")
+              print("response: not json")
+              sys.exit(1)
+          ok = True
+          for key in ("brevo_key", "service_key", "supabase_url", "template"):
+              yes = data.get(key) is True
+              print(key + ": " + ("yes" if yes else "no"))
+              if not yes:
+                  ok = False
+          sys.exit(0 if ok else 1)
+          PY

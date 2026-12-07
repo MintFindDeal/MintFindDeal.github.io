@@ -125,7 +125,7 @@ The Brevo API key must never be put in the website, in this file, in a chat or i
 
 We use MintFind's own confirm-token links (`/confirm/?t=…`), not Brevo's double opt-in (DOI) templates. You do **not** need to create a DOI template in Brevo. The postal address for the legal email footer should stay in your Brevo profile only. Do not put it on the website or in this repository.
 
-The Edge Function in `supabase/functions/send-confirm-email` is deployed with "Verify JWT" off and checks the row id and confirm token against the database itself. Its email template is a copy of `emails/confirm.html`; if you edit one, edit the other (they must stay identical).
+The Edge Function in `supabase/functions/send-confirm-email` is deployed with "Verify JWT" off (via `.github/workflows/deploy-functions.yml`, which uses the official Supabase CLI and Docker so `confirm.html` is bundled) and checks the row id and confirm token against the database itself. The workflow needs the GitHub secret `SUPABASE_ACCESS_TOKEN` (made at https://supabase.com/dashboard/account/tokens, with Edge Functions write permission). After that secret is set, run **Actions > Deploy Edge Functions > Run workflow** once, or it will run itself when function files are pushed to `main`. Its email template is a copy of `emails/confirm.html`; if you edit one, edit the other (they must stay identical).
 
 ### What Steven still needs to do
 

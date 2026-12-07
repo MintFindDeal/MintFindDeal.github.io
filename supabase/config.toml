@@ -1,0 +1,13 @@
+# MintFind: Edge Function settings only. This file does not start a local
+# Supabase stack and does not change the live database.
+project_id = "lgnfmrfynbicpwgypmfm"
+
+# JWT verification is off because the database trigger (pg_net) calls this
+# function with the row id and confirm_token, not a user JWT. The function
+# checks both against the database before sending. confirm.html must be
+# listed here or the CLI will not bundle it; do not add --use-api to the
+# deploy command, because static files are only bundled when the CLI uses
+# Docker (the default).
+[functions.send-confirm-email]
+verify_jwt = false
+static_files = [ "./functions/send-confirm-email/confirm.html" ]
