@@ -1,16 +1,20 @@
-# Send confirmation emails for pending deals-email sign-ups.
+# BACKUP sender for confirmation emails.
+# New sign-ups are normally emailed within seconds by the Supabase Edge
+# Function send-confirm-email (started by a database trigger). This
+# workflow only picks up rows that are at least 2 minutes old and still
+# unsent, claims each one before sending, and stops at a daily cap, so
+# nobody receives two emails. GitHub often runs scheduled workflows late,
+# which is why it is no longer the main sender.
 # Runs on GitHub's computers, not in the browser, and never puts a
-# Brevo key in the website. The key lives only as the Actions secret
-# BREVO_API_KEY. There is no Supabase access-token secret documented
-# in this repository, so this workflow is the sender: an Edge Function
-# cannot read a GitHub secret.
+# Brevo key in the website. The key lives as the Actions secret
+# BREVO_API_KEY (the Edge Function has its own separate Brevo key, stored
+# as a Supabase function secret of the same name).
 #
 # Needed secrets (the same ones deal checks already use, plus Brevo):
 #   SUPABASE_URL, SUPABASE_SECRET_KEY, BREVO_API_KEY
 #
-# Sending is switched on in this file. Only pending rows with no
-# confirm_sent_at are emailed. A run after a push to main covers the
-# first minutes; the schedule then checks every 10 minutes.
+# Needs the database column confirm_claim_at
+# (supabase/migrations/20261207100000_subscriber_confirm_claim.sql).
 
 name: Newsletter confirm emails
 

@@ -17,6 +17,13 @@
    It only emails pending rows with no confirm_sent_at. It does not add
    anyone to the Brevo list. That happens later, after they confirm, via
    scripts/sync-brevo.mjs.
+
+   Backup for the instant sender. New sign-ups are normally emailed within
+   seconds by the Supabase Edge Function send-confirm-email. This script
+   only picks up rows that are at least 2 minutes old (so it never races
+   the function), claims each row before sending (confirm_claim_at, the
+   same claim the function uses), and stops at the daily cap, so nobody
+   gets two confirmation emails.
 */
 
 import { readFileSync } from "node:fs";
@@ -32,6 +39,9 @@ const API_KEY = process.env.BREVO_API_KEY || "";
 const SUPABASE_URL = String(process.env.SUPABASE_URL || "").replace(/\/+$/, "");
 const SUPABASE_SECRET = process.env.SUPABASE_SECRET_KEY || "";
 const BREVO = "https://api.brevo.com/v3";
+const MIN_AGE_MS = 2 * 60 * 1000;     // leave brand-new rows to the instant sender
+const CLAIM_MS = 5 * 60 * 1000;       // a claim older than this is treated as abandoned
+const DAILY_CAP = Number(process.env.CONFIRM_DAILY_CAP || 150); // Brevo free plan: 300 a day, shared with campaigns
 
 function fail(message) {
   console.error(message);
@@ -114,8 +124,27 @@ async function sendBrevo(row, rendered) {
   if (!res.ok) throw new Error("Brevo " + res.status + (text ? ": " + text.slice(0, 200) : ""));
 }
 
+const now = Date.now();
+const sinceDay = new Date(now - 24 * 3600 * 1000).toISOString();
+const olderThan = new Date(now - MIN_AGE_MS).toISOString();
+const staleClaim = new Date(now - CLAIM_MS).toISOString();
+const claimFilter =
+  "status=eq.pending&confirm_sent_at=is.null" +
+  "&or=(confirm_claim_at.is.null,confirm_claim_at.lt." + encodeURIComponent(staleClaim) + ")";
+
+const sentToday = await supabase(
+  "subscribers?select=id&confirm_sent_at=gte." + encodeURIComponent(sinceDay) + "&limit=" + (DAILY_CAP + 1),
+  { headers: { Prefer: "return=representation" } }
+);
+const room = DAILY_CAP - (Array.isArray(sentToday) ? sentToday.length : 0);
+if (room <= 0) {
+  console.log("Daily cap of " + DAILY_CAP + " confirmation emails reached. Nothing sent; try again later.");
+  process.exit(0);
+}
+
 const rows = await supabase(
-  "subscribers?status=eq.pending&confirm_sent_at=is.null&select=id,email,confirm_token,unsubscribe_token&order=created_at.asc&limit=50"
+  "subscribers?" + claimFilter + "&created_at=lt." + encodeURIComponent(olderThan) +
+  "&select=id,email,confirm_token,unsubscribe_token&order=created_at.asc&limit=" + Math.min(50, room)
 );
 
 if (!Array.isArray(rows) || !rows.length) {
@@ -127,18 +156,37 @@ console.log((DRY ? "Would send " : "Sending ") + rows.length + " confirmation em
 
 let ok = 0;
 let failed = 0;
+let skipped = 0;
 for (const row of rows) {
   if (DRY) {
     ok += 1;
     continue;
   }
   try {
+    // Claim the row first. If the instant sender (or another run) has it, skip.
+    const claimed = await supabase(
+      "subscribers?id=eq." + encodeURIComponent(row.id) + "&" + claimFilter,
+      { method: "PATCH", body: JSON.stringify({ confirm_claim_at: new Date().toISOString() }) }
+    );
+    if (!Array.isArray(claimed) || !claimed.length) {
+      skipped += 1;
+      continue;
+    }
     const rendered = fillTemplate(row);
     await sendBrevo(row, rendered);
-    await supabase("subscribers?id=eq." + encodeURIComponent(row.id), {
-      method: "PATCH",
-      body: JSON.stringify({ confirm_sent_at: new Date().toISOString() })
-    });
+    let marked = false;
+    for (let attempt = 0; attempt < 3 && !marked; attempt++) {
+      try {
+        await supabase("subscribers?id=eq." + encodeURIComponent(row.id), {
+          method: "PATCH",
+          body: JSON.stringify({ confirm_sent_at: new Date().toISOString() })
+        });
+        marked = true;
+      } catch (markErr) {
+        if (attempt === 2) throw markErr;
+        await new Promise((r) => setTimeout(r, 300 * (attempt + 1)));
+      }
+    }
     ok += 1;
   } catch (err) {
     failed += 1;
@@ -146,5 +194,5 @@ for (const row of rows) {
   }
 }
 
-console.log("Done. Sent " + ok + (DRY ? " (dry run, nothing sent)" : "") + (failed ? ", failed " + failed : "") + ".");
+console.log("Done. Sent " + ok + (DRY ? " (dry run, nothing sent)" : "") + (skipped ? ", skipped " + skipped + " already handled" : "") + (failed ? ", failed " + failed : "") + ".");
 if (failed) process.exit(1);
