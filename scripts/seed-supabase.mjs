@@ -218,9 +218,31 @@ const DEFAULT_AMAZON_SHORTLIST = "/workspace/mintfind-deals/amazon-shortlist-202
 
 /* Private Amazon evidence: prices and Camel notes from the Deal Scout file.
    Never written to the public deals row or to items.json. */
-function loadAmazonScout() {
-  const p = process.env.AMAZON_SHORTLIST || DEFAULT_AMAZON_SHORTLIST;
+/* Later Amazon batches are kept in their own private evidence files, so the 7 Dec
+   file (and the evidence for the deals already listed) stays as it is. Set
+   AMAZON_SHORTLIST_EXTRA to a comma-separated list to point somewhere else. */
+const EXTRA_AMAZON_SHORTLISTS = ["/workspace/patches/amazon-2026-12-11-batch1-evidence.json"];
+
+function readScout(p) {
   try { return JSON.parse(readFileSync(p, "utf8")); } catch { return null; }
+}
+function scoutRows(data) {
+  if (!data) return [];
+  return Array.isArray(data) ? data : data.deals || [];
+}
+function loadAmazonScout() {
+  const base = readScout(process.env.AMAZON_SHORTLIST || DEFAULT_AMAZON_SHORTLIST);
+  const extraPaths = process.env.AMAZON_SHORTLIST_EXTRA != null
+    ? process.env.AMAZON_SHORTLIST_EXTRA.split(",").map((s) => s.trim()).filter(Boolean)
+    : EXTRA_AMAZON_SHORTLISTS;
+  const extra = extraPaths.flatMap((p) => scoutRows(readScout(p)));
+  if (!extra.length) return base;
+  // Later batches win for the same ASIN.
+  const byAsin = new Map();
+  for (const row of [...scoutRows(base), ...extra]) {
+    if (row && row.asin) byAsin.set(String(row.asin).toUpperCase(), row);
+  }
+  return { deals: [...byAsin.values()] };
 }
 
 export function amazonEvidence(item, scout) {

@@ -136,6 +136,12 @@ AMAZON_SLUG_BY_ASIN = {
     "B097PYFD9W": "fjallraven-mens-logo-sweatshirt",
     "B075VH42YJ": "jack-jones-glenn-slim-jeans",
     "B0B4PY8PWN": "serenelife-22l-portable-camping-toilet",
+    # 11 Dec 2026 batch 1
+    "B0CN41YQKQ": "amazon-fire-tv-stick-4k-select",
+    "B0G2D26DYL": "ring-battery-video-doorbell-2k",
+    "B0C7J4LHS5": "breville-3-in-1-ultimate-snack-maker",
+    "B08F9W8MBL": "thomas-sabo-ear-climber-white-stones",
+    "B07W6H7PY2": "logitech-g-pro-x-2-lightspeed-headset",
 }
 
 
@@ -190,6 +196,8 @@ def amazon_brand(title: str) -> str:
         return t[: len("Morphy Richards")]
     if t.upper().startswith("JACK & JONES"):
         return t[: len("JACK & JONES")]
+    if t.lower().startswith("thomas sabo"):
+        return t[: len("Thomas Sabo")]
     return t.split()[0] if t else ""
 
 
@@ -214,6 +222,16 @@ def amazon_blurb(title: str) -> str:
         return "Slim fit jeans."
     if "portable camping toilet" in t:
         return "A 22L portable camping toilet." if "22l" in t else "A portable camping toilet."
+    if "fire tv stick 4k select" in t:
+        return "A Fire TV Stick 4K Select."
+    if "battery video doorbell" in t:
+        return "A battery video doorbell."
+    if "3-in-1 ultimate snack maker" in t:
+        return "A 3-in-1 snack maker."
+    if "ear climber" in t:
+        return "Sterling silver ear climber earrings." if "sterling silver" in t else "Ear climber earrings."
+    if "wireless gaming headset" in t:
+        return "A wireless gaming headset."
     return ""
 
 

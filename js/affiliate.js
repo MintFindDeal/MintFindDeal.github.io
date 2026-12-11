@@ -338,6 +338,11 @@
     if (t.indexOf("logo sweatshirt") !== -1) return (t.indexOf("men's") !== -1 || t.indexOf("mens ") !== -1) ? "A men's logo sweatshirt." : "A logo sweatshirt.";
     if (t.indexOf("slim fit jeans") !== -1) return "Slim fit jeans.";
     if (t.indexOf("portable camping toilet") !== -1) return t.indexOf("22l") !== -1 ? "A 22L portable camping toilet." : "A portable camping toilet.";
+    if (t.indexOf("fire tv stick 4k select") !== -1) return "A Fire TV Stick 4K Select.";
+    if (t.indexOf("battery video doorbell") !== -1) return "A battery video doorbell.";
+    if (t.indexOf("3-in-1 ultimate snack maker") !== -1) return "A 3-in-1 snack maker.";
+    if (t.indexOf("ear climber") !== -1) return t.indexOf("sterling silver") !== -1 ? "Sterling silver ear climber earrings." : "Ear climber earrings.";
+    if (t.indexOf("wireless gaming headset") !== -1) return "A wireless gaming headset.";
     return "";
   }
 
