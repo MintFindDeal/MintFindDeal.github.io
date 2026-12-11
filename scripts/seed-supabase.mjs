@@ -221,7 +221,10 @@ const DEFAULT_AMAZON_SHORTLIST = "/workspace/mintfind-deals/amazon-shortlist-202
 /* Later Amazon batches are kept in their own private evidence files, so the 7 Dec
    file (and the evidence for the deals already listed) stays as it is. Set
    AMAZON_SHORTLIST_EXTRA to a comma-separated list to point somewhere else. */
-const EXTRA_AMAZON_SHORTLISTS = ["/workspace/patches/amazon-2026-12-11-batch1-evidence.json"];
+const EXTRA_AMAZON_SHORTLISTS = [
+  "/workspace/patches/amazon-2026-12-11-batch1-evidence.json",
+  "/workspace/patches/amazon-2026-12-11-batch2-evidence.json"
+];
 
 function readScout(p) {
   try { return JSON.parse(readFileSync(p, "utf8")); } catch { return null; }

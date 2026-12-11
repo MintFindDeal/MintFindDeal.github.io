@@ -561,7 +561,9 @@
 
   function countPhrase(n) {
     var words = ["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen", "Twenty"];
-    var w = n < words.length ? words[n] : String(n);
+    var tens = ["", "", "Twenty", "Thirty", "Forty", "Fifty"];
+    var w = n < words.length ? words[n]
+      : (n < 60 ? tens[Math.floor(n / 10)] + (n % 10 ? "-" + words[n % 10].toLowerCase() : "") : String(n));
     return w + (n === 1 ? " deal" : " deals") + " of " + atLeast30() + ".";
   }
 

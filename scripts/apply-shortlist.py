@@ -142,6 +142,25 @@ AMAZON_SLUG_BY_ASIN = {
     "B0C7J4LHS5": "breville-3-in-1-ultimate-snack-maker",
     "B08F9W8MBL": "thomas-sabo-ear-climber-white-stones",
     "B07W6H7PY2": "logitech-g-pro-x-2-lightspeed-headset",
+    # 11 Dec 2026 batch 2
+    "B09B96TG33": "echo-dot-2022-charcoal",
+    "B0FZPWV6WT": "ring-outdoor-camera-2k-plug-in",
+    "B015YP7788": "beurer-po60-bluetooth-pulse-oximeter",
+    "B00OP26T4K": "instant-pot-duo-5-7l-multi-cooker",
+    "B084HVCPRT": "wenko-base-ironing-board",
+    "B001QOJ47E": "levis-501-original-fit-jeans-30w-34l",
+    "B09MXCCT1C": "levis-512-slim-taper-jeans-32w-34l",
+    "B01GBAJPP8": "brandit-mens-flannel-check-shirt-3xl",
+    "B07V1SKR4Y": "thomas-sabo-maze-star-pendant",
+    "B07TY8MGFZ": "thomas-sabo-star-stud-earrings-h2081",
+    "B01DUC2S40": "perricone-md-face-finishing-tinted-moisturiser-spf30",
+    "B018IWKT2K": "it-cosmetics-bye-bye-pores-pressed-powder",
+    "B07QPGYKSQ": "shimano-altus-fc-mt210-chainset",
+    "B092VJWJRF": "sram-sx-eagle-12-speed-rear-derailleur",
+    "B09LHX3717": "sammies-by-samsonite-happy-sammies-kids-cabin-suitcase",
+    "B01ACI6C0Q": "rite-in-the-rain-weatherproof-hard-cover-notebook",
+    "B0G41B64GH": "moleskine-18-month-weekly-planner-2026-2027",
+    "B06XCBV4B9": "show-me-a4-mini-whiteboards-pack-of-30",
 }
 
 
@@ -198,6 +217,14 @@ def amazon_brand(title: str) -> str:
         return t[: len("JACK & JONES")]
     if t.lower().startswith("thomas sabo"):
         return t[: len("Thomas Sabo")]
+    if t.lower().startswith('perricone md'):
+        return t[: len('perricone md')]
+    if t.lower().startswith('it cosmetics'):
+        return t[: len('it cosmetics')]
+    if t.lower().startswith('rite in the rain'):
+        return t[: len('rite in the rain')]
+    if t.lower().startswith('sammies by samsonite'):
+        return "Samsonite"
     return t.split()[0] if t else ""
 
 
@@ -232,6 +259,42 @@ def amazon_blurb(title: str) -> str:
         return "Sterling silver ear climber earrings." if "sterling silver" in t else "Ear climber earrings."
     if "wireless gaming headset" in t:
         return "A wireless gaming headset."
+    if 'echo dot (2022' in t:
+        return 'An Echo Dot smart speaker.'
+    if 'outdoor camera 2k' in t:
+        return 'A plug-in outdoor camera.'
+    if 'pulse oximeter' in t:
+        return 'A Bluetooth pulse oximeter.'
+    if 'instant pot duo 5.7l' in t:
+        return 'A 5.7L 7-in-1 multi cooker.'
+    if 'wenko base ironing board' in t:
+        return 'An ironing board.'
+    if '501 original fit jeans' in t:
+        return 'Original fit jeans.'
+    if '512 slim taper' in t:
+        return 'Slim taper jeans.'
+    if 'flannel check shirt' in t:
+        return 'A flannel check shirt.'
+    if 'maze star' in t:
+        return 'A sterling silver pendant.'
+    if 'h2081' in t:
+        return 'Sterling silver stud earrings.'
+    if 'tinted moisturiser spf30' in t:
+        return 'A tinted moisturiser with SPF30.'
+    if 'bye bye pores' in t:
+        return 'A pressed powder.'
+    if 'fc-mt210' in t:
+        return 'A 9-speed chainset.'
+    if 'sx eagle' in t:
+        return 'A 12-speed rear derailleur.'
+    if 'happy sammies' in t:
+        return "A kids' upright cabin suitcase."
+    if 'rite in the rain' in t:
+        return 'A weatherproof notebook.'
+    if 'moleskine 18-month weekly planner' in t:
+        return 'An 18-month weekly planner.'
+    if 'mini whiteboards' in t:
+        return 'A pack of 30 mini whiteboards.'
     return ""
 
 

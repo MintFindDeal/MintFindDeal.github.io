@@ -343,6 +343,24 @@
     if (t.indexOf("3-in-1 ultimate snack maker") !== -1) return "A 3-in-1 snack maker.";
     if (t.indexOf("ear climber") !== -1) return t.indexOf("sterling silver") !== -1 ? "Sterling silver ear climber earrings." : "Ear climber earrings.";
     if (t.indexOf("wireless gaming headset") !== -1) return "A wireless gaming headset.";
+    if (t.indexOf("echo dot (2022") !== -1) return "An Echo Dot smart speaker.";
+    if (t.indexOf("outdoor camera 2k") !== -1) return "A plug-in outdoor camera.";
+    if (t.indexOf("pulse oximeter") !== -1) return "A Bluetooth pulse oximeter.";
+    if (t.indexOf("instant pot duo 5.7l") !== -1) return "A 5.7L 7-in-1 multi cooker.";
+    if (t.indexOf("wenko base ironing board") !== -1) return "An ironing board.";
+    if (t.indexOf("501 original fit jeans") !== -1) return "Original fit jeans.";
+    if (t.indexOf("512 slim taper") !== -1) return "Slim taper jeans.";
+    if (t.indexOf("flannel check shirt") !== -1) return "A flannel check shirt.";
+    if (t.indexOf("maze star") !== -1) return "A sterling silver pendant.";
+    if (t.indexOf("h2081") !== -1) return "Sterling silver stud earrings.";
+    if (t.indexOf("tinted moisturiser spf30") !== -1) return "A tinted moisturiser with SPF30.";
+    if (t.indexOf("bye bye pores") !== -1) return "A pressed powder.";
+    if (t.indexOf("fc-mt210") !== -1) return "A 9-speed chainset.";
+    if (t.indexOf("sx eagle") !== -1) return "A 12-speed rear derailleur.";
+    if (t.indexOf("happy sammies") !== -1) return "A kids' upright cabin suitcase.";
+    if (t.indexOf("rite in the rain") !== -1) return "A weatherproof notebook.";
+    if (t.indexOf("moleskine 18-month weekly planner") !== -1) return "An 18-month weekly planner.";
+    if (t.indexOf("mini whiteboards") !== -1) return "A pack of 30 mini whiteboards.";
     return "";
   }
 
