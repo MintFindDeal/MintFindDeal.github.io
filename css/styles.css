@@ -1023,6 +1023,33 @@ body.codes-drawer-lock { overflow: hidden; }
 .newsletter-success:focus { outline: none; }
 .newsletter-success:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
 .newsletter-form .primary { width: 100%; }
+.newsletter-card.is-repeat { border-color: var(--gold); }
+.newsletter-repeat { margin: 0; max-width: 40ch; }
+.newsletter-repeat[hidden] { display: none; }
+.newsletter-repeat:focus { outline: none; }
+.newsletter-repeat:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+.newsletter-repeat-title {
+  margin: 0 0 8px;
+  color: var(--gold);
+  font-family: var(--serif);
+  font-size: 1.6rem;
+  line-height: 1.15;
+}
+.newsletter-repeat-body { margin: 0 0 18px; color: var(--ink-soft); font-size: 1rem; line-height: 1.55; }
+.newsletter-repeat-body a { color: var(--gold); }
+.newsletter-repeat-retry {
+  appearance: none;
+  background: none;
+  border: 1px solid var(--hair);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9rem;
+  padding: 12px 16px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.newsletter-repeat-retry:hover { border-color: var(--gold); color: var(--gold); }
+.newsletter-repeat-retry:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
 .newsletter-footer {
   margin-top: 36px;
   padding-top: 32px;
@@ -1103,7 +1130,8 @@ body.codes-drawer-lock { overflow: hidden; }
   .newsletter-infeed-card h2,
   .newsletter-infeed-lede { grid-column: 1; }
   .newsletter-infeed-card .newsletter-card { grid-column: 2; grid-row: 1 / span 4; }
-  .newsletter-infeed-card .newsletter-success { grid-column: 2; }
+  .newsletter-infeed-card .newsletter-success,
+  .newsletter-infeed-card .newsletter-repeat { grid-column: 2; }
 }
 @media (max-width: 720px) {
   .newsletter-infeed-card { padding: 24px 18px 20px; }

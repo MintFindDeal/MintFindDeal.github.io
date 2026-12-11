@@ -1,0 +1,99 @@
+# The deals email: sent automatically on Mondays and Thursdays to confirmed
+# subscribers, through Brevo (transactional API, one email each).
+# Runs on GitHub's computers, not in the browser. No key is ever in the site.
+#
+# Needed secrets (all already in use by the other newsletter workflows):
+#   SUPABASE_URL, SUPABASE_SECRET_KEY, BREVO_API_KEY
+# Optional secret: EBAY_CAMPAIGN_ID (falls back to the site's own campaign ID,
+# 5339274263, from js/affiliate.js).
+# Needs the table digest_sends
+# (supabase/migrations/20261211120000_digest_sends.sql). Until it is applied,
+# a real send stops before sending anything; a dry run says so.
+#
+# What it does, in order:
+#   1. Reads deals from Supabase and keeps only those the website itself would
+#      show (published, checked in the last 7 days, used deals that still beat
+#      new by 30%, no seed rows). Amazon deals carry no price, no % off and no
+#      picture; they get a "See today's price on Amazon" button labelled Ad.
+#   2. Reads confirmed, not-unsubscribed subscribers from Supabase and checks
+#      each one is on Brevo list 3 with no Brevo block or list unsubscribe.
+#   3. Sends each person the deals in the categories they chose (all deals if
+#      they chose none; no email if nothing matches).
+#   4. Claims each send in digest_sends first, so nobody gets two on a day, and
+#      stops at the cap (200 a run; never over Brevo's 300 a day).
+#
+# Manual run: Actions > Newsletter deals email > Run workflow.
+#   dry_run (default on): reports who would be emailed and attaches a preview
+#   of the email. Sends nothing and records nothing.
+#   test_email: with dry_run off, sends ONE email to that address only.
+# To pause the automatic sends without a code change, set the repository
+# variable DIGEST_PAUSED to true (Settings > Secrets and variables > Actions >
+# Variables). Delete it, or set it to anything else, to resume.
+
+name: Newsletter deals email
+
+on:
+  schedule:
+    - cron: "0 8 * * 1,4"   # Mondays and Thursdays, 08:00 UTC (08:00 GMT in winter, 09:00 BST in summer)
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Report only: send nothing and record nothing"
+        type: boolean
+        default: true
+      test_email:
+        description: "Optional: send ONE test email to this address only (needs dry_run off)"
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: newsletter-digest
+  cancel-in-progress: false
+
+jobs:
+  send:
+    name: Send the deals email
+    if: ${{ vars.DIGEST_PAUSED != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Send
+        env:
+          MINTFIND_DIGEST_ENABLED: "true"
+          BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+          BREVO_LIST_ID: ${{ vars.BREVO_LIST_ID }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          EBAY_CAMPAIGN_ID: ${{ secrets.EBAY_CAMPAIGN_ID }}
+          # Scheduled runs only ever send on these London weekdays.
+          DIGEST_ONLY_DAYS: ${{ github.event_name == 'schedule' && 'Monday,Thursday' || '' }}
+          EVENT: ${{ github.event_name }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          TEST_EMAIL: ${{ inputs.test_email }}
+        run: |
+          set -euo pipefail
+          mkdir -p digest-preview
+          args=()
+          if [ "$EVENT" = "workflow_dispatch" ] && [ "$DRY_RUN" = "true" ]; then
+            args+=(--dry-run --preview-out=digest-preview/preview.html)
+          fi
+          if [ "$EVENT" = "workflow_dispatch" ] && [ -n "$TEST_EMAIL" ]; then
+            args+=("--test-email=$TEST_EMAIL")
+          fi
+          node scripts/send-deals-email.mjs "${args[@]}"
+      - name: Keep the preview
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: deals-email-preview
+          path: digest-preview/preview.html
+          retention-days: 7
+          if-no-files-found: ignore

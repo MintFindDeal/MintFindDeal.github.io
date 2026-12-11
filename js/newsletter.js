@@ -12,6 +12,9 @@
 
   var CONSENT_TEXT = "Email me the best deals twice a week, on Mondays and Thursdays. Unsubscribe any time.";
   var SUCCESS = "Thank you. We\u2019ve recorded your request. We\u2019ll send a short email to confirm before the first send, and you can unsubscribe at any time.";
+  var REPEAT_TITLE = "You\u2019re already signed up.";
+  var REPEAT_BODY = "That email address is already on our list. Check your inbox and spam folder for our confirmation email, or look out for our deals on Mondays and Thursdays. If you unsubscribed and would like to rejoin, write to hello@mintfind.co.uk.";
+  var REPEAT_RETRY = "Use a different email address";
   var UNAVAILABLE = "The deals email isn\u2019t taking sign-ups just yet. Please try again later, or write to hello@mintfind.co.uk.";
   var RATE = "Please wait a moment before trying again.";
   var EMAIL_ERROR = "Please enter a valid email address.";
@@ -218,12 +221,14 @@
           categories: selectedCategories(form)
         })
       }).then(function (res) {
-        /* 201 = inserted. 409 = this address is already on the list.
-           Both are shown as the same success, so the form does not reveal
-           whether an address is already held. */
+        /* 201 = inserted: show the thank-you. 409 = this address is already
+           on the list: say so plainly and point to the confirmation email,
+           instead of repeating the thank-you. The message does not say
+           whether the address is pending, confirmed or unsubscribed. */
         if (res.ok || res.status === 409) {
           try { sessionStorage.setItem("mintfind.newsletter.last", String(Date.now())); } catch (e) { /* private mode */ }
-          showSuccess(form, card, button);
+          if (res.status === 409) showRepeat(form, card, button);
+          else showSuccess(form, card, button);
           return;
         }
         setStatus(form, res.status === 429 || res.status === 400 ? RATE : UNAVAILABLE, "error");
@@ -256,6 +261,53 @@
       setStatus(form, SUCCESS, "ok");
       form.hidden = false;
     }
+    if (button) {
+      button.disabled = false;
+      button.removeAttribute("aria-busy");
+    }
+    rememberDismissed();
+  }
+
+  /* Shown when the address is already on the list (HTTP 409). It has its own
+     element so it never reuses the thank-you text, and a button to try
+     another address. Built here so every form (home, footer, in-feed) gets it. */
+  function showRepeat(form, card, button) {
+    var host = card || form.parentNode;
+    var note = host && host.querySelector(".newsletter-repeat");
+    if (!note) {
+      note = document.createElement("div");
+      note.className = "newsletter-repeat";
+      note.setAttribute("role", "status");
+      note.setAttribute("aria-live", "polite");
+      var title = document.createElement("p");
+      title.className = "newsletter-repeat-title";
+      title.textContent = REPEAT_TITLE;
+      var body = document.createElement("p");
+      body.className = "newsletter-repeat-body";
+      body.textContent = REPEAT_BODY;
+      var retry = document.createElement("button");
+      retry.type = "button";
+      retry.className = "newsletter-repeat-retry";
+      retry.textContent = REPEAT_RETRY;
+      retry.addEventListener("click", function () {
+        note.hidden = true;
+        if (host) host.classList.remove("is-repeat");
+        form.hidden = false;
+        var email = $(form, 'input[name="email"]');
+        if (email) { email.value = ""; email.focus(); }
+        try { sessionStorage.removeItem("mintfind.newsletter.last"); } catch (e) { /* private mode */ }
+      });
+      note.appendChild(title);
+      note.appendChild(body);
+      note.appendChild(retry);
+      if (form.nextSibling) form.parentNode.insertBefore(note, form.nextSibling);
+      else form.parentNode.appendChild(note);
+    }
+    if (host) host.classList.add("is-repeat");
+    form.hidden = true;
+    note.hidden = false;
+    note.setAttribute("tabindex", "-1");
+    if (typeof note.focus === "function") note.focus();
     if (button) {
       button.disabled = false;
       button.removeAttribute("aria-busy");
@@ -381,6 +433,7 @@
   window.MintFindNewsletter = {
     bind: bind,
     placeInfeed: placeInfeed,
-    consentText: CONSENT_TEXT
+    consentText: CONSENT_TEXT,
+    repeatText: REPEAT_TITLE + " " + REPEAT_BODY
   };
 })();

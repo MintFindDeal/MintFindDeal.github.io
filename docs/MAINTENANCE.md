@@ -137,6 +137,22 @@ We use MintFind's own confirm-token links (`/confirm/?t=…`), not Brevo's doubl
 
 The Edge Function in `supabase/functions/send-confirm-email` is deployed with "Verify JWT" off (via `.github/workflows/deploy-functions.yml`, which uses the official Supabase CLI and Docker so `confirm.html` is bundled) and checks the row id and confirm token against the database itself. The workflow needs the GitHub secret `SUPABASE_ACCESS_TOKEN` (made at https://supabase.com/dashboard/account/tokens, with Edge Functions write permission). After that secret is set, run **Actions > Deploy Edge Functions > Run workflow** once, or it will run itself when function files are pushed to `main`. Its email template is a copy of `emails/confirm.html`; if you edit one, edit the other (they must stay identical).
 
+### Automated deals email (Mondays and Thursdays)
+
+`.github/workflows/newsletter-digest.yml` runs `scripts/send-deals-email.mjs` at 08:00 UTC on Mondays and Thursdays and sends the deals email through Brevo's transactional API, one email per person. It uses the same three secrets as the confirm and sync workflows (`BREVO_API_KEY`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`) and optionally `EBAY_CAMPAIGN_ID` (otherwise the site's own campaign ID from `js/affiliate.js`).
+
+- **Which deals:** the site's own rules, by loading `js/affiliate.js`, `js/travel.js` and `js/live-deals.js`: published, not seed, not expired, checked in the last 7 days, used deals that still beat new by 30%. Hotel and flight packages are left out. If nothing passes, nothing is sent. Amazon deals show no price, no % off and no picture, with a gold "See today's price on Amazon" button labelled Ad (tag `mintfind-21`). Other deals show the stored price, the honest earlier-price label (Was, RRP or Previously) and the saving. eBay links carry campaign `5339274263`.
+- **Who:** confirmed and not unsubscribed in Supabase (the site's unsubscribe link writes there), **and** on Brevo list 3 with no Brevo block or list unsubscribe. If Brevo cannot be read, nothing is sent. Each person's own `/unsubscribe/?t=` link is in the email, with a `List-Unsubscribe` header.
+- **Categories:** no categories ticked means every deal; ticked categories mean only those, and nobody is emailed if none match.
+- **No double sends and the 300 a day:** each send is claimed in `digest_sends` (one row per person per London day) before it goes. A run sends at most 200, and never more than 300 minus 10 spare minus every confirmation and digest email in the last 24 hours. If more people are waiting, run the workflow again later the same day; it carries on without repeats.
+- **Needs the migration** `supabase/migrations/20261211120000_digest_sends.sql` applied once before the first real send. A real send stops before sending anything without it; a dry run says so.
+- **Preview safely:** Actions > Newsletter deals email > Run workflow with *dry_run* left on. It lists how many people would get which categories, sends nothing, records nothing, and attaches the email as `deals-email-preview`. Switch *dry_run* off and give *test_email* to send one test email to that address only.
+- **Pause:** set the repository variable `DIGEST_PAUSED` to `true` to skip the scheduled sends without a code change.
+- **Before each send day:** Deal Scout's deals must have been checked in the last 7 days, or they drop out of the email. Tests: `node scripts/tests/test-send-deals-email.mjs` (and `node scripts/tests/test-newsletter-repeat.mjs` if playwright-core and Chrome are installed).
+- **eBay Partner Network** requires written approval before eBay links are promoted by email. Confirm that with EPN before any eBay deal goes in the email.
+
+A second sign-up with an address already on the list (HTTP 409) now shows "You're already signed up." with the next steps, instead of the thank-you text.
+
 ### What Steven still needs to do
 
 The new API key (Contacts, Email campaigns, and Transactional emails) is already in the GitHub secret, and the old key has been deleted.
