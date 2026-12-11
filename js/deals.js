@@ -641,7 +641,7 @@
     if (!grid || !window.MintFindLive) return;
     var heading = document.getElementById("shortlist-heading");
     var note = document.querySelector("#shortlist .price-check-note");
-    window.MintFindLive.loadShortlist(24).then(function (r) {
+    window.MintFindLive.loadShortlist(60).then(function (r) {
       grid.setAttribute("data-source", r.from);
       clear(grid);
       if (!r.rows.length) {
@@ -1010,6 +1010,17 @@
   function syncFilters() { els.filtersWrap.open = mq.matches; }
   syncFilters();
   if (mq.addEventListener) mq.addEventListener("change", syncFilters);
+  /* On phones and tablets the Price (and Shop for) pills sit inside the Filters drawer, so the
+     deals start straight under the sort bar. On desktop they stay in the main column. */
+  var quickBox = document.getElementById("quick-filters");
+  var quickHome = quickBox ? quickBox.parentNode : null, quickNext = quickBox ? quickBox.nextSibling : null;
+  function placeQuick() {
+    if (!quickBox || !els.filtersWrap || !els.filters) return;
+    if (mq.matches) { if (quickBox.parentNode !== quickHome) quickHome.insertBefore(quickBox, quickNext); }
+    else if (quickBox.parentNode !== els.filtersWrap) els.filtersWrap.insertBefore(quickBox, els.filters);
+  }
+  placeQuick();
+  if (mq.addEventListener) mq.addEventListener("change", placeQuick);
 
   /* Lets the search suggestions (js/suggest.js) open a filtered view without a page load. */
   window.MintFindBrowse = { go: function (patch) { go(patch); window.scrollTo({ top: 0 }); } };

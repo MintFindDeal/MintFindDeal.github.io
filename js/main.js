@@ -91,4 +91,28 @@
   };
   favs.render();
   window.MintFindFavs = favs;
+
+  /* ---- App launch banner: stays hidden until MINTFIND_CONFIG.appLaunch.live is true and a store link is set ---- */
+  var appBanner = document.getElementById("app-launch-banner");
+  if (appBanner) {
+    var launch = (window.MINTFIND_CONFIG && window.MINTFIND_CONFIG.appLaunch) || {};
+    var storeOk = function (u, hosts) { return typeof u === "string" && hosts.some(function (h) { return u.indexOf("https://" + h + "/") === 0; }); };
+    var iosOk = storeOk(launch.iosUrl, ["apps.apple.com", "itunes.apple.com"]);
+    var androidOk = storeOk(launch.androidUrl, ["play.google.com"]);
+    var BANNER_KEY = THEME_KEY.replace(/theme$/, "appbanner-closed");
+    var bannerClosed = false;
+    try { bannerClosed = localStorage.getItem(BANNER_KEY) === "1"; } catch (e) { /* ignore */ }
+    if (launch.live === true && (iosOk || androidOk) && !bannerClosed) {
+      [["ios", iosOk, launch.iosUrl], ["android", androidOk, launch.androidUrl]].forEach(function (s) {
+        var link = appBanner.querySelector('[data-store="' + s[0] + '"]');
+        if (link && s[1]) { link.setAttribute("href", s[2]); link.setAttribute("rel", "noopener"); link.hidden = false; }
+      });
+      appBanner.hidden = false;
+    }
+    var bannerClose = appBanner.querySelector(".app-banner-close");
+    if (bannerClose) bannerClose.addEventListener("click", function () {
+      appBanner.hidden = true;
+      try { localStorage.setItem(BANNER_KEY, "1"); } catch (e) { /* keep it closed for this visit only */ }
+    });
+  }
 })();

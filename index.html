@@ -69,6 +69,18 @@
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
+<!-- App launch banner. OFF until the apps are in the stores (nothing is shown today: it stays hidden and takes no space).
+     To switch it on at launch, set appLaunch.live to true and fill in both store URLs in js/config.js
+     (js/main.js then removes the hidden attribute). No store badges or links are shown before then. -->
+<div id="app-launch-banner" class="app-banner" hidden>
+  <div class="wrap app-banner-inner">
+    <img class="app-banner-mark" src="/assets/mark.svg" alt="" width="24" height="24">
+    <p class="app-banner-text"><strong>Get the app</strong> <span>MintFind is now on iOS and Android.</span></p>
+    <a class="app-banner-link" data-store="ios" href="#" hidden>App Store</a>
+    <a class="app-banner-link" data-store="android" href="#" hidden>Google Play</a>
+    <button class="app-banner-close" type="button" aria-label="Close app banner">&times;</button>
+  </div>
+</div>
 <header class="site-header">
   <div class="wrap bar">
     <a class="brand" href="/" aria-label="MintFind home"><img class="brand-mark" src="/assets/mark.svg" alt="" width="40" height="40"><span class="wordmark">MINTFIND</span></a>
@@ -90,37 +102,17 @@
   <nav class="cats" aria-label="Categories"><ul><li><a data-cat="all" href="/deals/" aria-current="false">All deals</a></li><li><a data-cat="clothing" href="/deals/?category=clothing" aria-current="false">Clothing &amp; Shoes</a></li><li><a data-cat="home" href="/deals/?category=home" aria-current="false">Home &amp; Furniture</a></li><li><a data-cat="electricals" href="/deals/?category=electricals" aria-current="false">Electricals</a></li><li><a data-cat="jewellery" href="/deals/?category=jewellery" aria-current="false">Jewellery &amp; Watches</a></li><li><a data-cat="outdoor" href="/deals/?category=outdoor" aria-current="false">Outdoor &amp; Camping</a></li><li><a data-cat="travel" href="/deals/?category=travel" aria-current="false">Travel &amp; Holiday</a></li><li><a data-cat="sports" href="/deals/?category=sports" aria-current="false">Sports &amp; Fitness</a></li><li><a data-cat="beauty" href="/deals/?category=beauty" aria-current="false">Beauty &amp; Hair</a></li><li><a data-cat="office" href="/deals/?category=office" aria-current="false">Office</a></li></ul></nav>
 </header>
 <main id="main">
-  <section class="hero" aria-labelledby="hero-heading">
-    <div class="wrap hero-grid">
-      <div>
-        <p class="eyebrow">UK · Nine categories · Launching soon</p>
-        <h1 id="hero-heading">The shortlist starts at 30% off (20% for travel).</h1>
-        <p class="lede">MintFind finds UK deals at least 30% off (20% for travel), new and used, across clothing &amp; shoes, home &amp; furniture, electricals, jewellery &amp; watches, outdoor &amp; camping, travel &amp; holiday, sports &amp; fitness, beauty &amp; hair, and office. Filter by what you want, save favourites, then buy from the retailer.</p>
-        <p class="hero-actions"><a class="btn" href="#shortlist">Current shortlist</a><a class="btn ghost" href="/how-we-price/">How we price</a></p>
-        <p class="coming-soon">Coming soon to the App Store and Google Play.</p>
-        <ul class="store-badges">
-          <li><span class="store-kicker">Coming soon</span><span class="store-name">App Store</span></li>
-          <li><span class="store-kicker">Coming soon</span><span class="store-name">Google Play</span></li>
-        </ul>
-        <p class="micro">The app is launching soon. Check back here for download links.</p>
-      </div>
-      <div class="hero-emblem"><img src="/assets/mark.svg" alt="MintFind: a gold letter M inside a gold ring" width="340" height="340"><p>Deals · 30% off and above</p></div>
-    </div>
-  </section>
-  <div class="facts-wrap">
-    <ul class="facts">
-      <li><strong>30%+</strong><span>Minimum discount before a deal is listed (20% for travel)</span></li>
-      <li><strong>6 hours</strong><span>How often the deal list refreshes</span></li>
-      <li><strong>Nine</strong><span>Categories, new and used</span></li>
-      <li><strong>On device</strong><span>Favourites stay on your phone or browser, not in an account</span></li>
-    </ul>
-  </div>
-  <section id="shortlist" class="section" aria-labelledby="shortlist-heading">
+  <section id="shortlist" class="section section-deals" aria-labelledby="shortlist-heading">
     <div class="wrap">
-      <div class="section-head">
-        <p class="eyebrow">Current shortlist</p>
-        <h2 id="shortlist-heading">Thirty-seven deals of at least 30% off (20% for travel).</h2>
+      <div class="section-head home-deals-head">
+        <h1 id="shortlist-heading">Thirty-seven deals of at least 30% off (20% for travel).</h1>
         <p class="price-check-note">Prices checked between 5 Dec and 11 Dec 2026, may have changed.</p>
+        <nav class="home-deals-bar" aria-label="Browse deals">
+          <a href="/deals/" aria-current="true">All</a>
+          <a href="/deals/?condition=new">New</a>
+          <a href="/deals/?condition=used">Used</a>
+          <a class="home-deals-more" href="/deals/">Filters &amp; sort</a>
+        </nav>
       </div>
       <div class="shortlist-layout">
       <aside id="top-deals" class="top-deals" hidden></aside>
@@ -878,6 +870,31 @@
       </div>
     </div>
   </section>
+  <section class="hero hero-intro" aria-labelledby="hero-heading">
+    <div class="wrap hero-grid">
+      <div>
+        <p class="eyebrow">UK · Nine categories · Launching soon</p>
+        <h2 id="hero-heading">The shortlist starts at 30% off (20% for travel).</h2>
+        <p class="lede">MintFind finds UK deals at least 30% off (20% for travel), new and used, across clothing &amp; shoes, home &amp; furniture, electricals, jewellery &amp; watches, outdoor &amp; camping, travel &amp; holiday, sports &amp; fitness, beauty &amp; hair, and office. Filter by what you want, save favourites, then buy from the retailer.</p>
+        <p class="hero-actions"><a class="btn" href="/deals/">All deals</a><a class="btn ghost" href="/how-we-price/">How we price</a></p>
+        <p class="coming-soon">Coming soon to the App Store and Google Play.</p>
+        <ul class="store-badges">
+          <li><span class="store-kicker">Coming soon</span><span class="store-name">App Store</span></li>
+          <li><span class="store-kicker">Coming soon</span><span class="store-name">Google Play</span></li>
+        </ul>
+        <p class="micro">The app is launching soon. Check back here for download links.</p>
+      </div>
+      <div class="hero-emblem"><img src="/assets/mark.svg" alt="MintFind: a gold letter M inside a gold ring" width="340" height="340"><p>Deals · 30% off and above</p></div>
+    </div>
+  </section>
+  <div class="facts-wrap">
+    <ul class="facts">
+      <li><strong>30%+</strong><span>Minimum discount before a deal is listed (20% for travel)</span></li>
+      <li><strong>6 hours</strong><span>How often the deal list refreshes</span></li>
+      <li><strong>Nine</strong><span>Categories, new and used</span></li>
+      <li><strong>On device</strong><span>Favourites stay on your phone or browser, not in an account</span></li>
+    </ul>
+  </div>
   <section id="categories" class="section section-alt" aria-labelledby="categories-heading">
     <div class="wrap">
       <div class="section-head">
