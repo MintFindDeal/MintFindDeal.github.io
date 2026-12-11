@@ -1,0 +1,59 @@
+# MintFind eBay UK deals importer. Runs on GitHub's computers, not on the box or the website.
+#
+# Every 6 hours it reads new, fixed-price eBay UK listings that eBay itself shows with a
+# "Was" price at least 30% higher, and saves them to the live deals table (scripts/import-ebay-deals.mjs).
+# Used items are NOT imported (no automated new-price check yet). Rows not seen for 7 days are hidden.
+#
+# Until EBAY_CLIENT_ID and EBAY_CLIENT_SECRET are added as secrets, every run ends green
+# with a one-line notice and does nothing, so this file is safe to add before the eBay
+# developer account is approved.
+#
+# Secrets (Settings > Secrets and variables > Actions):
+#   already set:   SUPABASE_URL, SUPABASE_SECRET_KEY, EBAY_CAMPAIGN_ID
+#   still to add:  EBAY_CLIENT_ID (the Production "App ID"), EBAY_CLIENT_SECRET (the Production "Cert ID")
+# Optional variable: MINTFIND_EBAY_IMPORT_PAUSED = true  (skips the whole job; set it back to false or delete it to resume)
+#
+# Alerts: if the job fails, GitHub emails the account that last changed the schedule below,
+# as with the other MintFind workflows (see docs/MAINTENANCE.md).
+
+name: Import eBay deals
+
+on:
+  schedule:
+    - cron: "41 */6 * * *"   # every 6 hours, at 41 minutes past (UTC); deal checks run at 17 past
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Report only: read eBay, write nothing"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: import-ebay-deals
+  cancel-in-progress: false
+
+jobs:
+  import:
+    name: Import eBay UK deals
+    if: vars.MINTFIND_EBAY_IMPORT_PAUSED != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Run the importer's own tests (mocked, no keys used)
+        run: node --test scripts/tests/test-import-ebay-deals.mjs
+      - name: Import from eBay UK
+        env:
+          EBAY_CLIENT_ID: ${{ secrets.EBAY_CLIENT_ID }}
+          EBAY_CLIENT_SECRET: ${{ secrets.EBAY_CLIENT_SECRET }}
+          EBAY_CAMPAIGN_ID: ${{ secrets.EBAY_CAMPAIGN_ID }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
+        run: node scripts/import-ebay-deals.mjs

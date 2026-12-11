@@ -1,0 +1,457 @@
+#!/usr/bin/env node
+/* MintFind eBay UK deals importer. Run by .github/workflows/import-ebay-deals.yml every
+   6 hours, on GitHub's computers (never on the website, never in the browser).
+
+   What it does
+   1. Asks the eBay Browse API (marketplace EBAY_GB, ebay.co.uk, GBP) for NEW, fixed-price
+      listings in the nine locked categories, from UK sellers, shipped to the UK.
+   2. Keeps only listings where eBay itself shows a previous ("Was") price and the price is
+      at least 30% below it. Price treatments MINIMUM_ADVERTISED_PRICE (price hidden until
+      checkout) and anything without eBay's own previous price are skipped. No RRP is ever
+      invented or typed in here.
+   3. Writes the survivors to public.deals (source = 'ebay', upsert key source + external_id),
+      with a private row in public.deal_evidence, and sets checked_at on every run.
+   4. Hides eBay rows that have not been seen for 7 days (expires_at + expired_reason, the
+      same fields scripts/deals-health.mjs uses). The database also hides any row whose
+      checked_at is more than 7 London days old, so a stopped importer cannot leave old
+      prices on the site.
+
+   USED ITEMS ARE NOT IMPORTED. The rule for used deals is a saving of at least 30% against
+   the same model sold new, in stock, at a linkable UK shop (never Amazon or eBay), including
+   postage and the eBay Buyer Protection fee. There is no automated new-price lookup yet, so
+   every used listing is skipped and counted in the log. Add a verified new-price source
+   before changing that.
+
+   Links: affiliate_url is the item's ebay.co.uk address with the UK eBay Partner Network
+   tracking added (campid from EBAY_CAMPAIGN_ID, mkrid 710-53481-19255-0, siteid 3, toolid
+   10001, mkevt 1, mkcid 1). js/affiliate.js re-applies the same parameters when a card is
+   drawn, so the site and this file agree.
+
+   Environment (secrets are never printed):
+     EBAY_CLIENT_ID, EBAY_CLIENT_SECRET   eBay developer app keys (production). If either is
+                                          empty the run ends quietly with exit code 0.
+     EBAY_CAMPAIGN_ID                     EPN campaign id (digits). Without it links are stored
+                                          untracked (the site still tracks them at display time).
+     SUPABASE_URL                         https://<project>.supabase.co
+     SUPABASE_SECRET_KEY                  secret (or service_role) key. Not needed for DRY_RUN.
+     DRY_RUN                              "true": read from eBay, write nothing anywhere.
+     EBAY_MAX_PER_CATEGORY                most deals kept per category per run (default 25).
+     EBAY_PAGE_SIZE                       listings read per search, 1 to 200 (default 100).
+     EBAY_STALE_DAYS                      hide eBay rows not seen for this many days (default 7).
+*/
+import { appendFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+export const MARKETPLACE = "EBAY_GB";
+export const MIN_DISCOUNT = 30;
+export const MAX_DISCOUNT = 90;          // above this the "was" price is not believable
+export const MIN_SALE_PRICE = 5;         // pounds; tiny items are not worth a deal card
+export const MIN_FEEDBACK_PERCENT = 98;
+export const MIN_FEEDBACK_SCORE = 50;
+export const SOURCE = "ebay";
+export const EPN = { mkevt: "1", mkcid: "1", mkrid: "710-53481-19255-0", siteid: "3", toolid: "10001" };
+/* eBay's own previous-price treatments. LIST_PRICE is eBay's strike-through ("Was") price,
+   the price the seller recently listed the item for or sold it for. MARKDOWN is a seller
+   promotion with a Was price and an end date. MINIMUM_ADVERTISED_PRICE hides the real price. */
+export const ACCEPTED_TREATMENTS = new Set(["LIST_PRICE", "MARKDOWN"]);
+export const CATEGORIES = ["clothing", "home", "electricals", "jewellery", "outdoor", "travel", "sports", "beauty", "office"];
+
+/* eBay UK top-level category ids (null = search by words only). Each entry is one Browse
+   search. A search that eBay rejects is logged and skipped; the run carries on. */
+const CLOTHING = "11450", HOME = "11700", PHONES = "15032", COMPUTERS = "58058", ELECTRONICS = "293",
+  GAMES = "1249", JEWELLERY = "281", SPORT = "888", BEAUTY = "26395", BUSINESS = "12576";
+export const SEARCHES = [
+  ["clothing", CLOTHING, "women dress coat jumper"], ["clothing", CLOTHING, "men jacket hoodie trousers"],
+  ["clothing", CLOTHING, "trainers boots shoes"], ["clothing", CLOTHING, "handbag wallet scarf"],
+  ["home", HOME, "sofa armchair"], ["home", HOME, "mattress bed frame"], ["home", HOME, "duvet bedding set"],
+  ["home", HOME, "rug curtains"], ["home", HOME, "lamp ceiling light"], ["home", HOME, "cookware pan set"],
+  ["home", HOME, "storage cabinet shelf"], ["home", HOME, "garden furniture"], ["home", HOME, "power tool drill"],
+  ["electricals", PHONES, "smartphone"], ["electricals", PHONES, "wireless earbuds"], ["electricals", COMPUTERS, "laptop tablet"],
+  ["electricals", ELECTRONICS, "television soundbar headphones"], ["electricals", GAMES, "games console controller"],
+  ["electricals", HOME, "air fryer kettle coffee machine"], ["electricals", ELECTRONICS, "smart plug bulb camera"],
+  ["jewellery", JEWELLERY, "ring gold silver"], ["jewellery", JEWELLERY, "necklace pendant"], ["jewellery", JEWELLERY, "earrings bracelet"],
+  ["jewellery", JEWELLERY, "watch"],
+  ["outdoor", SPORT, "camping tent"], ["outdoor", SPORT, "sleeping bag camping mat"], ["outdoor", SPORT, "hiking backpack rucksack"],
+  ["outdoor", SPORT, "camping stove cooking"], ["outdoor", SPORT, "torch headlamp lantern"], ["outdoor", SPORT, "camping chair table"],
+  ["outdoor", CLOTHING, "hiking boots waterproof jacket"],
+  ["travel", null, "suitcase luggage"], ["travel", null, "cabin bag carry on"], ["travel", null, "travel adapter packing cubes"],
+  ["travel", CLOTHING, "swimsuit bikini beachwear"],
+  ["sports", SPORT, "dumbbell weights yoga mat"], ["sports", SPORT, "bicycle cycling"], ["sports", SPORT, "golf clubs"],
+  ["sports", SPORT, "tennis badminton racket"], ["sports", SPORT, "running shoes"], ["sports", CLOTHING, "sportswear gym leggings"],
+  ["beauty", BEAUTY, "hair dryer straighteners"], ["beauty", BEAUTY, "electric shaver hair clippers"], ["beauty", BEAUTY, "skincare serum moisturiser"],
+  ["beauty", BEAUTY, "perfume eau de parfum"], ["beauty", BEAUTY, "makeup palette"],
+  ["office", BUSINESS, "office chair"], ["office", BUSINESS, "office desk"], ["office", COMPUTERS, "computer monitor"],
+  ["office", COMPUTERS, "keyboard mouse"], ["office", COMPUTERS, "printer"]
+].map(([category, ebayCategoryId, query]) => ({ category, ebayCategoryId, query }));
+
+const JUNK_TITLE = /\b(job\s?lot|spares?|repairs?|faulty|damaged|for parts|not working|read (the )?description|replica|counterfeit|fake|refurb(ished)?|pre-?owned|used|open box|ex-?display|grade [abc])\b/i;
+
+/* ---------- small helpers ---------- */
+
+export function money(v) {
+  if (v === null || v === undefined || v === "") return null;
+  const n = Number(v);
+  return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : null;
+}
+
+export function legacyId(item) {
+  const raw = String((item && (item.legacyItemId || item.itemId)) || "");
+  const m = raw.match(/^v1\|(\d{9,})\|\d+$/) || raw.match(/^(\d{9,})$/);
+  return m ? m[1] : "";
+}
+
+/* The plain, untracked ebay.co.uk item address: https://www.ebay.co.uk/itm/<id>. */
+export function plainItemUrl(item) {
+  let u;
+  try { u = new URL(item.itemWebUrl); } catch { return ""; }
+  const host = u.hostname.replace(/^www\./, "").toLowerCase();
+  if (u.protocol !== "https:" || !(host === "ebay.co.uk" || host.endsWith(".ebay.co.uk"))) return "";
+  const id = legacyId(item);
+  if (!id) return "";
+  return `https://www.ebay.co.uk/itm/${id}`;
+}
+
+export function trackedUrl(plain, campaignId) {
+  if (!plain || !/^\d{6,}$/.test(String(campaignId || ""))) return plain || "";
+  const u = new URL(plain);
+  u.searchParams.set("mkevt", EPN.mkevt);
+  u.searchParams.set("mkcid", EPN.mkcid);
+  u.searchParams.set("mkrid", EPN.mkrid);
+  u.searchParams.set("siteid", EPN.siteid);
+  u.searchParams.set("campid", String(campaignId));
+  u.searchParams.set("toolid", EPN.toolid);
+  return u.toString();
+}
+
+function cleanText(v) {
+  return String(v == null ? "" : v).replace(/\s+/g, " ").trim();
+}
+
+function slugOf(id) {
+  return `ebay-${id}`;
+}
+
+export function genderOf(title) {
+  const t = String(title || "").toLowerCase();
+  if (/\b(women'?s?|womens|ladies|lady'?s)\b/.test(t)) return "women";
+  if (/\b(men'?s|mens)\b/.test(t)) return "men";
+  if (/\b(girls?'?s?)\b/.test(t)) return "girls";
+  if (/\b(boys?'?s?)\b/.test(t)) return "boys";
+  if (/\b(baby|infant|newborn)\b/.test(t)) return "baby";
+  if (/\bkids?'?s?\b|\bchildren'?s?\b/.test(t)) return "kids";
+  if (/\bunisex\b/.test(t)) return "unisex";
+  return null;
+}
+
+/* Cheapest fixed postage in pounds, 0 for free, null when not known or worked out at checkout. */
+export function postageOf(item) {
+  const opts = Array.isArray(item.shippingOptions) ? item.shippingOptions : [];
+  let best = null;
+  for (const o of opts) {
+    if (o && o.shippingCostType && String(o.shippingCostType).toUpperCase() !== "FIXED") continue;
+    const c = o && o.shippingCost;
+    if (!c || (c.currency && c.currency !== "GBP")) continue;
+    const v = money(c.value);
+    if (v !== null && (best === null || v < best)) best = v;
+  }
+  return best;
+}
+
+/* ---------- the rules, one listing at a time ---------- */
+
+/* Returns { deal } when the listing passes, or { skip: "reason" }. Pure: no network, no clock. */
+export function evaluateListing(item, search, ctx) {
+  const id = legacyId(item);
+  const title = cleanText(item && item.title);
+  if (!id || !title) return { skip: "no id or title" };
+  const isNew = String(item.conditionId || "") === "1000" || /^new( with tags)?$/i.test(cleanText(item.condition));
+  if (!isNew) return { skip: "used" };   // used deals need a verified new-price comparison, see header
+  if (JUNK_TITLE.test(title)) return { skip: "junk title" };
+  if (item.priceDisplayCondition) return { skip: "price hidden until checkout" };
+  if (!item.price || item.price.currency !== "GBP") return { skip: "not GBP" };
+  const mp = item.marketingPrice;
+  if (!mp || !mp.originalPrice) return { skip: "no eBay was-price" };
+  if (!ACCEPTED_TREATMENTS.has(String(mp.priceTreatment || "").toUpperCase())) return { skip: "was-price type not accepted" };
+  if (mp.originalPrice.currency && mp.originalPrice.currency !== "GBP") return { skip: "not GBP" };
+  const sale = money(item.price.value);
+  const was = money(mp.originalPrice.value);
+  if (sale === null || was === null || was <= 0 || sale >= was) return { skip: "no real saving" };
+  if (sale < MIN_SALE_PRICE) return { skip: "price too low" };
+  const exact = ((was - sale) / was) * 100;
+  if (exact < MIN_DISCOUNT) return { skip: "under 30%" };
+  if (exact > MAX_DISCOUNT) return { skip: "was-price not believable" };
+  const country = item.itemLocation && item.itemLocation.country;
+  if (country && country !== "GB") return { skip: "not in the UK" };
+  const seller = item.seller || {};
+  const pct = Number(seller.feedbackPercentage), score = Number(seller.feedbackScore);
+  if (!(pct >= MIN_FEEDBACK_PERCENT) || !(score >= MIN_FEEDBACK_SCORE)) return { skip: "seller feedback too low" };
+  const image = cleanText(item.image && item.image.imageUrl) || cleanText(item.thumbnailImages && item.thumbnailImages[0] && item.thumbnailImages[0].imageUrl);
+  if (!/^https:\/\//i.test(image)) return { skip: "no image" };
+  const plain = plainItemUrl(item);
+  if (!plain) return { skip: "not an ebay.co.uk link" };
+  if (!CATEGORIES.includes(search.category)) return { skip: "unknown category" };
+
+  const postage = postageOf(item);
+  const discount = Math.round(exact * 100) / 100;
+  const row = {
+    source: SOURCE,
+    external_id: id,
+    slug: slugOf(id),
+    title: title.slice(0, 180),
+    brand: null,
+    retailer: "eBay",
+    category: search.category,
+    gender: ["clothing", "travel", "sports"].includes(search.category) ? genderOf(title) : null,
+    condition: "new",
+    condition_label: "New",
+    affiliate_url: trackedUrl(plain, ctx.campaignId),
+    share_url: null,
+    image_url: image,
+    sale_price: sale,
+    original_price: was,
+    discount_percent: discount,
+    ref_label: "Was",
+    ref_caption: null,
+    rrp: false,
+    hide_price: false,
+    affiliate: true,
+    seller_name: cleanText(seller.username) || null,
+    seller_type: null,
+    postage,
+    checked_at: ctx.nowIso,
+    published: true,
+    expires_at: null,
+    expired_reason: null,
+    new_price_gbp: null, new_delivery_gbp: null, new_retailer: null, new_url: null, new_checked_at: null
+  };
+  const evidence = {
+    used_price_seen: sale,
+    new_price_seen: was,
+    postage_seen: postage,
+    screenshot: null,
+    notes: `eBay Browse API, ${MARKETPLACE}, item ${id}. Price £${sale.toFixed(2)}; eBay was-price £${was.toFixed(2)} (${String(mp.priceTreatment).toUpperCase()}); ${discount}% off. Seller ${cleanText(seller.username) || "unknown"} (${pct}% positive, ${score} feedback). Condition: New. No RRP used.`
+  };
+  return { deal: { row, evidence, discount } };
+}
+
+/* Several searches can return the same listing. Keep one, then the best savings first, at most
+   `perCategory` per category so no shelf is flooded. */
+export function selectDeals(found, perCategory) {
+  const byId = new Map();
+  for (const d of found) if (!byId.has(d.row.external_id) || byId.get(d.row.external_id).discount < d.discount) byId.set(d.row.external_id, d);
+  const counts = {};
+  const out = [];
+  for (const d of [...byId.values()].sort((a, b) => b.discount - a.discount || a.row.external_id.localeCompare(b.row.external_id))) {
+    const c = d.row.category;
+    counts[c] = (counts[c] || 0) + 1;
+    if (counts[c] <= perCategory) out.push(d);
+  }
+  return out;
+}
+
+/* ---------- eBay ---------- */
+
+const API = "https://api.ebay.com";
+const sleepMs = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function fetchRetry(fetchImpl, url, init, sleep, tries = 3) {
+  let res;
+  for (let i = 1; i <= tries; i++) {
+    res = await fetchImpl(url, init);
+    if (res.status !== 429 && res.status < 500) return res;
+    if (i < tries) await sleep(500 * 2 ** (i - 1));
+  }
+  return res;
+}
+
+async function snippet(res) {
+  try { return (await res.text()).replace(/\s+/g, " ").trim().slice(0, 200); } catch { return ""; }
+}
+
+export async function getToken(env, fetchImpl, sleep) {
+  const basic = Buffer.from(`${env.EBAY_CLIENT_ID}:${env.EBAY_CLIENT_SECRET}`).toString("base64");
+  const res = await fetchRetry(fetchImpl, `${API}/identity/v1/oauth2/token`, {
+    method: "POST",
+    headers: { Authorization: `Basic ${basic}`, "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=client_credentials&scope=" + encodeURIComponent(`${API}/oauth/api_scope`)
+  }, sleep);
+  if (!res.ok) throw new Error(`eBay sign-in failed (HTTP ${res.status}): ${await snippet(res)}. Check EBAY_CLIENT_ID and EBAY_CLIENT_SECRET are the Production keys.`);
+  const body = await res.json();
+  if (!body || !body.access_token) throw new Error("eBay sign-in answered without an access token.");
+  return body.access_token;
+}
+
+export async function searchEbay(token, search, limit, fetchImpl, sleep) {
+  const params = new URLSearchParams({
+    q: search.query,
+    limit: String(limit),
+    filter: "buyingOptions:{FIXED_PRICE},conditionIds:{1000},deliveryCountry:GB,itemLocationCountry:GB"
+  });
+  if (search.ebayCategoryId) params.set("category_ids", search.ebayCategoryId);
+  const res = await fetchRetry(fetchImpl, `${API}/buy/browse/v1/item_summary/search?${params}`, {
+    headers: { Authorization: `Bearer ${token}`, "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE, Accept: "application/json" }
+  }, sleep);
+  if (!res.ok) throw new Error(`HTTP ${res.status}: ${await snippet(res)}`);
+  const body = await res.json();
+  return Array.isArray(body && body.itemSummaries) ? body.itemSummaries : [];
+}
+
+/* ---------- Supabase (REST, secret key, server side only) ---------- */
+
+function makeDb(base, key, fetchImpl) {
+  async function api(method, pathAndQuery, body, prefer) {
+    const headers = { apikey: key, Accept: "application/json", "Content-Type": "application/json" };
+    if (key.startsWith("eyJ")) headers.Authorization = `Bearer ${key}`;
+    if (prefer) headers.Prefer = prefer;
+    const res = await fetchImpl(`${base}/rest/v1/${pathAndQuery}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
+    const text = await res.text();
+    if (!res.ok) throw new Error(`${method} ${pathAndQuery.split("?")[0]} answered ${res.status}: ${text.replace(/\s+/g, " ").slice(0, 200)}`);
+    return text ? JSON.parse(text) : null;
+  }
+  return { api };
+}
+
+const chunk = (arr, n) => Array.from({ length: Math.ceil(arr.length / n) }, (_, i) => arr.slice(i * n, i * n + n));
+
+export async function writeDeals(db, selected, nowIso, staleDays, log) {
+  const result = { upserted: 0, evidence: 0, expired: 0 };
+  const idByExternal = new Map();
+  for (const part of chunk(selected, 50)) {
+    const saved = await db.api("POST", "deals?on_conflict=source,external_id&select=id,external_id",
+      part.map((d) => d.row), "resolution=merge-duplicates,return=representation");
+    for (const r of saved || []) idByExternal.set(r.external_id, r.id);
+    result.upserted += (saved || []).length;
+  }
+
+  /* Evidence: one private row per deal per day, or sooner when the price or was-price moved. */
+  const since = new Date(new Date(nowIso).getTime() - 24 * 3600000).toISOString();
+  const recent = new Map();
+  const ids = [...idByExternal.values()];
+  for (const part of chunk(ids, 40)) {
+    const rows = await db.api("GET", `deal_evidence?select=deal_id,used_price_seen,new_price_seen&checked_at=gte.${encodeURIComponent(since)}&deal_id=in.(${part.join(",")})&order=checked_at.desc`);
+    for (const r of rows || []) if (!recent.has(r.deal_id)) recent.set(r.deal_id, r);
+  }
+  const evidenceRows = [];
+  for (const d of selected) {
+    const dealId = idByExternal.get(d.row.external_id);
+    if (!dealId) continue;
+    const last = recent.get(dealId);
+    if (last && Number(last.used_price_seen) === d.evidence.used_price_seen && Number(last.new_price_seen) === d.evidence.new_price_seen) continue;
+    evidenceRows.push({ deal_id: dealId, checked_at: nowIso, ...d.evidence });
+  }
+  for (const part of chunk(evidenceRows, 100)) {
+    await db.api("POST", "deal_evidence", part, "return=minimal");
+    result.evidence += part.length;
+  }
+
+  /* Hide eBay rows not seen for `staleDays` days. */
+  const cutoff = new Date(new Date(nowIso).getTime() - staleDays * 24 * 3600000).toISOString();
+  const stale = await db.api("PATCH",
+    `deals?source=eq.${SOURCE}&published=is.true&expires_at=is.null&checked_at=lt.${encodeURIComponent(cutoff)}&select=id`,
+    { expires_at: nowIso, expired_reason: `Not seen on eBay for ${staleDays} days` }, "return=representation");
+  result.expired = (stale || []).length;
+  log(`Saved ${result.upserted} deals, ${result.evidence} evidence rows; hid ${result.expired} not seen for ${staleDays} days.`);
+  return result;
+}
+
+/* ---------- the run ---------- */
+
+function secretsIn(env) {
+  return ["EBAY_CLIENT_ID", "EBAY_CLIENT_SECRET", "SUPABASE_SECRET_KEY", "SUPABASE_SERVICE_ROLE_KEY"]
+    .map((k) => String(env[k] || "").trim()).filter((v) => v.length >= 6);
+}
+
+/* Returns { code, summary }. Never throws for a missing key. Everything printed goes through
+   `log`, which blanks out any secret value. */
+export async function run({ env = process.env, fetchImpl = globalThis.fetch, now = new Date(), sleep = sleepMs, out = console.log } = {}) {
+  const secrets = secretsIn(env);
+  const clean = (s) => secrets.reduce((t, v) => t.split(v).join("***"), String(s));
+  const log = (s) => out(clean(s));
+  const val = (k) => String(env[k] || "").trim();
+
+  if (!val("EBAY_CLIENT_ID") || !val("EBAY_CLIENT_SECRET")) {
+    log("::notice::eBay import skipped: EBAY_CLIENT_ID and/or EBAY_CLIENT_SECRET are not set in GitHub secrets yet. Nothing was read or written. This is not an error.");
+    return { code: 0, summary: "skipped (eBay keys not set)" };
+  }
+  const dry = val("DRY_RUN").toLowerCase() === "true";
+  const base = val("SUPABASE_URL").replace(/\/$/, "");
+  const key = val("SUPABASE_SECRET_KEY") || val("SUPABASE_SERVICE_ROLE_KEY");
+  if (!dry && (!base || !key)) {
+    log("::error::SUPABASE_URL and SUPABASE_SECRET_KEY must be set as GitHub Actions secrets.");
+    return { code: 1, summary: "failed (Supabase secrets missing)" };
+  }
+  const campaignId = /^\d{6,}$/.test(val("EBAY_CAMPAIGN_ID")) ? val("EBAY_CAMPAIGN_ID") : "";
+  if (!campaignId) log("::warning::EBAY_CAMPAIGN_ID is missing or not a number; links are stored without tracking (the site still adds it when shown).");
+  const perCategory = Math.max(1, Math.min(100, Number(val("EBAY_MAX_PER_CATEGORY")) || 25));
+  const pageSize = Math.max(1, Math.min(200, Number(val("EBAY_PAGE_SIZE")) || 100));
+  const staleDays = Math.max(1, Math.min(30, Number(val("EBAY_STALE_DAYS")) || 7));
+  const nowIso = now.toISOString();
+  const ctx = { campaignId, nowIso };
+
+  let token;
+  try {
+    token = await getToken(env, fetchImpl, sleep);
+  } catch (e) {
+    log(`::error::${e.message}`);
+    return { code: 1, summary: "failed (eBay sign-in)" };
+  }
+
+  const found = [];
+  const skips = {};
+  let searchesOk = 0, searchesFailed = 0, listings = 0;
+  for (const search of SEARCHES) {
+    let items;
+    try {
+      items = await searchEbay(token, search, pageSize, fetchImpl, sleep);
+      searchesOk++;
+    } catch (e) {
+      searchesFailed++;
+      log(`::warning::Search "${search.query}" (${search.category}) failed: ${e.message}`);
+      continue;
+    }
+    for (const item of items) {
+      listings++;
+      const r = evaluateListing(item, search, ctx);
+      if (r.deal) found.push(r.deal); else skips[r.skip] = (skips[r.skip] || 0) + 1;
+    }
+    await sleep(120);
+  }
+  if (searchesOk === 0) {
+    log("::error::Every eBay search failed, so nothing was changed. See the warnings above.");
+    return { code: 1, summary: "failed (all searches failed)" };
+  }
+
+  const selected = selectDeals(found, perCategory);
+  const byCat = {};
+  for (const d of selected) byCat[d.row.category] = (byCat[d.row.category] || 0) + 1;
+  const lines = [
+    `eBay UK import, ${nowIso}${dry ? " (dry run: nothing written)" : ""}`,
+    `- Searches: ${searchesOk} ok, ${searchesFailed} failed. Listings read: ${listings}.`,
+    `- Passed every rule: ${found.length}. Kept after de-duplicating and the ${perCategory}-per-category cap: ${selected.length}.`,
+    `- By category: ${Object.entries(byCat).map(([c, n]) => `${c} ${n}`).join(", ") || "none"}.`,
+    `- Skipped: ${Object.entries(skips).sort((a, b) => b[1] - a[1]).map(([r, n]) => `${r} ${n}`).join(", ") || "none"}.`,
+    "- Used items are not imported (no automated new-price check yet)."
+  ];
+  lines.forEach(log);
+  if (dry) for (const d of selected.slice(0, 15)) log(`  ${d.row.category}: ${d.discount}% off, £${d.row.sale_price} (was £${d.row.original_price}) ${d.row.title.slice(0, 70)}`);
+
+  let summary = lines.join("\n");
+  if (!dry) {
+    try {
+      const w = await writeDeals(makeDb(base, key, fetchImpl), selected, nowIso, staleDays, log);
+      summary += `\n- Saved ${w.upserted}, evidence ${w.evidence}, hidden as stale ${w.expired}.`;
+    } catch (e) {
+      log(`::error::Could not save to Supabase: ${e.message}`);
+      return { code: 1, summary: summary + "\n- FAILED to save." };
+    }
+  }
+  return { code: 0, summary };
+}
+
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) {
+  const { code, summary } = await run();
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## ${summary.replace(/\n- /g, "\n- ")}\n`);
+  process.exit(code);
+}

@@ -71,6 +71,16 @@ GitHub sends scheduled-run emails to the account that last changed the schedule 
 
 When the eBay and Awin importer is added (`scripts/import-deals.mjs`), also add the eBay and Awin secrets, then set `MINTFIND_IMPORT_ENABLED` = `true` and `EXPECT_DAILY_DEALS` = `true`.
 
+Leave `MINTFIND_IMPORT_ENABLED` unset (or `false`) for now: eBay has its own workflow (next section), and the combined eBay and Awin importer file does not exist yet.
+
+## eBay UK importer (every 6 hours)
+
+**Actions > Import eBay deals** reads new, fixed-price eBay UK listings that eBay itself shows with a "Was" price, keeps those at least 30% off, and saves them to the live deals table with a private evidence row. Each run updates `checked_at` on every deal it sees again, and hides eBay deals not seen for 7 days. Used items are not imported: they need a verified new-price comparison at a UK shop, and there is no automated lookup for that yet.
+
+One time, once eBay approves the developer account: in **Settings > Secrets and variables > Actions** add `EBAY_CLIENT_ID` (the Production **App ID**) and `EBAY_CLIENT_SECRET` (the Production **Cert ID**). `SUPABASE_URL`, `SUPABASE_SECRET_KEY` and `EBAY_CAMPAIGN_ID` are already used by this workflow. Until the two eBay keys exist, every run ends green with a one-line notice and does nothing.
+
+First real run: **Actions > Import eBay deals > Run workflow** with "Report only" ticked, read the summary (listings read, deals that passed, why others were skipped), then run it again with the tick removed. To pause it, add the variable `MINTFIND_EBAY_IMPORT_PAUSED` = `true`.
+
 ## When an alert arrives
 
 The email comes from GitHub and says **"Run failed: Deal checks"**. Open it, then open the failed run. The summary at the top lists the problem in plain words.
