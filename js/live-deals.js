@@ -312,27 +312,136 @@
     return num(d.percent_off != null ? d.percent_off : d.discount_percent);
   }
   function rankBySaving(d) { return savingPercent(d); }
-  /* The three biggest real savings currently live. Pass a different rank function
-     later (for example most-clicked) without changing the panel. Deals that are
-     hidden, stale, seed rows or missing a usable score are left out. */
+  /* When a deal was added, in milliseconds (created_at, else updated_at). 0 if unknown. */
+  function addedAt(d) {
+    var t = d ? Date.parse(d.created_at || d.updated_at || "") : NaN;
+    return isFinite(t) ? t : 0;
+  }
+
+  /* Top deals: everyday, click-worthy deals that most people could buy, across all retailers.
+     Steven: "people don't want to spend big money", so big-ticket pieces and single-size
+     clothing are kept out while better everyday deals exist.
+     Each deal gets an appeal score:
+     - Broad appeal: well-known household and tech names (Fire TV, Echo, Ring, Instant Pot,
+       Breville, Logitech, Dyson, Sony and so on), and Electricals as a category.
+     - Newest: deals added in the last 3 days get a small lift, so the panel stays fresh.
+     - Priced deals (Dunelm, Currys, eBay UK and so on): the everyday £15 to £100 range is
+       preferred. Over £100 is marked down, and under £15 is a last resort.
+     - Single-size clothing or shoes (for example "(3XL)", "(30W/34L)", "Size L") are marked
+       down, because only one size can buy them.
+     Amazon deals have no public price, so price never affects them and is never shown.
+     The panel takes the best deal from each category (at most one per category), highest
+     appeal first. Hidden, stale and seed rows are left out. opts.rank restores a
+     single-score ranking. */
+  var TOP_SWEET_MIN = 15;
+  var TOP_SWEET_MAX = 100;
+  var TOP_MIN_SAVING = 30;
+  var TOP_FRESH_MS = 3 * 24 * 60 * 60 * 1000;
+  var TOP_HOT_NAMES = [
+    [/fire tv/i, 30], [/\becho\b/i, 24], [/^ring\b/i, 22],
+    [/instant pot/i, 22], [/ninja/i, 20], [/breville/i, 16], [/dyson/i, 20], [/shark/i, 14],
+    [/logitech/i, 14], [/sony/i, 18], [/samsung/i, 16], [/apple/i, 16], [/bose/i, 14],
+    [/philips/i, 12], [/tefal/i, 12], [/kitchenaid|delonghi|nespresso|bosch/i, 12],
+    [/nintendo|playstation|xbox/i, 16], [/fitbit|garmin/i, 14], [/lego/i, 14]
+  ];
+  var TOP_APPLIANCE = /air fryer|multi cooker|coffee|kettle|toaster|microwave|vacuum|headphone|earbuds|speaker|soundbar|smart speaker|doorbell|camera|tablet|kindle|tv stick|smart tv|monitor|blender/i;
+  var TOP_SINGLE_SIZE = /\((?:\d?x{1,3}[sl]|xs|s|m|l|xl)\)|\b\d{2}\s*w\s*\/\s*\d{2}\s*l\b|\bsize\s+(?:\d{1,2}(?:\.5)?|[2-6]?x{0,3}[sml]|xs|s|m|l)\b|,\s*\d{2}\/\d{2}\b|\buk\s*\d{1,2}(?:\.5)?\b/i;
+
+  function topPrice(d) {
+    var a = aff();
+    if (d && d.condition === "used" && a && a.usedCompare) {
+      var uc = a.usedCompare(d);
+      return uc ? num(uc.usedTotal) : null;
+    }
+    return num(d && (d.now_price_gbp != null ? d.now_price_gbp : d.sale_price));
+  }
+  function isSingleSize(d) {
+    var cat = categoryKeyOf(d);
+    if (cat !== "clothing" && cat !== "sports" && cat !== "outdoor") return false;
+    var sizes = Array.isArray(d.sizes) ? d.sizes.filter(Boolean) : [];
+    if (sizes.length === 1) return true;
+    if (cat !== "clothing") return false;
+    return TOP_SINGLE_SIZE.test(String(d.title || ""));
+  }
+  function topAppeal(x, newestAdded) {
+    var d = x.deal;
+    var text = String(d.title || "") + " " + String(d.brand || "");
+    var score = 0;
+    TOP_HOT_NAMES.forEach(function (pair) { if (pair[0].test(text)) score += pair[1]; });
+    if (TOP_APPLIANCE.test(text)) score += 6;
+    if (x.cat === "electricals") score += 10;
+    else if (x.cat === "home") score += 5;
+    if (newestAdded && x.added && newestAdded - x.added <= TOP_FRESH_MS) score += 6;
+    if (isSingleSize(d)) score -= 40;
+    if (!x.amazon) {
+      var p = x.price;
+      if (p == null) score -= 20;
+      else if (p < TOP_SWEET_MIN) score -= 30;
+      else if (p > TOP_SWEET_MAX) score -= 35;
+      else score += 4;
+      if (x.pct != null && x.pct >= 50) score += 3;
+    }
+    return score;
+  }
+
   function topDeals(rows, opts) {
     opts = opts || {};
     var limit = opts.limit || 3;
-    var rank = opts.rank || rankBySaving;
     var now = opts.now;
-    var scored = [];
+    if (opts.rank) {
+      var rank = opts.rank;
+      var scored = [];
+      (rows || []).forEach(function (d, order) {
+        if (!isShowable(d, now)) return;
+        var score = rank(d);
+        if (score == null || !isFinite(Number(score))) return;
+        scored.push({ deal: d, score: Number(score), order: order });
+      });
+      scored.sort(function (a, b) { return b.score - a.score || a.order - b.order; });
+      return scored.slice(0, limit).map(function (x) { return x.deal; });
+    }
+
+    var a = aff();
+    var list = [];
+    var newestAdded = 0;
     (rows || []).forEach(function (d, order) {
       if (!isShowable(d, now)) return;
-      var score = rank(d);
-      if (score == null || !isFinite(Number(score))) return;
-      scored.push({ deal: d, score: Number(score), order: order });
+      var amazon = !!(a && a.isAmazonDeal(d));
+      var pct = amazon ? null : savingPercent(d);
+      var priceNow = amazon ? null : topPrice(d);
+      /* Priced deals still need a verified saving of at least 30%. */
+      if (!amazon && (pct == null || pct < TOP_MIN_SAVING)) return;
+      var x = {
+        deal: d, order: order, amazon: amazon, added: addedAt(d), id: String(d.id || ""),
+        pct: pct, price: priceNow,
+        cat: categoryKeyOf(d) || String(d.category || "")
+      };
+      if (x.added > newestAdded) newestAdded = x.added;
+      list.push(x);
     });
-    scored.sort(function (a, b) {
-      return b.score - a.score || a.order - b.order;
-    });
-    return scored.slice(0, limit).map(function (x) { return x.deal; });
-  }
+    list.forEach(function (x) { x.appeal = topAppeal(x, newestAdded); });
 
+    function byAppeal(x, y) {
+      return y.appeal - x.appeal || y.added - x.added ||
+        (x.id < y.id ? 1 : x.id > y.id ? -1 : 0) || x.order - y.order;
+    }
+
+    var picked = [];
+    var usedCats = {};
+    list.slice().sort(byAppeal).forEach(function (x) {
+      if (picked.length >= limit || usedCats[x.cat]) return;
+      picked.push(x);
+      usedCats[x.cat] = true;
+    });
+    /* Last resort, if there are fewer categories than slots: allow a repeated category. */
+    if (picked.length < limit) {
+      list.slice().sort(byAppeal).forEach(function (x) {
+        if (picked.length < limit && picked.indexOf(x) === -1) picked.push(x);
+      });
+    }
+    picked.sort(byAppeal);
+    return picked.map(function (x) { return x.deal; });
+  }
   /* "Prices checked 5 Dec 2026" or "Prices checked between 3 Dec and 5 Dec 2026". */
   function checkedRangeText(rows) {
     var a = aff();

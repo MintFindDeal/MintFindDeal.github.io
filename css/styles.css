@@ -545,6 +545,10 @@ a.view-deal:hover { border-color: var(--gold); color: var(--gold); }
 
 /* ---------- Quick filters: price and who it's for ---------- */
 .quick { display: grid; gap: 14px; margin: 0 0 22px; }
+/* Keep the PRICE / Shop for labels clear of the sticky header when the page scrolls
+   or jumps to them (the header is about 158px tall on phones, taller under 360px). */
+.quick, .quick-title { scroll-margin-top: 176px; }
+@media (max-width: 360px) { .quick, .quick-title { scroll-margin-top: 226px; } }
 .quick-group { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 16px; row-gap: 6px; }
 .quick-title { margin: 0; min-width: 5.2em; font-size: .72rem; font-weight: 500; letter-spacing: .2em; text-transform: uppercase; color: var(--gold); }
 .quick-row { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; padding: 3px; margin: -3px; }
@@ -700,6 +704,21 @@ a.view-deal:hover { border-color: var(--gold); color: var(--gold); }
 }
 .top-deals-thumb img { width: 100%; height: 100%; object-fit: cover; }
 .top-deals-thumb.is-empty { background: var(--wash); }
+/* Amazon rows: no product photo, so a gold monogram sits in the same 64px tile. */
+.top-deals-thumb-amazon { border-color: var(--gold); background: var(--wash); }
+.top-deals-thumb-amazon img, .top-deals-thumb.is-empty img { width: 40px; height: 40px; object-fit: contain; }
+.top-deals-shop {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: .64rem;
+  font-weight: 500;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.top-deals-shop .ad-tag { padding: 0 5px; font-size: .6rem; letter-spacing: .08em; text-transform: none; }
+.top-deals-amazon-cta { color: var(--gold); font-size: .82rem; font-weight: 500; letter-spacing: .01em; }
 .top-deals-copy { display: grid; gap: 4px; min-width: 0; }
 .top-deals-name {
   display: -webkit-box;

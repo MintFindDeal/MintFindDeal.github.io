@@ -567,9 +567,10 @@
     return w + (n === 1 ? " deal" : " deals") + " of " + atLeast30() + ".";
   }
 
-  /* Top deals: the three biggest verified savings currently live, in a compact gold
-     panel. Ranking lives in js/live-deals.js (topDeals) so it can later switch to
-     most-clicked. Amazon cards have no public %, so they are left out. */
+  /* Top deals: three fresh deals across all retailers, in a compact gold panel.
+     Selection lives in js/live-deals.js (topDeals): newest deals, one per category,
+     with one slot kept for the strongest priced deal of £15 or more.
+     Amazon rows follow the Amazon rules: no price, no %, no product image. */
   function topDealPrice(d) {
     var aff = window.MintFindAffiliate;
     if (aff && aff.isAmazonDeal(d)) return null;
@@ -590,20 +591,36 @@
       el.setAttribute("role", "region");
       el.setAttribute("aria-labelledby", "top-deals-title");
       var list = h("ol", { class: "top-deals-list" });
+      var aff = window.MintFindAffiliate;
       top.forEach(function (d) {
+        var amazon = !!(aff && aff.isAmazonDeal(d));
         var href = d.slug ? "/deal/?s=" + encodeURIComponent(d.slug) : "/deal/?id=" + encodeURIComponent(d.id);
         var title = String(d.title || "Deal");
-        var now = topDealPrice(d);
-        var pct = window.MintFindLive.savingPercent(d);
-        var img = d.image ? h("img", { src: d.image, alt: "", width: "72", height: "72", loading: "lazy", decoding: "async" }) : null;
-        var thumb = h("span", { class: "top-deals-thumb" + (img ? "" : " is-empty") }, [img]);
-        var metaKids = [];
-        if (now) metaKids.push(h("span", { class: "top-deals-price", text: now }));
-        if (pct != null) metaKids.push(h("span", { class: "top-deals-save", text: "−" + Math.round(pct) + "%" }));
-        list.appendChild(h("li", { class: "top-deals-item" }, [
+        var thumb, metaKids = [], badge = null;
+        if (amazon) {
+          /* Gold monogram tile instead of a product photo. */
+          thumb = h("span", { class: "top-deals-thumb top-deals-thumb-amazon", "aria-hidden": "true" }, [
+            h("img", { src: "/assets/mark.svg", alt: "", width: "40", height: "40", loading: "lazy", decoding: "async" })
+          ]);
+          metaKids.push(h("span", { class: "top-deals-amazon-cta", text: aff && aff.ctaLabel ? aff.ctaLabel(d) : "See today's price on Amazon" }));
+          badge = h("span", { class: "top-deals-shop" }, [
+            h("span", { text: "Amazon" }),
+            h("span", { class: "ad-tag", title: "Affiliate link. We may earn a commission from some retailers if you buy." }, ["Ad"])
+          ]);
+        } else {
+          var now = topDealPrice(d);
+          var pct = window.MintFindLive.savingPercent(d);
+          var src = aff && aff.imageUrl ? aff.imageUrl(d) : d.image;
+          var img = src ? h("img", { src: src, alt: "", width: "72", height: "72", loading: "lazy", decoding: "async" }) : null;
+          thumb = h("span", { class: "top-deals-thumb" + (img ? "" : " is-empty") }, [img]);
+          if (now) metaKids.push(h("span", { class: "top-deals-price", text: now }));
+          if (pct != null) metaKids.push(h("span", { class: "top-deals-save", text: "−" + Math.round(pct) + "%" }));
+        }
+        list.appendChild(h("li", { class: "top-deals-item" + (amazon ? " top-deals-item-amazon" : "") }, [
           h("a", { class: "top-deals-hit", href: href }, [
             thumb,
             h("span", { class: "top-deals-copy" }, [
+              badge,
               h("span", { class: "top-deals-name", text: title }),
               metaKids.length ? h("span", { class: "top-deals-meta" }, metaKids) : null
             ])
