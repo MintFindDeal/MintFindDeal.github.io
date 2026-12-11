@@ -38,6 +38,12 @@
      EBAY_MAX_PER_CATEGORY                most deals kept per category per run (default 25).
      EBAY_PAGE_SIZE                       listings read per search, 1 to 200 (default 100).
      EBAY_STALE_DAYS                      hide eBay rows not seen for this many days (default 7).
+
+   Quality rules added 11 Dec 2026 after the first dry run (86 passed, but the top of the list
+   was cheap generic "TWS" earbuds with inflated was-prices and near-duplicate listings):
+   at least £15, no generic / dropship / keyword-stuffed titles, no "Unbranded" brand, more
+   than 75% off only for a named brand at £25 or more, near-duplicate titles collapsed, and at
+   most 2 deals from one seller in one category.
 */
 import { appendFileSync } from "node:fs";
 import path from "node:path";
@@ -46,7 +52,7 @@ import { fileURLToPath } from "node:url";
 export const MARKETPLACE = "EBAY_GB";
 export const MIN_DISCOUNT = 30;
 export const MAX_DISCOUNT = 90;          // above this the "was" price is not believable
-export const MIN_SALE_PRICE = 5;         // pounds; tiny items are not worth a deal card
+export const MIN_SALE_PRICE = 15;        // pounds; under £15 is mostly cheap marketplace tat (was £5)
 export const MIN_FEEDBACK_PERCENT = 98;
 export const MIN_FEEDBACK_SCORE = 50;
 export const SOURCE = "ebay";
@@ -84,6 +90,86 @@ export const SEARCHES = [
   ["office", BUSINESS, "office chair"], ["office", BUSINESS, "office desk"], ["office", COMPUTERS, "computer monitor"],
   ["office", COMPUTERS, "keyboard mouse"], ["office", COMPUTERS, "printer"]
 ].map(([category, ebayCategoryId, query]) => ({ category, ebayCategoryId, query }));
+
+/* Generic, dropship and keyword-stuffed listings. "TWS" (true wireless stereo) is the usual
+   marker of unbranded budget earbuds. */
+export const GENERIC_TITLE = new RegExp([
+  "\\btws\\b",
+  "\\bair[\\s-]?in[\\s-]?ear[\\s-]?pods?\\b",
+  "\\bpods?[\\s-]?buds\\b",
+  "\\bunbranded\\b",
+  "\\bgeneric\\b",
+  "\\bno[\\s-]?brand\\b",
+  "\\bcompatible\\s+(with|for)\\b",
+  "\\breplacement\\s+(for|of)\\b",
+  "\\b(fits|fit)\\s+for\\b",
+  "\\bdropship(ping)?\\b"
+].join("|"), "i");
+
+/* Phone and tablet makers. A title naming two or more different ones ("for iPhone Samsung",
+   "iPhone & Android", "iPhone/Samsung/Huawei") is compatibility keyword stuffing. */
+const DEVICE_MAKERS = [
+  ["apple", /\b(iphone|ipad|airpods|apple)\b/i],
+  ["samsung", /\b(samsung|galaxy)\b/i],
+  ["android", /\bandroid\b/i],
+  ["huawei", /\bhuawei\b/i],
+  ["xiaomi", /\b(xiaomi|redmi|poco)\b/i],
+  ["oppo", /\boppo\b/i],
+  ["vivo", /\bvivo\b/i],
+  ["oneplus", /\boneplus\b/i],
+  ["google", /\b(google pixel|pixel)\b/i],
+  ["motorola", /\b(motorola|moto)\b/i],
+  ["honor", /\bhonor\b/i],
+  ["nokia", /\bnokia\b/i],
+  ["sony", /\bxperia\b/i],
+  ["lg", /\blg\b/i]
+];
+export function isKeywordStuffed(title) {
+  return DEVICE_MAKERS.filter(([, re]) => re.test(String(title || ""))).length >= 2;
+}
+
+/* eBay brand values that mean "no brand". */
+const NO_BRAND = /^(unbranded|generic|does not apply|doesn'?t apply|not applicable|n\/?a|none|no brand|unknown|-+|\.)$/i;
+export function brandOf(item) {
+  const b = cleanText(item && item.brand);
+  return b || "";
+}
+
+/* Deep discounts: over 75% off is only believable for a named brand at a sensible price.
+   Anything over 75% off under £25, or over 75% off without a named brand, is skipped.
+   Over MAX_DISCOUNT (90%) is always skipped.
+
+   Search results from the eBay Browse API may not include the brand field, so a listing also
+   counts as branded when its title names a well-known brand (below). This keeps genuine deep
+   discounts such as a Clogau ring at £29 (was £139, 79% off). */
+export const KNOWN_BRANDS = [
+  "clogau", "pandora", "swarovski", "links of london", "monica vinader", "tiffany", "cartier", "tag heuer", "seiko",
+  "citizen", "casio", "g-shock", "garmin", "fitbit", "apple", "samsung", "sony", "bose", "sennheiser", "jbl", "beats",
+  "marshall", "lg", "panasonic", "philips", "dyson", "shark", "ninja", "delonghi", "de'longhi", "kitchenaid",
+  "kenwood", "breville", "nespresso", "russell hobbs", "bosch", "siemens", "neff", "miele", "hoover", "vax", "karcher",
+  "makita", "dewalt", "stanley", "ryobi", "hisense", "tcl", "sonos", "microsoft", "xbox", "nintendo", "logitech",
+  "lenovo", "hp", "dell", "asus", "acer", "canon", "nikon", "gopro", "google", "huawei", "nike", "adidas",
+  "puma", "under armour", "new balance", "asics", "reebok", "the north face", "columbia", "berghaus",
+  "craghoppers", "jack wolfskin", "salomon", "merrell", "timberland", "ugg", "clarks", "dr. martens",
+  "dr martens", "levi's", "levis", "ralph lauren", "tommy hilfiger", "calvin klein", "hugo boss", "ted baker",
+  "barbour", "superdry", "joules", "fatface", "fat face", "michael kors", "samsonite",
+  "antler", "eastpak", "osprey", "deuter", "vango", "coleman", "outwell", "yeti", "hydro flask",
+  "bowers & wilkins", "bowers and wilkins", "bang & olufsen", "oral-b", "oral b", "braun", "remington",
+  "ghd", "babyliss", "revlon", "clarins", "estee lauder", "clinique", "lancome", "chanel", "dior", "ysl",
+  "yves saint laurent", "gucci", "armani", "jo malone", "elemis", "charlotte tilbury", "nars",
+  "olaplex", "kerastase", "silentnight", "silent night", "dunelm", "john lewis", "emma",
+  "herman miller", "steelcase", "epson", "brother", "le creuset", "staub", "pyrex",
+  "joseph joseph", "wedgwood", "villeroy", "royal doulton", "waterford", "mulberry", "radley", "cath kidston",
+  "bowflex", "everlast", "peloton", "specialized", "titleist", "callaway", "wilson",
+  "yonex", "speedo", "oakley", "ray-ban", "ray ban"
+];
+const escapeRe = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const KNOWN_BRAND_RE = new RegExp("(^|[^a-z0-9])(" + KNOWN_BRANDS.map(escapeRe).join("|") + ")(?=$|[^a-z0-9])", "i");
+export function titleHasKnownBrand(title) {
+  return KNOWN_BRAND_RE.test(String(title || ""));
+}
+export const DEEP_DISCOUNT = 75;
+export const DEEP_DISCOUNT_MIN_PRICE = 25;
 
 const JUNK_TITLE = /\b(job\s?lot|spares?|repairs?|faulty|damaged|for parts|not working|read (the )?description|replica|counterfeit|fake|refurb(ished)?|pre-?owned|used|open box|ex-?display|grade [abc])\b/i;
 
@@ -168,6 +254,9 @@ export function evaluateListing(item, search, ctx) {
   const isNew = String(item.conditionId || "") === "1000" || /^new( with tags)?$/i.test(cleanText(item.condition));
   if (!isNew) return { skip: "used" };   // used deals need a verified new-price comparison, see header
   if (JUNK_TITLE.test(title)) return { skip: "junk title" };
+  if (GENERIC_TITLE.test(title) || isKeywordStuffed(title)) return { skip: "generic or keyword-stuffed title" };
+  const brand = brandOf(item);
+  if (brand && NO_BRAND.test(brand)) return { skip: "unbranded" };
   if (item.priceDisplayCondition) return { skip: "price hidden until checkout" };
   if (!item.price || item.price.currency !== "GBP") return { skip: "not GBP" };
   const mp = item.marketingPrice;
@@ -181,6 +270,7 @@ export function evaluateListing(item, search, ctx) {
   const exact = ((was - sale) / was) * 100;
   if (exact < MIN_DISCOUNT) return { skip: "under 30%" };
   if (exact > MAX_DISCOUNT) return { skip: "was-price not believable" };
+  if (exact > DEEP_DISCOUNT && (sale < DEEP_DISCOUNT_MIN_PRICE || !(brand || titleHasKnownBrand(title)))) return { skip: "deep discount not believable" };
   const country = item.itemLocation && item.itemLocation.country;
   if (country && country !== "GB") return { skip: "not in the UK" };
   const seller = item.seller || {};
@@ -199,7 +289,7 @@ export function evaluateListing(item, search, ctx) {
     external_id: id,
     slug: slugOf(id),
     title: title.slice(0, 180),
-    brand: null,
+    brand: brand || null,
     retailer: "eBay",
     category: search.category,
     gender: ["clothing", "travel", "sports"].includes(search.category) ? genderOf(title) : null,
@@ -235,17 +325,84 @@ export function evaluateListing(item, search, ctx) {
   return { deal: { row, evidence, discount } };
 }
 
-/* Several searches can return the same listing. Keep one, then the best savings first, at most
-   `perCategory` per category so no shelf is flooded. */
+/* ---------- near-duplicate titles ---------- */
+
+export const NEAR_DUPLICATE_SIMILARITY = 0.7;   // Jaccard overlap of title words, 0 to 1
+export const MAX_PER_SELLER_PER_CATEGORY = 2;
+
+const TITLE_STOP_WORDS = new Set(("a an the and or for with of to in on by from at as is it its this that new uk free " +
+  "delivery postage fast p&p sale offer brand genuine original high quality premium best gift").split(" "));
+const TITLE_COLOURS = new Set(("black white grey gray silver gold golden rose pink red blue navy green beige brown cream " +
+  "purple orange yellow khaki olive teal turquoise burgundy ivory charcoal multicolour multicolored multicoloured").split(" "));
+const TITLE_SIZES = new Set("xs s m l xl xxl xxxl small medium large size sizes pack pcs pc piece pieces set".split(" "));
+
+const GENDER_WORDS = { mens: "men", men: "men", man: "men", mans: "men", womens: "women", women: "women", woman: "women", womans: "women", ladies: "women", ladys: "women", boys: "boys", boy: "boys", girls: "girls", girl: "girls", kids: "kids", kid: "kids", childrens: "kids", children: "kids" };
+
+/* Title words used to compare listings: lowercase, no punctuation, numbers, units (5.4, 100ml,
+   65inch), colours, sizes or filler words. Plurals are folded ("earphones" = "earphone").
+   Gender words are kept and folded (womens/ladies -> women, mens -> men) so a women's coat and
+   a men's coat are not treated as the same product. */
+export function titleTokens(title) {
+  const words = String(title || "").toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .split(" ")
+    .filter(Boolean)
+    .filter((w) => !/\d/.test(w))
+    .filter((w) => !TITLE_STOP_WORDS.has(w) && !TITLE_COLOURS.has(w) && !TITLE_SIZES.has(w))
+    .map((w) => GENDER_WORDS[w] || (w.length > 4 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w));
+  return new Set(words);
+}
+
+export function titleSimilarity(a, b) {
+  if (!a.size || !b.size) return 0;
+  let inter = 0;
+  for (const w of a) if (b.has(w)) inter++;
+  return inter / (a.size + b.size - inter);
+}
+
+/* Two listings are near-duplicates when their title words overlap enough, or when one title's
+   words are all inside the other (at least 3 words), e.g. the same product with extra keywords. */
+export function isNearDuplicate(a, b) {
+  if (!a.size || !b.size) return false;
+  if (titleSimilarity(a, b) >= NEAR_DUPLICATE_SIMILARITY) return true;
+  const [small, big] = a.size <= b.size ? [a, b] : [b, a];
+  if (small.size < 3) return false;
+  for (const w of small) if (!big.has(w)) return false;
+  return true;
+}
+
+/* Several searches can return the same listing. Keep one of each listing, then one of each
+   group of near-duplicate titles, then the best savings first; at most
+   MAX_PER_SELLER_PER_CATEGORY deals from one seller in one category, and at most `perCategory`
+   per category so no shelf is flooded. */
 export function selectDeals(found, perCategory) {
   const byId = new Map();
   for (const d of found) if (!byId.has(d.row.external_id) || byId.get(d.row.external_id).discount < d.discount) byId.set(d.row.external_id, d);
+  const ranked = [...byId.values()].sort((a, b) => b.discount - a.discount || a.row.external_id.localeCompare(b.row.external_id));
+
+  /* Near-duplicates: the best (biggest saving) of each group survives. Compared across
+     categories too, so the same product is not shown on two shelves. */
+  const kept = [];
+  const keptTokens = [];
+  for (const d of ranked) {
+    const t = titleTokens(d.row.title);
+    if (keptTokens.some((k) => isNearDuplicate(k, t))) continue;
+    kept.push(d);
+    keptTokens.push(t);
+  }
+
   const counts = {};
+  const sellerCounts = new Map();
   const out = [];
-  for (const d of [...byId.values()].sort((a, b) => b.discount - a.discount || a.row.external_id.localeCompare(b.row.external_id))) {
+  for (const d of kept) {
     const c = d.row.category;
+    const seller = cleanText(d.row.seller_name).toLowerCase();
+    const sk = seller ? `${c}|${seller}` : "";
+    if (sk && (sellerCounts.get(sk) || 0) >= MAX_PER_SELLER_PER_CATEGORY) continue;
+    if ((counts[c] || 0) + 1 > perCategory) continue;
     counts[c] = (counts[c] || 0) + 1;
-    if (counts[c] <= perCategory) out.push(d);
+    if (sk) sellerCounts.set(sk, (sellerCounts.get(sk) || 0) + 1);
+    out.push(d);
   }
   return out;
 }
@@ -270,7 +427,9 @@ async function snippet(res) {
 }
 
 export async function getToken(env, fetchImpl, sleep) {
-  const basic = Buffer.from(`${env.EBAY_CLIENT_ID}:${env.EBAY_CLIENT_SECRET}`).toString("base64");
+  const clientId = String(env.EBAY_CLIENT_ID || "").trim();
+  const clientSecret = String(env.EBAY_CLIENT_SECRET || "").trim();
+  const basic = Buffer.from(`${clientId}:${clientSecret}`).toString("base64");
   const res = await fetchRetry(fetchImpl, `${API}/identity/v1/oauth2/token`, {
     method: "POST",
     headers: { Authorization: `Basic ${basic}`, "Content-Type": "application/x-www-form-urlencoded" },

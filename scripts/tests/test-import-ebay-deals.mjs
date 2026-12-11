@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import {
   run, evaluateListing, selectDeals, trackedUrl, plainItemUrl, legacyId, genderOf, postageOf,
-  SEARCHES, CATEGORIES, EPN
+  titleTokens, isNearDuplicate, isKeywordStuffed, SEARCHES, CATEGORIES, EPN, MIN_SALE_PRICE
 } from "../import-ebay-deals.mjs";
 
 const require = createRequire(import.meta.url);
@@ -133,7 +133,7 @@ test("selectDeals de-duplicates, orders by saving and caps each category", () =>
 function world({ failToken = false, failSearch = () => false, evidence = [], items } = {}) {
   const calls = [];
   const goodItems = items || [listing(), listing({ itemId: "v1|222222222222|0", legacyItemId: "222222222222", title: "Used lamp", condition: "Used", conditionId: "3000" }),
-    listing({ itemId: "v1|333333333333|0", legacyItemId: "333333333333", itemWebUrl: "https://www.ebay.co.uk/itm/333333333333", price: { value: "99.00", currency: "GBP" }, marketingPrice: { originalPrice: { value: "150.00", currency: "GBP" }, priceTreatment: "LIST_PRICE" } })];
+    listing({ itemId: "v1|333333333333|0", legacyItemId: "333333333333", title: "Oak Dining Table Six Seater", itemWebUrl: "https://www.ebay.co.uk/itm/333333333333", price: { value: "99.00", currency: "GBP" }, marketingPrice: { originalPrice: { value: "150.00", currency: "GBP" }, priceTreatment: "LIST_PRICE" } })];
   const fetchImpl = async (url, init = {}) => {
     const u = new URL(url);
     calls.push({ method: init.method || "GET", host: u.host, path: u.pathname, search: u.search, headers: init.headers || {}, body: init.body });
@@ -249,4 +249,101 @@ test("a Supabase failure fails the run and the message hides keys", async () => 
   assert.equal(r.code, 1);
   assert.match(r.out.join("\n"), /Could not save to Supabase/);
   assert.ok(!r.out.join("\n").includes(FAKE.SUPABASE_SECRET_KEY));
+});
+
+/* ---------- quality filters added 11 Dec 2026 ---------- */
+
+const gbp = (v) => ({ value: v, currency: "GBP" });
+const priced = (sale, was, over = {}) => listing({ price: gbp(sale), marketingPrice: { originalPrice: gbp(was), priceTreatment: "LIST_PRICE" }, ...over });
+const jewellery = { category: "jewellery", ebayCategoryId: "281", query: "ring gold silver" };
+const electricals = { category: "electricals", ebayCategoryId: "15032", query: "wireless earbuds" };
+
+test("generic TWS earbuds are rejected, even above £15", () => {
+  assert.equal(skipOf(priced("6.90", "56.90", { title: "Wireless Bluetooth 5.3 TWS Earphones Headphones Touch Control" })), "generic or keyword-stuffed title");
+  assert.equal(skipOf(priced("19.99", "89.99", { title: "Wireless Bluetooth 5.3 TWS Earphones Headphones Touch Control" })), "generic or keyword-stuffed title");
+  assert.equal(skipOf(priced("18.00", "40.00", { title: "Air In-Ear Pods Wireless Headphones" })), "generic or keyword-stuffed title");
+  assert.equal(skipOf(priced("18.00", "40.00", { title: "Pods Buds Wireless Earphones" })), "generic or keyword-stuffed title");
+  assert.equal(skipOf(priced("22.00", "45.00", { title: "Charger Compatible With Sony Headphones" })), "generic or keyword-stuffed title");
+  assert.equal(skipOf(priced("22.00", "45.00", { title: "Replacement For Dyson Filter" })), "generic or keyword-stuffed title");
+  // a branded pair without the dropship markers still passes
+  assert.ok(evaluateListing(priced("89.00", "149.00", { title: "Sony WF-C700N Wireless Noise Cancelling Earbuds", brand: "Sony" }), electricals, ctx).deal);
+});
+
+test("keyword-stuffed 'for iPhone Samsung' style titles are rejected", () => {
+  for (const t of ["Wireless Earbuds Bluetooth Headphones for iPhone Samsung", "Bluetooth Headphones iPhone & Android",
+    "Wireless Earphones iPhone/Samsung/Huawei Sport", "Phone Case For Samsung Galaxy Apple iPhone"]) {
+    assert.equal(isKeywordStuffed(t), true, t);
+    assert.equal(skipOf(priced("24.00", "49.00", { title: t })), "generic or keyword-stuffed title", t);
+  }
+  assert.equal(isKeywordStuffed("Samsung Galaxy S23 128GB Unlocked"), false);
+  assert.equal(isKeywordStuffed("Apple iPhone 14 128GB"), false);
+});
+
+test("an eBay brand of Unbranded, Generic, Does Not Apply or N/A is rejected", () => {
+  for (const b of ["Unbranded", "Generic", "Does Not Apply", "N/A", "NA", "none", "No Brand"]) {
+    assert.equal(skipOf(listing({ brand: b })), "unbranded", b);
+  }
+  const { deal } = evaluateListing(listing({ brand: "Dunelm" }), search, ctx);
+  assert.equal(deal.row.brand, "Dunelm");
+  assert.ok(evaluateListing(listing(), search, ctx).deal);   // no brand field: fine
+});
+
+test("items under £15 are rejected; £15 and over can pass", () => {
+  assert.equal(MIN_SALE_PRICE, 15);
+  assert.equal(skipOf(priced("8.90", "19.99", { title: "LED Panel Light 60x60 Ceiling" })), "price too low");
+  assert.equal(skipOf(priced("14.99", "29.99")), "price too low");
+  assert.ok(evaluateListing(priced("15.00", "30.00"), search, ctx).deal);
+});
+
+test("more than 75% off only passes for a named brand at £25 or more", () => {
+  // unbranded deep discount, even over £15
+  assert.equal(skipOf(priced("18.00", "80.00", { title: "Wireless Earbuds Bluetooth Headphones" })), "deep discount not believable");
+  assert.equal(skipOf(priced("30.00", "150.00", { title: "Wireless Earbuds Bluetooth Headphones" })), "deep discount not believable");
+  // branded but under £25
+  assert.equal(skipOf(priced("20.00", "95.00", { title: "Clogau Silver Stud Earrings", brand: "Clogau" })), "deep discount not believable");
+  // the genuine Clogau ring from dry run #3: £29, was £139 (79% off), no brand field in search results
+  const ring = evaluateListing(priced("29.00", "139.00", { title: "Clogau Silver & 9ct Rose Gold Ring" }), jewellery, ctx);
+  assert.ok(ring.deal);
+  assert.equal(ring.deal.row.sale_price, 29); assert.equal(ring.deal.row.original_price, 139);
+  assert.equal(ring.deal.row.discount_percent, 79.14);
+  // branded through the eBay brand field
+  assert.ok(evaluateListing(priced("40.00", "180.00", { title: "Sterling Silver Pendant Necklace", brand: "Pandora" }), jewellery, ctx).deal);
+  // over 90% is still never believable
+  assert.equal(skipOf(priced("29.00", "400.00", { title: "Clogau Silver Ring", brand: "Clogau" })), "was-price not believable");
+  // 75% or less is unaffected by the brand rule
+  assert.ok(evaluateListing(priced("20.00", "80.00", { title: "Oak Side Table" }), search, ctx).deal);
+});
+
+test("near-duplicate titles are collapsed and the best saving survives", () => {
+  const mk = (id, title, d, cat = "electricals", seller = "s" + id) => ({ discount: d, row: { external_id: id, title, category: cat, seller_name: seller } });
+  assert.equal(isNearDuplicate(titleTokens("Wireless Bluetooth 5.4 Earphones Headphones Noise Cancelling Black"),
+    titleTokens("Wireless Bluetooth 5.3 Earphones, Headphones, Noise Cancelling - White")), true);
+  assert.equal(isNearDuplicate(titleTokens("Women's Wool Blend Coat Black"), titleTokens("Men's Wool Blend Coat Black")), false);
+  const out = selectDeals([
+    mk("1", "Wireless Bluetooth 5.4 Earphones Headphones Noise Cancelling Black", 70),
+    mk("2", "Wireless Bluetooth 5.3 Earphones Headphones Noise Cancelling White", 80),
+    mk("3", "Wireless Bluetooth Earphones Headphones Noise Cancelling", 60),
+    mk("4", "Sony WH-1000XM5 Wireless Headphones", 40),
+    mk("5", "Oak Dining Table Six Seater", 35, "home")
+  ], 25);
+  assert.deepEqual(out.map((d) => d.row.external_id), ["2", "4", "5"]);
+});
+
+test("one seller gets at most 2 deals in one category, but can appear in another", () => {
+  const titles = ["Oak Dining Table", "Velvet Armchair", "Wool Rug Large", "Linen Curtains Eyelet", "Ceramic Table Lamp", "Leather Footstool"];
+  const mk = (id, title, d, cat, seller) => ({ discount: d, row: { external_id: id, title, category: cat, seller_name: seller } });
+  const found = titles.slice(0, 4).map((t, i) => mk(String(i + 1), t, 60 - i, "home", "BigShop"));
+  found.push(mk("5", titles[4], 50, "home", "OtherShop"));
+  found.push(mk("6", titles[5], 45, "office", "BigShop"));
+  const out = selectDeals(found, 25);
+  assert.deepEqual(out.map((d) => d.row.external_id), ["1", "2", "5", "6"]);
+  assert.equal(out.filter((d) => d.row.seller_name === "BigShop" && d.row.category === "home").length, 2);
+});
+
+test("eBay sign-in trims spaces and line breaks from the keys", async () => {
+  const w = world();
+  const r = await runWith(w, { EBAY_CLIENT_ID: `  ${FAKE.EBAY_CLIENT_ID}\n`, EBAY_CLIENT_SECRET: `\n${FAKE.EBAY_CLIENT_SECRET} ` });
+  assert.equal(r.code, 0);
+  const sign = w.calls.find((c) => c.path === "/identity/v1/oauth2/token");
+  assert.equal(sign.headers.Authorization, "Basic " + Buffer.from(`${FAKE.EBAY_CLIENT_ID}:${FAKE.EBAY_CLIENT_SECRET}`).toString("base64"));
 });
