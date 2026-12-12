@@ -45,7 +45,8 @@
       .badge { background-color: #C4A574 !important; color: #0E0E0C !important; }
     }
     [data-ogsb] body, [data-ogsb] .page, [data-ogsb] .shell, [data-ogsb] .footer-row { background-color: #0E0E0C !important; background-image: url('https://mintfind.co.uk/assets/email-bg-canvas.png') !important; background-repeat: repeat !important; }
-    [data-ogsb] .card, [data-ogsb] .cta { background-color: #161614 !important; background-image: url('https://mintfind.co.uk/assets/email-bg-card.png') !important; background-repeat: repeat !important; }
+    [data-ogsb] .card { background-color: #161614 !important; background-image: url('https://mintfind.co.uk/assets/email-bg-card.png') !important; background-repeat: repeat !important; }
+    [data-ogsb] .cta, [data-ogsb] .cta a { background-color: transparent !important; background-image: none !important; }
     [data-ogsb] .badge { background-color: #C4A574 !important; }
     [data-ogsc] .ink, [data-ogsc] .title { color: #F3EFE6 !important; }
     [data-ogsc] .soft { color: #C8C2B6 !important; }
@@ -62,15 +63,15 @@
         <table class="shell" role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" background="https://mintfind.co.uk/assets/email-bg-canvas.png" bgcolor="#0E0E0C" style="width:600px;max-width:600px;background-color:#0E0E0C;background-image:url('https://mintfind.co.uk/assets/email-bg-canvas.png');background-repeat:repeat;">
           <tr>
             <td class="pad hair" background="https://mintfind.co.uk/assets/email-bg-canvas.png" bgcolor="#0E0E0C" style="padding:8px 28px 22px;border-bottom:1px solid #2E2D28;background-color:#0E0E0C;background-image:url('https://mintfind.co.uk/assets/email-bg-canvas.png');background-repeat:repeat;">
-              <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="background-color:transparent;">
                 <tr>
-                  <td valign="middle" width="36" style="width:36px;padding:0 12px 0 0;">
-                    <a href="https://mintfind.co.uk/" style="text-decoration:none;">
+                  <td valign="middle" width="36" style="width:36px;padding:0 12px 0 0;background-color:transparent;">
+                    <a href="https://mintfind.co.uk/" style="text-decoration:none;background-color:transparent;">
                       <img src="{{logo_url}}" width="36" height="36" alt="" style="display:block;width:36px;height:36px;border:0;background-color:transparent;">
                     </a>
                   </td>
-                  <td valign="middle">
-                    <a href="https://mintfind.co.uk/" class="wordmark" style="font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-size:22px;font-weight:600;letter-spacing:0.28em;color:#C4A574;text-decoration:none;text-transform:uppercase;">MINTFIND</a>
+                  <td valign="middle" style="background-color:transparent;">
+                    <a href="https://mintfind.co.uk/" class="wordmark" style="font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-size:22px;font-weight:600;letter-spacing:0.28em;color:#C4A574;text-decoration:none;text-transform:uppercase;background-color:transparent;">MINTFIND</a>
                   </td>
                 </tr>
               </table>
@@ -81,10 +82,10 @@
               <p class="gold" style="margin:0 0 12px;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;font-size:11px;font-weight:600;letter-spacing:0.22em;text-transform:uppercase;color:#C4A574;">{{week_label}}</p>
               <h1 class="title hero-title" style="margin:0 0 14px;font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-size:40px;line-height:1.08;font-weight:500;color:#F3EFE6;">{{heading}}</h1>
               <p class="soft" style="margin:0 0 22px;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;font-size:15px;line-height:1.6;color:#C8C2B6;">{{intro}}</p>
-              <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="background-color:transparent;">
                 <tr>
-                  <td class="cta" align="center" background="https://mintfind.co.uk/assets/email-bg-canvas.png" bgcolor="#0E0E0C" style="border:1px solid #C4A574;border-radius:999px;background-color:#0E0E0C;background-image:url('https://mintfind.co.uk/assets/email-bg-canvas.png');background-repeat:repeat;">
-                    <a href="{{hero_url}}" class="gold" style="display:block;padding:11px 22px;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;font-size:11px;font-weight:600;letter-spacing:0.16em;text-transform:uppercase;text-decoration:none;color:#C4A574;">Browse all live deals &rarr;</a>
+                  <td class="cta" align="center" style="border:1px solid #C4A574;border-radius:999px;background-color:transparent;">
+                    <a href="{{hero_url}}" class="ink" style="display:block;padding:11px 22px;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;font-size:11px;font-weight:600;letter-spacing:0.16em;text-transform:uppercase;text-decoration:none;background-color:transparent;color:#F3EFE6;">Browse all live deals &rarr;</a>
                   </td>
                 </tr>
               </table>
@@ -97,10 +98,10 @@
           </tr>
           <tr>
             <td class="pad" align="center" background="https://mintfind.co.uk/assets/email-bg-canvas.png" bgcolor="#0E0E0C" style="padding:12px 28px 36px;background-color:#0E0E0C;background-image:url('https://mintfind.co.uk/assets/email-bg-canvas.png');background-repeat:repeat;">
-              <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="background-color:transparent;">
                 <tr>
-                  <td class="cta" align="center" background="https://mintfind.co.uk/assets/email-bg-canvas.png" bgcolor="#0E0E0C" style="border:1px solid #C4A574;background-color:#0E0E0C;background-image:url('https://mintfind.co.uk/assets/email-bg-canvas.png');background-repeat:repeat;">
-                    <a href="{{see_all_url}}" class="ink" style="display:block;padding:14px 30px;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;font-size:12px;font-weight:600;letter-spacing:0.14em;text-transform:uppercase;text-decoration:none;color:#F3EFE6;">See all deals</a>
+                  <td class="cta" align="center" style="border:1px solid #C4A574;background-color:transparent;">
+                    <a href="{{see_all_url}}" class="ink" style="display:block;padding:14px 30px;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;font-size:12px;font-weight:600;letter-spacing:0.14em;text-transform:uppercase;text-decoration:none;background-color:transparent;color:#F3EFE6;">See all deals</a>
                   </td>
                 </tr>
               </table>

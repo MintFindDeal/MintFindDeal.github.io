@@ -496,6 +496,48 @@ await test("outlook android: canvas and card PNG tiles are the exact hex, and pr
   assert.ok(cell.includes("email-bg-card.png") && /padding:0/.test(cell), "photo sits flush on the card tile");
 });
 
+await test("outlook android: card text cells and amazon cells carry the card PNG, and nested layout cells are not bare dark fills", async () => {
+  const w = makeWorld({ deals: mixedRows(), subs: [subRow(1)] });
+  await go(w);
+  const html = w.sent[0].htmlContent;
+  const cardPng = "https://mintfind.co.uk/assets/email-bg-card.png";
+  const textCells = html.match(/<td background="https:\/\/mintfind.co.uk\/assets\/email-bg-card.png" bgcolor="#161614" style="padding:22px 22px 24px;[^"]*">/g) || [];
+  const amazonCells = html.match(/<td background="https:\/\/mintfind.co.uk\/assets\/email-bg-card.png" bgcolor="#161614" style="padding:20px 22px 22px;[^"]*">/g) || [];
+  assert.ok(textCells.length >= 1, "priced card text cell");
+  assert.ok(amazonCells.length >= 1, "amazon card text cell");
+  for (const cell of textCells.concat(amazonCells)) {
+    assert.ok(cell.includes("background-image:url('" + cardPng + "')") && cell.includes("background-repeat:repeat") && cell.includes("background-color:#161614"), "text cell carries the card tile: " + cell);
+  }
+  const tags = html.match(/<(?:table|td|body)\b[^>]*>/gi) || [];
+  for (const tag of tags) {
+    if (/background-color:\s*#161614/i.test(tag) || /bgcolor="#161614"/i.test(tag)) {
+      assert.ok(tag.includes("email-bg-card.png"), "bare #161614 without card png: " + tag.slice(0, 240));
+    }
+    if (/background-color:\s*#0E0E0C/i.test(tag) || /bgcolor="#0E0E0C"/i.test(tag)) {
+      assert.ok(tag.includes("email-bg-canvas.png"), "bare #0E0E0C without canvas png: " + tag.slice(0, 240));
+    }
+  }
+  const priceTables = html.match(/<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;background-color:transparent;">/g) || [];
+  assert.ok(priceTables.length >= textCells.length, "price row tables stay transparent");
+  const buttonTables = html.match(/<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:16px 0 0;background-color:transparent;">/g) || [];
+  assert.ok(buttonTables.length >= textCells.length + amazonCells.length, "CTA button tables stay transparent");
+  const adRows = html.match(/<td style="padding:10px 0 0;background-color:transparent;">/g) || [];
+  assert.ok(adRows.length >= amazonCells.length, "Ad disclosure rows stay transparent");
+  const buttons = html.match(/<td class="cta"[^>]*>/g) || [];
+  assert.ok(buttons.length >= textCells.length + amazonCells.length + 2, "card, hero and see-all outline buttons");
+  for (const b of buttons) {
+    assert.match(b, /background-color:transparent/);
+    assert.match(b, /border:1px solid #C4A574/);
+    assert.ok(!/background-color:\s*#(?:161614|0E0E0C)/i.test(b) && !/bgcolor="#(?:161614|0E0E0C)"/i.test(b), "outline button has no opaque dark fill: " + b);
+  }
+  for (const label of ["View deal", "See today\u2019s price on Amazon", "Browse all live deals"]) {
+    const anchor = html.match(new RegExp("<a [^>]*>" + label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+    assert.ok(anchor, label);
+    assert.match(anchor[0], /background-color:transparent/);
+    assert.match(anchor[0], /color:#F3EFE6/);
+  }
+});
+
 await test("size: a full 12-deal email with pictures stays well under Gmail's 102 KB clip, and is table based", async () => {
   const rows = [];
   for (let i = 0; i < 9; i++) rows.push(dealRow({ title: "A fairly long product title for deal number " + i + " with extra words", slug: "s" + i, category: ["home", "clothing", "sports"][i % 3], image_url: IMG(i), discount_percent: String(20 + i), sale_price: String(80 - i), original_price: "100", affiliate_url: "https://www.dunelm.com/product/s" + i }));
