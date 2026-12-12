@@ -1283,3 +1283,71 @@ body.codes-drawer-lock { overflow: hidden; }
   .toolbar { flex-wrap: nowrap; align-items: center; margin-bottom: 14px; }
   .count { white-space: nowrap; }
 }
+
+/* ---------- Motion: luxury spring layer (js/motion.js) ----------
+   Subtle and GPU-composited (transform and opacity only). Entrances only run when js/motion.js adds
+   html.mf-motion, which it never does under prefers-reduced-motion, so cards are never left hidden. */
+:root { --mf-spring: cubic-bezier(.2, 1.08, .36, 1); --mf-ease-out: cubic-bezier(.22, 1, .36, 1); --mf-sheen: rgba(240, 224, 186, .30); }
+:root[data-theme="light"] { --mf-sheen: rgba(136, 111, 48, .18); }
+
+/* 1. Staggered spring-up entrance: 12px rise, fade, 98.5% to 100%. */
+html.mf-motion .mf-enter { opacity: 0; transform: translate3d(0, 12px, 0) scale(.985); }
+html.mf-motion .mf-enter.is-in {
+  opacity: 1;
+  transform: none;
+  transition: opacity .48s var(--mf-ease-out) var(--mf-delay, 0ms), transform .64s var(--mf-spring) var(--mf-delay, 0ms);
+}
+
+/* 2. Tactile press: crisp press-in, spring release. */
+.deal-hit, .top-deals-hit, .shortlist-link { transition: transform .42s var(--mf-spring); }
+.deal-hit:active, .top-deals-hit:active, .shortlist-link:active { transform: scale(.982); transition-duration: .12s; }
+.chip, .cats a, .home-deals-bar a, .tabs a, .tag-x, .btn, .primary, .codes-copy { transition: transform .38s var(--mf-spring), color .2s ease, border-color .2s ease, background-color .2s ease; }
+.chip:active, .cats a:active, .home-deals-bar a:active, .tabs a:active, .tag-x:active, .codes-copy:active { transform: scale(.96); transition-duration: .1s; }
+.btn:active, .primary:active { transform: scale(.982); transition-duration: .1s; }
+.heart svg { transition: transform .36s var(--mf-spring), fill .2s ease, stroke .2s ease; }
+.heart:active svg { transform: scale(.9); transition-duration: .1s; }
+.heart.is-popping svg { animation: mf-heart-pop .52s var(--mf-ease-out); }
+@keyframes mf-heart-pop {
+  0% { transform: scale(.9); }
+  35% { transform: scale(1.16); }
+  65% { transform: scale(.97); }
+  100% { transform: scale(1); }
+}
+
+/* 3. Gold sheen on Top deals and Seasonal picks badges: slow, soft, low contrast. */
+.gold-pill { display: inline-block; padding: 5px 11px 4px; border: 1px solid var(--gold); border-radius: 999px; font-size: .68rem; font-weight: 500; letter-spacing: .2em; text-transform: uppercase; color: var(--gold); line-height: 1.2; }
+.mf-sheen { position: relative; overflow: hidden; isolation: isolate; }
+.mf-sheen::after {
+  content: "";
+  position: absolute;
+  top: -2px; bottom: -2px; left: 0;
+  width: 42%;
+  background: linear-gradient(100deg, transparent 0%, var(--mf-sheen) 50%, transparent 100%);
+  transform: translate3d(-160%, 0, 0) skewX(-18deg);
+  pointer-events: none;
+  will-change: transform;
+  animation: mf-sheen 6.4s cubic-bezier(.45, 0, .25, 1) 1.4s infinite;
+}
+@keyframes mf-sheen {
+  0% { transform: translate3d(-160%, 0, 0) skewX(-18deg); }
+  26%, 100% { transform: translate3d(330%, 0, 0) skewX(-18deg); }
+}
+
+/* Seasonal Picks shelf on the home page (js/seasonal.js + js/deals.js). */
+.seasonal-picks { margin: 0 0 28px; padding: 18px 18px 8px; border: 1px solid var(--hair); border-top: 1px solid var(--gold); background: var(--surface); }
+.seasonal-head { display: grid; gap: 6px; justify-items: start; margin-bottom: 8px; }
+.seasonal-title { margin: 4px 0 0; font-family: var(--serif); font-weight: 500; font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem); line-height: 1.1; color: var(--ink); }
+.seasonal-sub { margin: 0; color: var(--ink-soft); font-size: .9rem; }
+.seasonal-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 28px; }
+.seasonal-list .top-deals-item + .top-deals-item { border-top: 0; }
+.seasonal-list .top-deals-item { border-top: 1px solid var(--hair); }
+@media (max-width: 900px) { .seasonal-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .seasonal-picks { padding: 14px 14px 4px; } .seasonal-list { grid-template-columns: 1fr; } }
+
+/* 4. Reduced motion: everything at rest, no sheen, no press scale. */
+@media (prefers-reduced-motion: reduce) {
+  .mf-enter, html.mf-motion .mf-enter { opacity: 1 !important; transform: none !important; }
+  .mf-sheen::after { display: none; }
+  .deal-hit:active, .top-deals-hit:active, .shortlist-link:active, .chip:active, .cats a:active, .home-deals-bar a:active, .tabs a:active, .tag-x:active, .codes-copy:active, .btn:active, .primary:active, .heart:active svg { transform: none; }
+  .heart.is-popping svg { animation: none; }
+}

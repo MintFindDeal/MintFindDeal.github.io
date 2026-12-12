@@ -578,21 +578,9 @@
     if (uc) return price(uc.usedTotal);
     return price(d.now_price_gbp != null ? d.now_price_gbp : d.sale_price);
   }
-  function renderTopDeals() {
-    var el = document.getElementById("top-deals");
-    if (!el || !window.MintFindLive) return;
-    window.MintFindLive.loadAll().then(function (rows) {
-      var top = window.MintFindLive.topDeals(rows, { limit: 3 });
-      clear(el);
-      if (!top.length) { el.hidden = true; return; }
-      el.hidden = false;
-      el.className = "top-deals";
-      el.appendChild(h("p", { class: "top-deals-eyebrow", id: "top-deals-title", text: "Top deals" }));
-      el.setAttribute("role", "region");
-      el.setAttribute("aria-labelledby", "top-deals-title");
-      var list = h("ol", { class: "top-deals-list" });
-      var aff = window.MintFindAffiliate;
-      top.forEach(function (d) {
+  /* One compact row (thumb, name, price or the Amazon line). Shared by Top deals and Seasonal Picks. */
+  function compactDealItem(d) {
+        var aff = window.MintFindAffiliate;
         var amazon = !!(aff && aff.isAmazonDeal(d));
         var href = d.slug ? "/deal/?s=" + encodeURIComponent(d.slug) : "/deal/?id=" + encodeURIComponent(d.id);
         var title = String(d.title || "Deal");
@@ -616,7 +604,7 @@
           if (now) metaKids.push(h("span", { class: "top-deals-price", text: now }));
           if (pct != null) metaKids.push(h("span", { class: "top-deals-save", text: "−" + Math.round(pct) + "%" }));
         }
-        list.appendChild(h("li", { class: "top-deals-item" + (amazon ? " top-deals-item-amazon" : "") }, [
+        return h("li", { class: "top-deals-item" + (amazon ? " top-deals-item-amazon" : "") }, [
           h("a", { class: "top-deals-hit", href: href }, [
             thumb,
             h("span", { class: "top-deals-copy" }, [
@@ -625,11 +613,54 @@
               metaKids.length ? h("span", { class: "top-deals-meta" }, metaKids) : null
             ])
           ])
-        ]));
-      });
+        ]);
+  }
+  function renderTopDeals() {
+    var el = document.getElementById("top-deals");
+    if (!el || !window.MintFindLive) return;
+    window.MintFindLive.loadAll().then(function (rows) {
+      var top = window.MintFindLive.topDeals(rows, { limit: 3 });
+      clear(el);
+      if (!top.length) { el.hidden = true; return; }
+      el.hidden = false;
+      el.className = "top-deals";
+      el.appendChild(h("p", { class: "top-deals-eyebrow", id: "top-deals-title" }, [h("span", { class: "gold-pill mf-sheen", text: "Top deals" })]));
+      el.setAttribute("role", "region");
+      el.setAttribute("aria-labelledby", "top-deals-title");
+      var list = h("ol", { class: "top-deals-list" });
+      top.forEach(function (d) { list.appendChild(compactDealItem(d)); });
       el.appendChild(list);
       el.appendChild(h("a", { class: "top-deals-more", href: "/deals/?sort=discount" }, ["See more"]));
+      renderSeasonalPicks(rows, top);
     }, function () { el.hidden = true; });
+  }
+
+  /* Seasonal Picks (js/seasonal.js): the UK retail season for today's London date, curated from the same
+     real live deals as Top deals, preferring deals not already shown there. Hidden when there is nothing to show. */
+  function renderSeasonalPicks(rows, top) {
+    var el = document.getElementById("seasonal-picks");
+    var S = window.MintFindSeasonal;
+    if (!el || !S || !window.MintFindLive) return;
+    var aff = window.MintFindAffiliate;
+    var season = S.seasonFor(new Date());
+    var picks = S.curate(rows, season, {
+      limit: 6,
+      excludeIds: (top || []).map(function (d) { return d.id; }),
+      isAmazon: function (d) { return !!(aff && aff.isAmazonDeal(d)); },
+      savingPercent: function (d) { return window.MintFindLive.savingPercent(d); }
+    });
+    clear(el);
+    if (!picks.length) { el.hidden = true; return; }
+    el.hidden = false;
+    el.setAttribute("aria-labelledby", "seasonal-title");
+    el.appendChild(h("div", { class: "seasonal-head" }, [
+      h("span", { class: "gold-pill mf-sheen", text: "Seasonal picks" }),
+      h("h2", { class: "seasonal-title", id: "seasonal-title", text: season.label }),
+      h("p", { class: "seasonal-sub", text: season.subtitle })
+    ]));
+    var list = h("ol", { class: "top-deals-list seasonal-list" });
+    picks.forEach(function (d) { list.appendChild(compactDealItem(d)); });
+    el.appendChild(list);
   }
   renderTopDeals();
 
