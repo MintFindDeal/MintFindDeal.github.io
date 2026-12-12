@@ -1,6 +1,6 @@
 # MintFind
 
-Static marketing site for MintFind, a UK iOS and Android app (launching soon) that lists deals of at least 30% off (20% for travel), new and used, across nine categories: Clothing & Shoes, Home & Furniture, Electricals, Jewellery & Watches, Outdoor & Camping, Travel & Holiday, Sports & Fitness, Beauty & Hair, and Office.
+Static marketing site for MintFind, a UK iOS and Android app (launching soon) that lists deals starting at 15% off, new and used, across nine categories: Clothing & Shoes, Home & Furniture, Electricals, Jewellery & Watches, Outdoor & Camping, Travel & Holiday, Sports & Fitness, Beauty & Hair, and Office.
 
 The site is plain HTML, CSS and JavaScript in the repository root. There is no build step and no server. The public domain is `mintfind.co.uk` (`CNAME` is already in the root). It can later be hosted on GitHub Pages from the root of `main` in `MintFindDeal/MintFindDeal.github.io`. Do not publish until the pages have been reviewed.
 
@@ -35,17 +35,17 @@ When Steven has approved a preview, and only then:
 - No form backend and no third-party mailing list. The launch note opens a `mailto:` message.
 - No official Apple or Google badge artwork. The store marks are text, and they are not links.
 - The current shortlist on the home page uses checked retailer prices and ordinary (non-affiliate) links. We do not invent deals or prices to fill a gap.
-- Worked examples of the 30% rule are labelled Example. They are not offers.
+- Worked examples of the 15% rule are labelled Example. They are not offers.
 
 ## Used and refurbished shortlist rows
 
-A used deal is only listed when it is at least 30% below the same model sold new today, including postage when that is recorded, and including any eBay Buyer Protection fee on used items from private eBay sellers. Both the used price and the new price must have been checked within 7 days, or the deal is hidden automatically. The fields, including a private `evidence` record that is never shown on the site, are documented in `scripts/apply-shortlist.py`. The comparison is applied in `js/affiliate.js`.
+A used deal is only listed when it is at least 15% below the same model sold new today, including postage when that is recorded, and including any eBay Buyer Protection fee on used items from private eBay sellers. Both the used price and the new price must have been checked within 7 days, or the deal is hidden automatically. The fields, including a private `evidence` record that is never shown on the site, are documented in `scripts/apply-shortlist.py`. The comparison is applied in `js/affiliate.js`.
 
 ## Travel deals
 
-Hotel, flight and holiday bookings (including B&Bs listed through a booking site) use a 20% minimum, measured against the same seller's average price for those same dates over the last 30 days. A travel deal is only listed once we have at least 30 days of recorded price checks for that seller, hotel or route, and dates. The public card shows a `−X%` badge, “Save X% vs usual price”, and “Usual: £X at [Seller], 30-day average for these dates, checked …”, with the seller linked. Luggage and holiday clothing in Travel & Holiday stay on the 30% product rule.
+Hotel, flight and holiday bookings (including B&Bs listed through a booking site) use the same 15% minimum as every other deal, measured against the same seller's average price for those same dates over the last 30 days. A travel deal is only listed once we have at least 30 days of recorded price checks for that seller, hotel or route, and dates. The public card shows a `−X%` badge, “Save X% vs usual price”, and “Usual: £X at [Seller], 30-day average for these dates, checked …”, with the seller linked. Luggage and holiday clothing in Travel & Holiday use the standard reference-price rule.
 
-Optional fields (items.json and the `deals` table) are documented in `js/travel.js` and `supabase/migrations/20261206121000_travel_deals.sql`. The 20% check is applied in `js/travel.js` (`travelCompare`) and by `scripts/deals-health.mjs`. Private price history is stored in `travel_price_checks`, not shown to visitors. Do not invent travel deals or prices; example cards used in design previews are injected only on localhost and are never written to `items.json`.
+Optional fields (items.json and the `deals` table) are documented in `js/travel.js` and `supabase/migrations/20261206121000_travel_deals.sql`. The 15% check is applied in `js/travel.js` (`travelCompare`) and by `scripts/deals-health.mjs`. Private price history is stored in `travel_price_checks`, not shown to visitors. Do not invent travel deals or prices; example cards used in design previews are injected only on localhost and are never written to `items.json`.
 
 ## Live deals (Supabase)
 
@@ -55,7 +55,7 @@ The home shortlist, deal pages and the browse page read the public `deals` table
 - **Price filter:** Under £10, £20, £30, £40 and £50 (`?under=20`) use the total you pay (price + postage + any eBay Buyer Protection fee, `totalToPay()` in `js/affiliate.js`). Amazon cards have no price and are never matched. Older `?price=` links for £100, £250 or £500 fall back to All.
 - **Search suggestions** (`js/suggest.js`) come from the deals loaded in the browser: retailers, brands, the nine categories and deal titles. No external service.
 - **Share** (`js/share.js`) shares the MintFind deal page, never a retailer or affiliate link. Deal pages update their link-preview tags in the browser; apps that read only the raw HTML show the general MintFind card.
-- **Amazon deals:** the card shows the product name, a short line taken from that name, the category, and a “See today's price on Amazon” button. No price, percentage or product image is shown. The public `items.json` row has no Amazon prices. Checked prices and Camel notes are written only to the private `deal_evidence` table when you run `scripts/seed-supabase.mjs` with the Deal Scout file available. Tracking (`?tag=mintfind-21`) is added at display time. Deals sitting exactly on the 30% line are held back.
+- **Amazon deals:** the card shows the product name, a short line taken from that name, the category, and a “See today's price on Amazon” button. No price, percentage or product image is shown. The public `items.json` row has no Amazon prices. Checked prices and Camel notes are written only to the private `deal_evidence` table when you run `scripts/seed-supabase.mjs` with the Deal Scout file available. Tracking (`?tag=mintfind-21`) is added at display time. Deals sitting exactly on the 15% line are held back.
 - Copy `items.json` into Supabase: `node scripts/seed-supabase.mjs` prints SQL to paste into the Supabase SQL editor.
 - Scheduled checks: `.github/workflows/deal-checks.yml` runs `scripts/deals-health.mjs` every 6 hours once it is switched on. It does nothing until the repository variable `MINTFIND_CHECKS_ENABLED` is `true`.
 - What to renew and what to do when an alert arrives: `docs/MAINTENANCE.md`.

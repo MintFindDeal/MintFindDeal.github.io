@@ -1,7 +1,7 @@
 # MintFind eBay UK deals importer. Runs on GitHub's computers, not on the box or the website.
 #
 # Every 6 hours it reads new, fixed-price eBay UK listings that eBay itself shows with a
-# "Was" price at least 30% higher, and saves them to the live deals table (scripts/import-ebay-deals.mjs).
+# "Was" price, priced at least 15% below it, and saves them to the live deals table (scripts/import-ebay-deals.mjs).
 # Used items are NOT imported (no automated new-price check yet). Rows not seen for 7 days are hidden.
 #
 # Until EBAY_CLIENT_ID and EBAY_CLIENT_SECRET are added as secrets, every run ends green

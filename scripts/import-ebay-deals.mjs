@@ -6,7 +6,7 @@
    1. Asks the eBay Browse API (marketplace EBAY_GB, ebay.co.uk, GBP) for NEW, fixed-price
       listings in the nine locked categories, from UK sellers, shipped to the UK.
    2. Keeps only listings where eBay itself shows a previous ("Was") price and the price is
-      at least 30% below it. Price treatments MINIMUM_ADVERTISED_PRICE (price hidden until
+      at least 15% below it. Price treatments MINIMUM_ADVERTISED_PRICE (price hidden until
       checkout) and anything without eBay's own previous price are skipped. No RRP is ever
       invented or typed in here.
    3. Writes the survivors to public.deals (source = 'ebay', upsert key source + external_id),
@@ -16,7 +16,7 @@
       checked_at is more than 7 London days old, so a stopped importer cannot leave old
       prices on the site.
 
-   USED ITEMS ARE NOT IMPORTED. The rule for used deals is a saving of at least 30% against
+   USED ITEMS ARE NOT IMPORTED. The rule for used deals is a saving of at least 15% against
    the same model sold new, in stock, at a linkable UK shop (never Amazon or eBay), including
    postage and the eBay Buyer Protection fee. There is no automated new-price lookup yet, so
    every used listing is skipped and counted in the log. Add a verified new-price source
@@ -50,7 +50,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const MARKETPLACE = "EBAY_GB";
-export const MIN_DISCOUNT = 30;
+export const MIN_DISCOUNT = 15;          // floor in all nine categories since 12 Dec 2026 (was 30)
 export const MAX_DISCOUNT = 90;          // above this the "was" price is not believable
 export const MIN_SALE_PRICE = 15;        // pounds; under £15 is mostly cheap marketplace tat (was £5)
 export const MIN_FEEDBACK_PERCENT = 98;
@@ -268,7 +268,7 @@ export function evaluateListing(item, search, ctx) {
   if (sale === null || was === null || was <= 0 || sale >= was) return { skip: "no real saving" };
   if (sale < MIN_SALE_PRICE) return { skip: "price too low" };
   const exact = ((was - sale) / was) * 100;
-  if (exact < MIN_DISCOUNT) return { skip: "under 30%" };
+  if (exact < MIN_DISCOUNT) return { skip: "under " + MIN_DISCOUNT + "%" };
   if (exact > MAX_DISCOUNT) return { skip: "was-price not believable" };
   if (exact > DEEP_DISCOUNT && (sale < DEEP_DISCOUNT_MIN_PRICE || !(brand || titleHasKnownBrand(title)))) return { skip: "deep discount not believable" };
   const country = item.itemLocation && item.itemLocation.country;

@@ -234,7 +234,7 @@
 
   /* Used and refurbished deals are compared with what the same model costs new today at a
      linkable UK retailer (never an RRP, never Amazon, never eBay). The saving is worked out
-     here from the two totals, not read from the file, and a deal below 30% is rejected.
+     here from the two totals, not read from the file, and a deal below 15% is rejected.
      Postage on the used item is added when a postage field is present (0 means free).
      An eBay Buyer Protection fee is added for used items from private sellers.
      The new price is taken as including delivery unless used_compare.delivery is set.
@@ -261,7 +261,7 @@
     var usedChecked = parseDay(deal.checked_at || deal.checked);
     if (!isFreshCheck(newChecked, now) || !isFreshCheck(usedChecked, now)) return null;
     var pct = (newTotal - usedTotal) / newTotal * 100;
-    if (pct < 30) return null;
+    if (pct < 15) return null;
     return {
       pct: Math.floor(pct),
       newPrice: newPrice,
@@ -279,8 +279,8 @@
   }
 
   /* A used deal is only listed when its comparison holds. A hotel, flight or
-     holiday deal is only listed when it is at least 20% below the same seller's
-     30-day usual price (js/travel.js). Other new deals are unaffected. */
+     holiday deal is only listed when it is at least 15% below the same seller's
+     30-day usual price (js/travel.js). Every deal has the same 15% floor. */
   function isListable(deal, now) {
     if (!deal) return false;
     var travel = root.MintFindTravel;
@@ -403,7 +403,7 @@
     usedBuyerFee: usedBuyerFee,
     isListable: isListable,
     minDiscountPercent: function (deal) {
-      return root.MintFindTravel ? root.MintFindTravel.minDiscountPercent(deal) : 30;
+      return root.MintFindTravel ? root.MintFindTravel.minDiscountPercent(deal) : 15;
     },
     conditionLabel: conditionLabel,
     hideAmazonPrice: hideAmazonPrice,

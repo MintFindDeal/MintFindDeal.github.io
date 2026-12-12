@@ -60,7 +60,7 @@ function fill(template: string, row: { confirm_token: string; unsubscribe_token:
   const text = [
     "Please confirm your email.",
     "",
-    "You asked for a short list of the best deals, each at least 30% off, on Mondays and Thursdays. Open this link to confirm. We won't send those emails until you do:",
+    "You asked for a short list of the best deals, each at least 15% off, on Mondays and Thursdays. Open this link to confirm. We won't send those emails until you do:",
     confirmUrl,
     "",
     "If you didn't ask for this, you can ignore this message, or unsubscribe:",

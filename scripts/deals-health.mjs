@@ -8,8 +8,8 @@
       404 or 410 is unpublished. Other answers (for example 403 from a bot blocker) are
       only noted, never acted on.
    3. Discount floors: unpublishes a hotel, flight or holiday deal that is no longer
-      20% below its 30-day usual price, or a product deal (with a stored percentage)
-      that is no longer 30% off. Amazon cards have no stored percentage and are skipped.
+      15% below its 30-day usual price, or a product deal (with a stored percentage)
+      that is no longer 15% off. Amazon cards have no stored percentage and are skipped.
    4. Alerts: exits with an error, so GitHub emails the account owner, when
       - the database cannot be reached or a step fails, or
       - EXPECT_DAILY_DEALS is "true" and no deal was added or re-checked in the last 24 hours, or
@@ -117,7 +117,7 @@ async function checkDiscountFloors(now) {
   try {
     rows = await api("GET", q(travelCols));
   } catch (e) {
-    notes.push(`Travel columns not on the database yet (${String(e && e.message || e).slice(0, 120)}). Checking the 30% floor only.`);
+    notes.push(`Travel columns not on the database yet (${String(e && e.message || e).slice(0, 120)}). Checking the 15% floor only.`);
     rows = await api("GET", q(basicCols));
   }
   const travelTypes = new Set(["hotel", "flight", "holiday"]);
@@ -131,21 +131,21 @@ async function checkDiscountFloors(now) {
       const historyFrom = r.usual_history_from ? new Date(r.usual_history_from) : null;
       const usualChecked = r.usual_checked_at ? new Date(r.usual_checked_at) : null;
       const spanOk = historyFrom && usualChecked && (usualChecked - historyFrom) >= 30 * 24 * 3600 * 1000;
-      if (!isFinite(pct) || pct < 20 || !spanOk) {
+      if (!isFinite(pct) || pct < 15 || !spanOk) {
         travelFail++;
-        notes.push(`travel deal below 20% or missing 30-day usual price: ${r.slug || r.id}`);
-        if (!DRY) await api("PATCH", `deals?id=eq.${r.id}`, { published: false, expired_reason: `Travel deal no longer 20% below the 30-day usual price on ${londonDay(now)}` }, "return=minimal");
+        notes.push(`travel deal below 15% or missing 30-day usual price: ${r.slug || r.id}`);
+        if (!DRY) await api("PATCH", `deals?id=eq.${r.id}`, { published: false, expired_reason: `Travel deal no longer 15% below the 30-day usual price on ${londonDay(now)}` }, "return=minimal");
       }
       continue;
     }
     if (r.hide_price === true || r.discount_percent == null) continue;
-    if (Number(r.discount_percent) < 30) {
+    if (Number(r.discount_percent) < 15) {
       otherFail++;
-      notes.push(`deal below 30%: ${r.slug || r.id} (${r.discount_percent}%)`);
-      if (!DRY) await api("PATCH", `deals?id=eq.${r.id}`, { published: false, expired_reason: `Deal no longer 30% off on ${londonDay(now)}` }, "return=minimal");
+      notes.push(`deal below 15%: ${r.slug || r.id} (${r.discount_percent}%)`);
+      if (!DRY) await api("PATCH", `deals?id=eq.${r.id}`, { published: false, expired_reason: `Deal no longer 15% off on ${londonDay(now)}` }, "return=minimal");
     }
   }
-  summary.push(`Discount floor: travel below 20% unpublished ${travelFail}, other deals below 30% unpublished ${otherFail}`);
+  summary.push(`Discount floor: travel below 15% unpublished ${travelFail}, other deals below 15% unpublished ${otherFail}`);
 }
 
 async function checkFlow(now) {

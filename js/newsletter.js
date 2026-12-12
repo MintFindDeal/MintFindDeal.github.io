@@ -329,7 +329,7 @@
         '<div class="newsletter-copy">' +
           '<p class="eyebrow">Deals email</p>' +
           '<h2 id="newsletter-footer-heading">The best deals, twice a week.</h2>' +
-          '<p>Deals of at least 30% off, sent on Mondays and Thursdays. You can unsubscribe at any time.</p>' +
+          '<p>Deals starting at 15% off, sent on Mondays and Thursdays. You can unsubscribe at any time.</p>' +
         "</div>" +
         formMarkup("footer") +
       "</div>"
@@ -376,7 +376,7 @@
           '<button class="newsletter-infeed-dismiss" type="button" aria-label="Hide this sign-up">&times;</button>' +
           '<p class="eyebrow">Deals email</p>' +
           '<h2 id="newsletter-infeed-heading">Want the best deals, twice a week?</h2>' +
-          '<p class="newsletter-infeed-lede">A short list of deals at least 30% off, sent on Mondays and Thursdays. You can unsubscribe at any time.</p>' +
+          '<p class="newsletter-infeed-lede">A short list of deals starting at 15% off, sent on Mondays and Thursdays. You can unsubscribe at any time.</p>' +
           formMarkup("infeed") +
         "</div>" +
       "</li>"

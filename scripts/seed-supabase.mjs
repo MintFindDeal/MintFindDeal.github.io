@@ -176,8 +176,8 @@ export function toRow(item) {
     if (!row.usual_price_gbp || !row.usual_source_name || !row.usual_source_url || !row.usual_checked_at || !row.usual_history_from || !row.stay_from || !row.stay_to) {
       throw new Error(`${item.slug}: a travel deal needs usual_price, usual_source_name, usual_source_url, usual_checked_at, usual_history_from, stay_from and stay_to`);
     }
-    if (headline == null || headline >= row.usual_price_gbp || ((row.usual_price_gbp - headline) / row.usual_price_gbp) * 100 < 20) {
-      throw new Error(`${item.slug}: a travel deal must be at least 20% below the 30-day usual price`);
+    if (headline == null || headline >= row.usual_price_gbp || ((row.usual_price_gbp - headline) / row.usual_price_gbp) * 100 < 15) {
+      throw new Error(`${item.slug}: a travel deal must be at least 15% below the 30-day usual price`);
     }
     const from = new Date(row.usual_history_from);
     const checked = new Date(row.usual_checked_at);

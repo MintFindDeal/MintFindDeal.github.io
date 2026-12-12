@@ -161,7 +161,7 @@ function dealPage(deal) {
 
 function checkedLabel(deal, date, amazon) {
   const day = date ? formatDay(date) : null;
-  if (amazon) return day ? "We checked the 30% rule on " + day + "." : "The live price is on Amazon.";
+  if (amazon) return day ? "We checked the 15% rule on " + day + "." : "The live price is on Amazon.";
   return day ? "Price checked " + day : "Price checked recently";
 }
 
@@ -280,10 +280,10 @@ function groupedDealsHtml(deals) {
 const weekday = now.toLocaleDateString("en-GB", { weekday: "long" });
 const weekLabel = weekday + " " + formatDay(now);
 const intro = chosen.length
-  ? "Here are the latest shortlisted deals, each at least 30% off. Prices can change, so check at the retailer before you pay."
+  ? "Here are the latest shortlisted deals, each at least 15% off. Prices can change, so check at the retailer before you pay."
   : "We only send deals whose prices have been checked in the last 7 days. There are none to show today, so this email has no made-up listings.";
 const preheader = chosen.length
-  ? "The latest shortlisted deals, each at least 30% off."
+  ? "The latest shortlisted deals, each at least 15% off."
   : "No fresh deals to show today. We do not invent listings to fill a gap.";
 const dealsHtml = groupedDealsHtml(chosen);
 

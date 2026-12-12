@@ -12,7 +12,7 @@ Note: this repository is public and is also the website, so this file can be rea
 - **The deals** live in one Supabase table (`deals`, project `lgnfmrfynbicpwgypmfm`). The website and the app both read it.
 - **The database decides what visitors see.** A deal is only shown when it is published, has not expired, and its price was checked in the last 7 days. A used deal also needs its new-price comparison checked in the last 7 days. Anything older disappears by itself, even if every scheduled job stops.
 - **If Supabase cannot be reached**, the home page and deal pages fall back to `assets/shortlist/items.json`, with the same 7-day rule. If nothing passes, the page says new deals are on their way. It never shows made-up deals.
-- **Discount codes** (table created by `supabase/migrations/20261206133000_discount_codes.sql`, applied to production on 6 Dec 2026) live in the `discount_codes` table. The `/codes/` page only shows a code that is active, at least 30% off, not expired, and checked in the last 7 days. If the table cannot be reached, it falls back to `assets/codes/codes.json`, which is empty until real codes exist. It never shows made-up codes.
+- **Discount codes** (table created by `supabase/migrations/20261206133000_discount_codes.sql`, applied to production on 6 Dec 2026) live in the `discount_codes` table. The `/codes/` page only shows a code that is active, at least 30% off (codes keep their own 30% floor for now), not expired, and checked in the last 7 days. If the table cannot be reached, it falls back to `assets/codes/codes.json`, which is empty until real codes exist. It never shows made-up codes.
 - **Scheduled checks** run on GitHub's computers every 6 hours (`.github/workflows/deal-checks.yml`). They expire stale deals, unpublish deals whose shop page has gone (404 or 410), and raise an alert when something is wrong.
 - **Alerts** are GitHub's own failure emails. No other email service is used.
 
@@ -75,7 +75,7 @@ Leave `MINTFIND_IMPORT_ENABLED` unset (or `false`) for now: eBay has its own wor
 
 ## eBay UK importer (every 6 hours)
 
-**Actions > Import eBay deals** reads new, fixed-price eBay UK listings that eBay itself shows with a "Was" price, keeps those at least 30% off, and saves them to the live deals table with a private evidence row. Each run updates `checked_at` on every deal it sees again, and hides eBay deals not seen for 7 days. Used items are not imported: they need a verified new-price comparison at a UK shop, and there is no automated lookup for that yet.
+**Actions > Import eBay deals** reads new, fixed-price eBay UK listings that eBay itself shows with a "Was" price, keeps those at least 15% off, and saves them to the live deals table with a private evidence row. Each run updates `checked_at` on every deal it sees again, and hides eBay deals not seen for 7 days. Used items are not imported: they need a verified new-price comparison at a UK shop, and there is no automated lookup for that yet.
 
 One time, once eBay approves the developer account: in **Settings > Secrets and variables > Actions** add `EBAY_CLIENT_ID` (the Production **App ID**) and `EBAY_CLIENT_SECRET` (the Production **Cert ID**). `SUPABASE_URL`, `SUPABASE_SECRET_KEY` and `EBAY_CAMPAIGN_ID` are already used by this workflow. Until the two eBay keys exist, every run ends green with a one-line notice and does nothing.
 
@@ -87,7 +87,7 @@ The email comes from GitHub and says **"Run failed: Deal checks"**. Open it, the
 
 | The run says | What it means | What to do |
 | --- | --- | --- |
-| "No deals were added or re-checked in the last 24 hours" | The importer ran but found nothing, or did not run | Open the **Import deals** job. If it says 401 or 403, an eBay or Awin key has stopped working: check the dashboard, then update the GitHub secret. If it found no deals that pass the 30% rule (or 20% for travel), nothing needs fixing; it will pick up again. |
+| "No deals were added or re-checked in the last 24 hours" | The importer ran but found nothing, or did not run | Open the **Import deals** job. If it says 401 or 403, an eBay or Awin key has stopped working: check the dashboard, then update the GitHub secret. If it found no deals that pass the 15% rule, nothing needs fixing; it will pick up again. |
 | "The site has no deals to show" | Every deal is older than 7 days or expired | Same as above. The site is showing an honest "new deals are on their way" message meanwhile. |
 | "The import job failed" | The importer crashed | Open the **Import deals** job and read the last red lines. Most often a key has expired or eBay or Awin had an outage. Run it again from the Actions tab once fixed. |
 | "Step ... failed: ... answered 401" | The Supabase secret key is wrong or was replaced | Make a new secret key in Supabase and update `SUPABASE_SECRET_KEY`. |
@@ -97,16 +97,16 @@ The email comes from GitHub and says **"Run failed: Deal checks"**. Open it, the
 To stop all scheduled checks at once, set `MINTFIND_CHECKS_ENABLED` to `false`. Visitors are still protected: the database hides stale deals by itself.
 
 
-## Travel deals (20% below the 30-day usual price)
+## Travel deals (15% below the 30-day usual price)
 
 Hotel, flight and holiday deals use a different floor from product deals.
 
-- **Floor:** at least 20% below the usual price. Luggage and holiday clothing in Travel & Holiday still have to clear 30%.
+- **Floor:** at least 15% below the usual price, the same floor as every other deal. Luggage and holiday clothing in Travel & Holiday use the standard reference-price rule.
 - **Usual price:** the same seller's average price for those same dates, taken from the prices recorded for that seller, hotel or route, and dates, over the last 30 days. Never a list price, an RRP, or a "from" price we cannot show.
 - **History required:** do not list a travel deal until there are at least 30 days of recorded price checks for that seller, hotel or route, and dates. The earliest check is stored as `usual_history_from`. The checks themselves live in the private `travel_price_checks` table (and may also be noted in `deal_evidence`). Visitors never see those tables.
 - **Working out the average:** `public.travel_usual_price(seller, travel_key, stay_from, stay_to, as_of)` averages checks from the last 30 days and returns `history_ok` only when the recorded history spans at least 30 days. The importer should call this (or the same rule in `js/travel.js`) before publishing.
 - **On the card:** badge `−X%`, gold line “Save X% vs usual price”, and “Usual: £X at [Seller], 30-day average for these dates, checked …”, with the seller linked.
-- **Freshness:** `usual_checked_at` and the deal's own `checked_at` must be within 7 days, like every other deal. The scheduled check unpublishes a travel deal that is no longer 20% below its usual price.
+- **Freshness:** `usual_checked_at` and the deal's own `checked_at` must be within 7 days, like every other deal. The scheduled check unpublishes a travel deal that is no longer 15% below its usual price.
 - **Migration:** `supabase/migrations/20261206121000_travel_deals.sql`. Applied to production on 6 Dec 2026 after Publish.
 
 ## Adding or fixing a deal by hand
@@ -114,7 +114,7 @@ Hotel, flight and holiday deals use a different floor from product deals.
 - Small fixes (for example a wrong title): edit the row in Supabase > Table Editor > `deals`. The site shows the change straight away.
 - To hide a deal: set `published` to `false`.
 - To copy the hand-kept list in `items.json` into Supabase: run `node scripts/seed-supabase.mjs` and paste the SQL it prints into the Supabase SQL editor. It only uses prices already in `items.json`.
-- Never type an RRP or a "was" price that the shop did not actually charge recently. Used deals must compare with the same model sold new today at a UK shop we can link to (never Amazon or eBay), and be at least 30% cheaper including postage and any eBay Buyer Protection fee.
+- Never type an RRP or a "was" price that the shop did not actually charge recently. Used deals must compare with the same model sold new today at a UK shop we can link to (never Amazon or eBay), and be at least 15% cheaper including postage and any eBay Buyer Protection fee.
 
 ## Deals email
 
@@ -141,7 +141,7 @@ The Edge Function in `supabase/functions/send-confirm-email` is deployed with "V
 
 `.github/workflows/newsletter-digest.yml` runs `scripts/send-deals-email.mjs` at 08:00 UTC on Mondays and Thursdays and sends the deals email through Brevo's transactional API, one email per person. It uses the same three secrets as the confirm and sync workflows (`BREVO_API_KEY`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`) and optionally `EBAY_CAMPAIGN_ID` (otherwise the site's own campaign ID from `js/affiliate.js`).
 
-- **Which deals:** the site's own rules, by loading `js/affiliate.js`, `js/travel.js` and `js/live-deals.js`: published, not seed, not expired, checked in the last 7 days, used deals that still beat new by 30%. Hotel and flight packages are left out. If nothing passes, nothing is sent. Amazon deals show no price, no % off and no picture, with a gold "See today's price on Amazon" button labelled Ad (tag `mintfind-21`). Other deals show the stored price, the honest earlier-price label (Was, RRP or Previously) and the saving. eBay links carry campaign `5339274263`.
+- **Which deals:** the site's own rules, by loading `js/affiliate.js`, `js/travel.js` and `js/live-deals.js`: published, not seed, not expired, checked in the last 7 days, used deals that still beat new by 15%. Hotel and flight packages are left out. If nothing passes, nothing is sent. Amazon deals show no price, no % off and no picture, with a gold "See today's price on Amazon" button labelled Ad (tag `mintfind-21`). Other deals show the stored price, the honest earlier-price label (Was, RRP or Previously) and the saving. eBay links carry campaign `5339274263`.
 - **Who:** confirmed and not unsubscribed in Supabase (the site's unsubscribe link writes there), **and** on Brevo list 3 with no Brevo block or list unsubscribe. If Brevo cannot be read, nothing is sent. Each person's own `/unsubscribe/?t=` link is in the email, with a `List-Unsubscribe` header.
 - **Categories:** no categories ticked means every deal; ticked categories mean only those, and nobody is emailed if none match.
 - **No double sends and the 300 a day:** each send is claimed in `digest_sends` (one row per person per London day) before it goes. A run sends at most 200, and never more than 300 minus 10 spare minus every confirmation and digest email in the last 24 hours. If more people are waiting, run the workflow again later the same day; it carries on without repeats.

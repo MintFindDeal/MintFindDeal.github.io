@@ -6,6 +6,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import {
+  MIN_DISCOUNT,
   run, evaluateListing, selectDeals, trackedUrl, plainItemUrl, legacyId, genderOf, postageOf,
   titleTokens, isNearDuplicate, isKeywordStuffed, SEARCHES, CATEGORIES, EPN, MIN_SALE_PRICE
 } from "../import-ebay-deals.mjs";
@@ -72,9 +73,13 @@ test("without a campaign id the link is plain and a bad id is ignored", () => {
   assert.equal(trackedUrl("https://www.ebay.co.uk/itm/123456789012", "abc"), "https://www.ebay.co.uk/itm/123456789012");
 });
 
-test("exactly 30% off passes, 29.9% does not", () => {
-  assert.ok(evaluateListing(listing({ price: { value: "70.00", currency: "GBP" }, marketingPrice: { originalPrice: { value: "100.00", currency: "GBP" }, priceTreatment: "LIST_PRICE" } }), search, ctx).deal);
-  assert.equal(skipOf(listing({ price: { value: "70.10", currency: "GBP" }, marketingPrice: { originalPrice: { value: "100.00", currency: "GBP" }, priceTreatment: "LIST_PRICE" } })), "under 30%");
+test("exactly 15% off passes, 14.9% does not (floor is 15% in all nine categories)", () => {
+  assert.equal(MIN_DISCOUNT, 15);
+  assert.ok(evaluateListing(listing({ price: { value: "85.00", currency: "GBP" }, marketingPrice: { originalPrice: { value: "100.00", currency: "GBP" }, priceTreatment: "LIST_PRICE" } }), search, ctx).deal);
+  assert.equal(skipOf(listing({ price: { value: "85.10", currency: "GBP" }, marketingPrice: { originalPrice: { value: "100.00", currency: "GBP" }, priceTreatment: "LIST_PRICE" } })), "under 15%");
+  /* 18% and 25% off were skipped under the old 30% floor and now pass */
+  assert.ok(evaluateListing(listing({ price: { value: "82.00", currency: "GBP" }, marketingPrice: { originalPrice: { value: "100.00", currency: "GBP" }, priceTreatment: "LIST_PRICE" } }), search, ctx).deal);
+  assert.ok(evaluateListing(listing({ price: { value: "75.00", currency: "GBP" }, marketingPrice: { originalPrice: { value: "100.00", currency: "GBP" }, priceTreatment: "LIST_PRICE" } }), search, ctx).deal);
 });
 
 test("MARKDOWN was-prices are accepted; MAP, missing and unknown ones are not", () => {

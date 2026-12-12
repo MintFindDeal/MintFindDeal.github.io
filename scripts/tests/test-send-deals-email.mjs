@@ -95,15 +95,15 @@ await test("Amazon rule: no price, no % off, no picture; See today's price on Am
   assert.ok(!card.includes("\u00a3"), "no price: " + card.slice(0, 200));
   assert.ok(!/\d+% off/.test(card.split("See all deals")[0]), "no % off on the card");
   assert.ok(!card.includes("media-amazon") && !/<img[^>]+deal-img/.test(html), "no product picture");
-  assert.ok(!text.includes("65.86") && !/\b111\b/.test(text) && !text.includes("\u00a3") && !/\d+% off/.test(text.replace("at least 30% off", "")));
+  assert.ok(!text.includes("65.86") && !/\b111\b/.test(text) && !text.includes("\u00a3") && !/\d+% off/.test(text.replace("at least 15% off", "")));
   assert.ok(text.includes("See today's price on Amazon (Ad): https://www.amazon.co.uk/dp/B0B4PY8PWN?tag=mintfind-21"));
 });
 
-await test("non-Amazon deals show the real price, the honest earlier-price label and the saving; under 30% is dropped", async () => {
+await test("non-Amazon deals show the real price, the honest earlier-price label and the saving; under 15% is dropped", async () => {
   const rows = [
     dealRow({ title: "Foam roller", retailer: "Currys", slug: "foam", sale_price: "7.99", original_price: "13.99", discount_percent: "42.90", affiliate_url: "https://www.currys.co.uk/p/foam" }),
     dealRow({ title: "Dining table", retailer: "Dunelm", slug: "table", sale_price: "299.50", original_price: "479.20", discount_percent: "37.50", ref_label: "previously" }),
-    dealRow({ title: "Weak deal", slug: "weak", sale_price: "80", original_price: "100", discount_percent: "20" })
+    dealRow({ title: "Weak deal", slug: "weak", sale_price: "90", original_price: "100", discount_percent: "10" })
   ];
   const w = makeWorld({ deals: rows, subs: [subRow(1)] });
   await go(w);

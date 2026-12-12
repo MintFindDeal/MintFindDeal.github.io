@@ -166,7 +166,7 @@
       d.now_price_gbp = null; d.was_price_gbp = null; d.percent_off = null;
     }
     d.checked = day
-      ? (amazon ? "We checked the 30% rule on " + day + ". See today's price on Amazon." : "Prices checked " + day + ", may have changed.")
+      ? (amazon ? "We checked the 15% rule on " + day + ". See today's price on Amazon." : "Prices checked " + day + ", may have changed.")
       : "";
     return d;
   }
@@ -335,7 +335,7 @@
      single-score ranking. */
   var TOP_SWEET_MIN = 15;
   var TOP_SWEET_MAX = 100;
-  var TOP_MIN_SAVING = 30;
+  var TOP_MIN_SAVING = 15;
   var TOP_FRESH_MS = 3 * 24 * 60 * 60 * 1000;
   var TOP_HOT_NAMES = [
     [/fire tv/i, 30], [/\becho\b/i, 24], [/^ring\b/i, 22],
@@ -409,7 +409,7 @@
       var amazon = !!(a && a.isAmazonDeal(d));
       var pct = amazon ? null : savingPercent(d);
       var priceNow = amazon ? null : topPrice(d);
-      /* Priced deals still need a verified saving of at least 30%. */
+      /* Priced deals still need a verified saving of at least 15% (the site-wide floor). */
       if (!amazon && (pct == null || pct < TOP_MIN_SAVING)) return;
       var x = {
         deal: d, order: order, amazon: amazon, added: addedAt(d), id: String(d.id || ""),

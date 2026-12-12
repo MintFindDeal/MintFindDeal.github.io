@@ -75,7 +75,7 @@
     var pageUrl = window.MintFindShare ? window.MintFindShare.dealUrl(d) : window.location.href;
     var title = x.title + " \u2014 MintFind";
     var text;
-    if (x.amazon) text = "A deal of at least 30% off on Amazon, found by MintFind. See today's price on Amazon. Prices change.";
+    if (x.amazon) text = "A deal starting at 15% off on Amazon, found by MintFind. See today's price on Amazon. Prices change.";
     else if (x.uc) text = (x.sale ? x.sale + " used" : "Used") + (x.retailer ? " at " + x.retailer : "") + ", " + x.uc.pct + "% below the same model new. Checked by MintFind; prices may have changed.";
     else text = (x.sale ? x.sale : "A deal") + (x.retailer ? " at " + x.retailer : "") + (x.badge ? ", " + x.badge.label : "") + ". Checked by MintFind; prices may have changed.";
     var img = "";
@@ -177,7 +177,7 @@
       ]);
     } else if (amazon) {
       caption = h("p", { class: "deal-detail-caption" }, [
-        "We do not show a fixed Amazon price here. We checked that this listing met the 30% rule when it was added. The price, stock and any comparison price on Amazon at the time you buy are the ones that apply. ",
+        "We do not show a fixed Amazon price here. We checked that this listing met the 15% rule when it was added. The price, stock and any comparison price on Amazon at the time you buy are the ones that apply. ",
         h("a", { href: "/how-we-price/#amazon" }, ["How Amazon deals are shown"])
       ]);
     } else if (orig && orig !== sale) {

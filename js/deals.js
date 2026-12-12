@@ -56,7 +56,7 @@
     return "gender=eq." + enc(v);
   }
   var METALS = [["gold", "Gold"], ["silver", "Silver"], ["platinum", "Platinum"], ["other", "Other"]];
-  var DISCOUNTS = [20, 30, 40, 50, 70];
+  var DISCOUNTS = [15, 30, 50, 70];
   /* One price filter: Under £10 / £20 / £30 / £40 / £50, kept in ?under=. It uses the total
      you pay (price + postage + any Buyer Protection fee). Amazon cards have no price and are never matched.
      The old Filters-panel bands (Under £50 / £100 / £250 / £500, ?price=) are no longer used. */
@@ -68,7 +68,7 @@
     var t = travelApi();
     return t && t.isTravelDeal(d) ? t.travelCompare(d) : null;
   }
-  function atLeast30() { var t = travelApi(); return t ? t.COPY.atLeast30 : "at least 30% off"; }
+  function atLeast30() { var t = travelApi(); return t ? t.COPY.atLeast : "starting at 15% off"; }
   var SORTS = [
     ["newest", "Newest", "created_at.desc,id.desc"],
     ["discount", "Biggest discount", "discount_percent.desc.nullslast,id.desc"],

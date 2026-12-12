@@ -8,7 +8,7 @@
    and never shows a price or picture the site would hide:
 
    - Deals must be published, not seed rows, not expired, and checked within
-     the last 7 days. Used deals must still hold their 30% comparison with
+     the last 7 days. Used deals must still hold their 15% comparison with
      the same model new.
    - Amazon deals: no price, no % off, no picture. A gold
      "See today's price on Amazon" button, labelled Ad, links to the
@@ -167,7 +167,7 @@ function withUtm(url, campaign, content) {
    pass is dropped (the reason is counted so a dry run can say why). */
 export function eligibleDeals(rows, now, opts) {
   const { aff, live } = siteRules();
-  const dropped = { seed: 0, travel: 0, expired: 0, stale_or_unlisted: 0, under_30: 0, no_link: 0, no_category: 0, unpublished: 0 };
+  const dropped = { seed: 0, travel: 0, expired: 0, stale_or_unlisted: 0, under_floor: 0, no_link: 0, no_category: 0, unpublished: 0 };
   const out = [];
   for (const row of Array.isArray(rows) ? rows : []) {
     if (!row || row.published !== true) { dropped.unpublished++; continue; }
@@ -182,7 +182,7 @@ export function eligibleDeals(rows, now, opts) {
     /* Used deals: the saving versus new, worked out as the site does. Others: the stored saving. */
     const uc = !amazon && d.condition === "used" ? aff.usedCompare(d, now) : null;
     const pct = amazon ? null : uc ? uc.pct : live.savingPercent(d);
-    if (!amazon && !(pct != null && pct >= 30)) { dropped.under_30++; continue; }
+    if (!amazon && !(pct != null && pct >= 15)) { dropped.under_floor++; continue; } // 15% floor in all nine categories (was 30%)
     const href = outboundUrl(d, opts);
     if (!href) { dropped.no_link++; continue; }
     let image = "";
@@ -285,7 +285,7 @@ export function cardHtml(d, campaign) {
   let button;
   if (d.amazon) {
     body = (d.blurb ? `<p class="soft" style="margin:0 0 6px;font-family:${FONT_SANS};font-size:15px;line-height:1.5;color:#C9C3B7;">${escapeHtml(d.blurb)}</p>\n                    ` : "") +
-      `<p class="muted" style="margin:0;font-family:${FONT_SANS};font-size:13px;line-height:1.5;color:#A39C90;">${d.checkedLabel ? "We checked the 30% rule on " + escapeHtml(d.checkedLabel) + ". " : ""}The live price is on Amazon.</p>`;
+      `<p class="muted" style="margin:0;font-family:${FONT_SANS};font-size:13px;line-height:1.5;color:#A39C90;">${d.checkedLabel ? "We checked the 15% rule on " + escapeHtml(d.checkedLabel) + ". " : ""}The live price is on Amazon.</p>`;
     button = buttonHtml(d.href, "See today\u2019s price on Amazon", true);
   } else {
     const was = d.was && d.was !== d.price ? `<span class="muted" style="font-family:${FONT_SANS};font-size:14px;color:#A39C90;${d.wasLabel === "Was" ? "text-decoration:line-through;" : ""}">${escapeHtml(d.wasLabel)} ${escapeHtml(d.was)}</span>` : "";
@@ -371,7 +371,7 @@ export function renderDigest(deals, ctx) {
     preheader: n + " deal" + (n === 1 ? "" : "s") + ", each checked in the last 7 days.",
     week_label: londonLabel(now),
     heading: weekday + "\u2019s deals.",
-    intro: "Every deal here was price-checked in the last 7 days and is at least 30% off. Prices can change, so check at the retailer before you pay.",
+    intro: "Every deal here was price-checked in the last 7 days and is at least 15% off. Prices can change, so check at the retailer before you pay.",
     deals: dealsHtml,
     see_all_url: escapeHtml(withUtm(SITE + "/deals/", campaign, "all")),
     privacy_url: SITE + "/privacy/#newsletter",
@@ -384,7 +384,7 @@ export function renderDigest(deals, ctx) {
   const text = [];
   text.push("MintFind deals, " + londonLabel(now));
   text.push("");
-  text.push("Every deal here was price-checked in the last 7 days and is at least 30% off. Prices can change, so check at the retailer before you pay.");
+  text.push("Every deal here was price-checked in the last 7 days and is at least 15% off. Prices can change, so check at the retailer before you pay.");
   for (const s of sections) {
     text.push("");
     text.push(s.label.toUpperCase());

@@ -1,7 +1,8 @@
 /* MintFind travel deals (hotels including B&Bs, flights, holidays).
    Copy constants live here so Brand can change wording in one place.
-   The 20% floor applies only to these booking types, not to luggage or
-   holiday clothing in the same Travel & Holiday category (those stay at 30%).
+   Since 12 Dec 2026 every deal, in all nine categories, has a 15% floor. For these
+   booking types the 15% is measured against the usual price below; luggage and holiday
+   clothing in Travel & Holiday use the standard reference-price rule.
    The usual price is the same seller's average for those same dates over the
    last 30 days, and a deal is only listed after at least 30 days of recorded
    checks for that seller, hotel or route, and dates. */
@@ -9,8 +10,8 @@
   "use strict";
 
   var TYPES = ["hotel", "flight", "holiday"];
-  var MIN_PERCENT = 20;
-  var DEFAULT_MIN_PERCENT = 30;
+  var MIN_PERCENT = 15;
+  var DEFAULT_MIN_PERCENT = 15;
   var HISTORY_DAYS = 30;
   var FRESH_DAYS = 7;
   var MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -22,11 +23,11 @@
     saveLine: function (pct) { return "Save " + pct + "% vs usual price"; },
     usualPrefix: "Usual: ",
     usualMid: ", 30-day average for these dates, checked ",
-    pageNote: "Travel works differently. Real hotel, flight and holiday discounts rarely reach 30%, so travel deals list at 20% or more below the usual price for the same hotel or route on the same dates. We check on the day we list the deal and show the usual price, where it came from and when we checked. We never use a list price or a 'from' price we can't show you.",
+    pageNote: "Travel works a little differently. Hotel, flight and holiday deals list at 15% or more below the usual price for the same hotel or route on the same dates. We check on the day we list the deal and show the usual price, where it came from and when we checked. We never use a list price or a 'from' price we can't show you.",
     howWePriceHref: "/how-we-price/#travel",
     howWePriceLabel: "How we price travel deals",
-    qualifier: "(20% for travel)",
-    atLeast30: "at least 30% off (20% for travel)",
+    qualifier: "",
+    atLeast: "starting at 15% off",
     perPerson: " per person",
     totalSuffix: " total",
     fliesFrom: "Flies from ",
@@ -104,7 +105,7 @@
     return daysBetween(start, end) >= HISTORY_DAYS;
   }
 
-  /* Returns the comparison used on the card, or null when the 20% / 30-day rule does not hold. */
+  /* Returns the comparison used on the card, or null when the 15% / 30-day rule does not hold. */
   function travelCompare(deal, now) {
     if (!isTravelDeal(deal)) return null;
     var perPerson = num(deal.price_per_person);

@@ -13,7 +13,7 @@
 # What it does, in order:
 #   1. Reads deals from Supabase and keeps only those the website itself would
 #      show (published, checked in the last 7 days, used deals that still beat
-#      new by 30%, no seed rows). Amazon deals carry no price, no % off and no
+#      new by 15%, no seed rows). Amazon deals carry no price, no % off and no
 #      picture; they get a "See today's price on Amazon" button labelled Ad.
 #   2. Reads confirmed, not-unsubscribed subscribers from Supabase and checks
 #      each one is on Brevo list 3 with no Brevo block or list unsubscribe.

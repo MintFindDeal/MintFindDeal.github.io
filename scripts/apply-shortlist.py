@@ -10,14 +10,14 @@ the Camel price-history notes, are kept for the private deal_evidence seed
 (see scripts/seed-supabase.mjs) and are never shown on the site.
 
 Hotel, flight and holiday rows (travel_type: hotel, flight or holiday) use a
-20% floor against the same seller's 30-day average price for those same dates
+15% floor against the same seller's 30-day average price for those same dates
 (usual_price / usual_source_name / usual_source_url / usual_checked_at /
 usual_history_from). They are only listed after at least 30 days of recorded
 checks for that seller, hotel or route, and dates. Luggage and holiday clothing
-in Travel & Holiday stay on the 30% product rule. See js/travel.js and
+in Travel & Holiday use the standard product rule. See js/travel.js and
 supabase/migrations/20261206121000_travel_deals.sql.
 
-Amazon deals sitting exactly on the 30% line are held back: there is no
+Amazon deals sitting exactly on the 15% line are held back: there is no
 margin if the price moves. The two Google Pixel Watch 4 deals from the
 5 Dec 2026 shortlist were held back for that reason, and were dropped on
 7 Dec 2026 when they were no longer at least 30% off.
@@ -50,7 +50,7 @@ Also accepted on the used row itself:
   deal without it shows under All only; unisex shows under both Men
   and Women.
 - postage: optional GBP. 0 means free postage. When present, it is
-  added to the used price before the 30% figure is worked out.
+  added to the used price before the discount figure is worked out.
 - seller_type: on used eBay items, "private" or "business". Used eBay
   items from private sellers have an eBay Buyer Protection fee added
   to the used total (item price only, not postage): £0.10 plus 7% of
@@ -311,14 +311,14 @@ def amazon_checked_at(row: dict) -> str:
 
 
 def amazon_listable(row: dict) -> bool:
-    """Listable Amazon rows strictly above 30% off. Exactly 30% is held back."""
+    """Listable Amazon rows strictly above 15% off. Exactly 15% is held back."""
     if str(row.get("status") or "").strip().lower() not in AMAZON_LISTABLE_STATUSES:
         return False
     pct = row.get("pct_off")
     if pct is None:
         pct = row.get("percent_off")
     try:
-        return float(pct) > 30
+        return float(pct) > 15
     except (TypeError, ValueError):
         return False
 
@@ -378,9 +378,9 @@ def as_item(row: dict, retailer: str, *, amazon: bool = False) -> dict:
             months = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
             day = f"{int(m.group(3))} {months[int(m.group(2)) - 1]} {m.group(1)}"
         item["checked"] = (
-            f"We checked the 30% rule on {day}. See today's price on Amazon."
+            f"We checked the 15% rule on {day}. See today's price on Amazon."
             if day
-            else "We checked the 30% rule. See today's price on Amazon."
+            else "We checked the 15% rule. See today's price on Amazon."
         )
         # Seller, RRP flag and prices stay out of the public Amazon row (prices go to deal_evidence).
         item.pop("seller", None)
@@ -390,7 +390,7 @@ def as_item(row: dict, retailer: str, *, amazon: bool = False) -> dict:
     item["now_price_gbp"] = row.get("now_price_gbp")
     item["percent_off"] = row.get("percent_off")
     # Used and refurbished rows carry a comparison with the same model new (see /how-we-price/#used).
-    # postage: optional GBP; 0 means free. Included in the 30% figure when present.
+    # postage: optional GBP; 0 means free. Included in the discount figure when present.
     # checked_at: date the used listing price was checked ("5 Dec 2026" or YYYY-MM-DD).
     # seller_type: "private" or "business" on used eBay items; missing is treated as private.
     # evidence: private record, never shown on the site (see the module docstring).
@@ -418,10 +418,10 @@ def as_item(row: dict, retailer: str, *, amazon: bool = False) -> dict:
             headline = row.get("now_price_gbp")
         try:
             usual_n, head_n = float(usual), float(headline)
-            if usual_n <= 0 or head_n >= usual_n or ((usual_n - head_n) / usual_n) * 100 < 20:
-                raise ValueError("below 20%")
+            if usual_n <= 0 or head_n >= usual_n or ((usual_n - head_n) / usual_n) * 100 < 15:
+                raise ValueError("below 15%")
         except (TypeError, ValueError) as exc:
-            raise SystemExit(f"{item.get('slug')}: travel deals must be at least 20% below the 30-day usual price ({exc})")
+            raise SystemExit(f"{item.get('slug')}: travel deals must be at least 15% below the 30-day usual price ({exc})")
     if was_evidenced(row):
         item["ref_label"] = "Was"
         if row.get("ref_caption"):
@@ -470,7 +470,7 @@ def main() -> int:
         f"(eBay live {len(ebay)}, Amazon added {len(amazon_kept)}, held back {len(amazon_held)})."
     )
     if amazon_held:
-        print("Held back (exactly 30% or not listable): " + ", ".join(str(x) for x in amazon_held))
+        print("Held back (exactly 15% or not listable): " + ", ".join(str(x) for x in amazon_held))
     return 0
 
 
