@@ -62,7 +62,7 @@ The home shortlist, deal pages and the browse page read the public `deals` table
 
 ## Discount codes
 
-`/codes/` lists shop discount codes of at least 30% off. The page reads the public `discount_codes` table in Supabase with the same read-only anon key. Visitors only see rows that are active, not expired, at least 30% off, and checked within the last 7 days. If the table cannot be reached, the page falls back to `assets/codes/codes.json`, which is kept empty until real codes exist. Nothing is invented to fill the page.
+`/codes/` lists shop discount codes of at least 15% off. The page reads the public `discount_codes` table in Supabase with the same read-only anon key. Visitors only see rows that are active, not expired, at least 15% off, and checked within the last 7 days. If the table cannot be reached, the page falls back to `assets/codes/codes.json`, which is kept empty until real codes exist. Nothing is invented to fill the page.
 
 The database migration `supabase/migrations/20261206133000_discount_codes.sql` was applied to production on 6 Dec 2026 (the table starts empty).
 

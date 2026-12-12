@@ -11,7 +11,7 @@
 
   var cfg = root.MINTFIND_CONFIG || {};
   var doc = root.document;
-  var MIN_CODE_PERCENT = 30;
+  var MIN_CODE_PERCENT = 15;
   var FALLBACK_URL = "/assets/codes/codes.json";
   var TIMEOUT_MS = 8000;
   var SITE_ORIGIN = "https://mintfind.co.uk";

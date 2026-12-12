@@ -4,7 +4,9 @@
 -- evidence rule (30 days of history, fresh checks, seller and source URL) is
 -- unchanged. Product deals never had a percentage floor in the database; the
 -- 15% floor for them is applied by the importer, the site and the health check.
--- PREPARED ONLY: not applied to production until Steven approves.
+-- Discount codes drop from a 30% to the same 15% floor (table constraint, public
+-- read rule and column comments); every other code rule is unchanged.
+-- Approved by Steven on 12 Dec 2026 ("Yes everything and publish").
 
 alter table public.deals drop constraint if exists deals_travel_published_ready;
 alter table public.deals
@@ -59,3 +61,24 @@ create policy "Live deals are publicly readable"
       )
     )
   );
+
+-- Discount codes: 15% floor, same as deals.
+alter table public.discount_codes drop constraint if exists discount_codes_percent_floor;
+alter table public.discount_codes
+  add constraint discount_codes_percent_floor check (percent_off >= 15);
+
+drop policy if exists "Live discount codes are publicly readable" on public.discount_codes;
+
+create policy "Live discount codes are publicly readable"
+  on public.discount_codes
+  for select
+  to anon, authenticated
+  using (
+    active
+    and percent_off >= 15
+    and (expires_at is null or expires_at > (select now()))
+    and checked_at >= (select public.deal_fresh_cutoff())
+  );
+
+comment on table public.discount_codes is 'Shop discount codes listed on the website when they give at least 15% off.';
+comment on column public.discount_codes.percent_off is 'Discount the code gives, as a percentage. Must be at least 15.';
