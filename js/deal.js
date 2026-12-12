@@ -75,7 +75,7 @@
     var pageUrl = window.MintFindShare ? window.MintFindShare.dealUrl(d) : window.location.href;
     var title = x.title + " \u2014 MintFind";
     var text;
-    if (x.amazon) text = "A deal starting at 15% off on Amazon, found by MintFind. See today's price on Amazon. Prices change.";
+    if (x.amazon) text = "A deal of at least 15% off on Amazon, found by MintFind. See today's price on Amazon. Prices change.";
     else if (x.uc) text = (x.sale ? x.sale + " used" : "Used") + (x.retailer ? " at " + x.retailer : "") + ", " + x.uc.pct + "% below the same model new. Checked by MintFind; prices may have changed.";
     else text = (x.sale ? x.sale : "A deal") + (x.retailer ? " at " + x.retailer : "") + (x.badge ? ", " + x.badge.label : "") + ". Checked by MintFind; prices may have changed.";
     var img = "";

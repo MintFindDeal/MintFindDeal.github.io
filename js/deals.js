@@ -564,7 +564,7 @@
     var tens = ["", "", "Twenty", "Thirty", "Forty", "Fifty"];
     var w = n < words.length ? words[n]
       : (n < 60 ? tens[Math.floor(n / 10)] + (n % 10 ? "-" + words[n % 10].toLowerCase() : "") : String(n));
-    return w + (n === 1 ? " deal" : " deals") + " of " + atLeast30() + ".";
+    return w + (n === 1 ? " deal" : " deals") + " " + atLeast30() + ".";
   }
 
   /* Top deals: three fresh deals across all retailers, in a compact gold panel.
@@ -650,7 +650,7 @@
           body: "Every deal here has its price checked within the last 7 days. Nothing has passed that check just now, and we do not invent deals to fill a gap.",
           actions: [{ label: "How we price", href: "/how-we-price/", ghost: true }]
         }));
-        if (heading) heading.textContent = "Deals of " + atLeast30() + ".";
+        if (heading) heading.textContent = "Deals " + atLeast30() + ".";
         if (note) note.textContent = "Checked within the last 7 days, or not shown.";
         return;
       }
@@ -923,7 +923,7 @@
       } else if (hasFilters()) {
         empty = emptyState({ title: "No matches", body: "Nothing fits those filters. Try loosening them.", actions: [{ label: "Clear filters", onclick: function () { go({ subcategory: null, section: null, brand: null, retailer: null, size: null, for: null, under: null, metal: null, type: null, discount: null, q: null, condition: null }); } }] });
       } else {
-        empty = emptyState({ title: "Shortlist coming soon", body: (d ? d.label + " has no live deals yet. " : "") + "We only list items that are " + atLeast30() + ", and we do not invent deals to fill a gap. See the current shortlist on the home page.", actions: [{ label: "Current shortlist", href: "/#shortlist" }, { label: "How we price", href: "/how-we-price/", ghost: true }] });
+        empty = emptyState({ title: "Shortlist coming soon", body: (d ? d.label + " has no live deals yet. " : "") + "We only list items " + atLeast30() + ", and we do not invent deals to fill a gap. See the current shortlist on the home page.", actions: [{ label: "Current shortlist", href: "/#shortlist" }, { label: "How we price", href: "/how-we-price/", ghost: true }] });
       }
       els.grid.appendChild(empty);
       els.toolbarCount.textContent = "";
