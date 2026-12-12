@@ -2,7 +2,7 @@
    1. Scroll reveals: every deal card (home, /deals/, Seasonal Picks, Personal Shopper) rises 14px, fades in and
       grows from 98.5% the first time it scrolls into view (IntersectionObserver), once only. The first 9 in each
       batch are 40ms apart. A safety sweep shows anything already on screen, so no card can stay hidden.
-   2. Sliding gold underline under the active All / New / Used, category and condition tabs
+   2. Sliding gold underline under the active category tab
       (transform: translateX + scaleX only), re-measured on resize, scroll and when the tabs change.
    3. Gold ring and spark burst (~320ms) around the heart, only when a deal is saved, never when unsaved.
    4. Skeletons: refined dark-gold shimmer cards are drawn by js/deals.js; the shimmer itself is CSS.
@@ -15,7 +15,7 @@
   var STAGGER_STEP_MS = 40;
   var STAGGER_CAP = 9;
   var SELECTOR = ".deal-card, .top-deals-item, .codes-card";
-  var TAB_BARS = ".home-deals-bar, #tabs, .cats";
+  var TAB_BARS = ".cats";
   var TAB_LINKS = "a";
   var UNDERLINE_BASE = 100; /* px width of the underline before scaleX */
   var BURST_MS = 320;
@@ -181,6 +181,14 @@
   }
   function placeAll(animate) { for (var i = 0; i < bars.length; i++) placeUnderline(bars[i], null, animate); }
 
+  /* A category chosen from a link lands on a tab that may sit off-screen in the sideways-scrolling bar: bring it into view. */
+  function revealActive(bar) {
+    var current = activeTab(bar);
+    if (!current || !bar.offsetParent || bar.scrollWidth <= bar.clientWidth) return;
+    var b = bar.getBoundingClientRect(), t = current.getBoundingClientRect();
+    if (t.left < b.left || t.right > b.right) bar.scrollLeft += (t.left + t.width / 2) - (b.left + b.width / 2);
+  }
+
   function setupUnderline(bar) {
     var host = bar.parentElement;
     if (!host || bar._mfUnderline) return;
@@ -200,9 +208,10 @@
     });
     bar.addEventListener("scroll", function () { placeUnderline(rec, null, false); }, { passive: true });
     if ("MutationObserver" in window) {
-      new MutationObserver(function () { requestAnimationFrame(function () { placeUnderline(rec, null, true); }); })
+      new MutationObserver(function () { requestAnimationFrame(function () { revealActive(bar); placeUnderline(rec, null, true); }); })
         .observe(bar, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-current", "hidden"] });
     }
+    revealActive(bar);
     placeUnderline(rec, null, false);
   }
 

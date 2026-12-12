@@ -216,7 +216,6 @@
     var q = ["select=*", "source=neq.seed"];
     if (s.category) q.push("category=eq." + enc(s.category));
     if (s.subcategory) q.push("subcategory=eq." + enc(s.subcategory));
-    if (s.condition) q.push("condition=eq." + enc(s.condition));
     if (s.brand) q.push("brand=eq." + enc(s.brand));
     if (s.retailer) q.push("retailer=eq." + enc(s.retailer));
     if (s.for && !opts.skipAudience) q.push(audienceQuery(s.for));
@@ -731,7 +730,6 @@
     lede: document.getElementById("browse-lede"),
     note: document.getElementById("browse-note"),
     crumb: document.getElementById("browse-crumb"),
-    tabs: document.getElementById("tabs"),
     filters: document.getElementById("filters-body"),
     filtersWrap: document.getElementById("filters"),
     toolbarCount: document.getElementById("count"),
@@ -744,7 +742,7 @@
   };
 
   var state = {}, page = 0, generation = 0, options = { brands: [], retailers: [], sizes: [] };
-  var KEYS = ["category", "condition", "q", "sort", "subcategory", "section", "brand", "retailer", "size", "for", "under", "metal", "type", "discount", "saved"];
+  var KEYS = ["category", "q", "sort", "subcategory", "section", "brand", "retailer", "size", "for", "under", "metal", "type", "discount", "saved"];
 
   function readUrl() {
     var p = new URLSearchParams(location.search), s = {};
@@ -758,7 +756,6 @@
       else if (!s.category) s.category = sec.category;
       else if (s.category !== sec.category) delete s.section;
     }
-    if (s.condition && s.condition !== "new" && s.condition !== "used") delete s.condition;
     if (s.saved && s.saved !== "1") delete s.saved;
     if (s.saved) s.saved = "1";
     var legacy = p.get("gender"); /* older ?gender= links */
@@ -826,14 +823,6 @@
     document.querySelectorAll(".cats a").forEach(function (a) {
       a.setAttribute("aria-current", d && a.getAttribute("data-cat") === d.key ? "true" : (!d && !state.saved && a.getAttribute("data-cat") === "all" ? "true" : "false"));
     });
-    var tabs = [["", "All"], ["new", "New"], ["used", "Used"]];
-    clear(els.tabs);
-    tabs.forEach(function (t) {
-      var a = h("a", { href: "#", "aria-current": (state.condition || "") === t[0] ? "true" : "false" }, [t[1]]);
-      a.addEventListener("click", function (e) { e.preventDefault(); go({ condition: t[0] || null }); });
-      els.tabs.appendChild(a);
-    });
-    els.tabs.hidden = !!state.saved;
   }
 
   /* Quick filters above the results: Under £10 / £20 / £30 / £40 / £50 (total you pay) and "Shop for"
@@ -958,7 +947,7 @@
       els.active.appendChild(h("button", { class: "clear-link", type: "button", onclick: function () { go({ subcategory: null, section: null, brand: null, retailer: null, size: null, for: null, under: null, metal: null, type: null, discount: null, q: null }); } }, ["Clear all"]));
     }
   }
-  function hasFilters() { return ["subcategory", "section", "brand", "retailer", "size", "for", "under", "metal", "type", "discount", "q", "condition"].some(function (k) { return state[k]; }); }
+  function hasFilters() { return ["subcategory", "section", "brand", "retailer", "size", "for", "under", "metal", "type", "discount", "q"].some(function (k) { return state[k]; }); }
 
   function announce(msg) { if (els.live) els.live.textContent = msg; }
 
@@ -980,7 +969,7 @@
       if (state.saved && !favs.all().length) {
         empty = emptyState({ title: "Nothing saved", body: "Tap the heart on a deal to keep it here. Saved deals stay on this device.", actions: [{ label: "Browse all deals", href: "/deals/" }] });
       } else if (hasFilters()) {
-        empty = emptyState({ title: "No matches", body: "Nothing fits those filters. Try loosening them.", actions: [{ label: "Clear filters", onclick: function () { go({ subcategory: null, section: null, brand: null, retailer: null, size: null, for: null, under: null, metal: null, type: null, discount: null, q: null, condition: null }); } }] });
+        empty = emptyState({ title: "No matches", body: "Nothing fits those filters. Try loosening them.", actions: [{ label: "Clear filters", onclick: function () { go({ subcategory: null, section: null, brand: null, retailer: null, size: null, for: null, under: null, metal: null, type: null, discount: null, q: null }); } }] });
       } else {
         empty = emptyState({ title: "Shortlist coming soon", body: (d ? d.label + " has no live deals yet. " : "") + "We only list items " + atLeast30() + ", and we do not invent deals to fill a gap. See the current shortlist on the home page.", actions: [{ label: "Current shortlist", href: "/#shortlist" }, { label: "How we price", href: "/how-we-price/", ghost: true }] });
       }

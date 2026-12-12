@@ -239,7 +239,7 @@
     status.textContent = options.length + (options.length === 1 ? " suggestion" : " suggestions") + " available. Use the up and down arrows to review.";
   }
 
-  var RESET = { category: null, subcategory: null, section: null, brand: null, retailer: null, size: null, for: null, under: null, metal: null, type: null, discount: null, q: null, saved: null, condition: null };
+  var RESET = { category: null, subcategory: null, section: null, brand: null, retailer: null, size: null, for: null, under: null, metal: null, type: null, discount: null, q: null, saved: null };
   function pick(it) {
     close();
     if (it.kind === "deal") {

@@ -71,7 +71,7 @@ test("sliding underline CSS: transform-only motion, snaps under reduced motion",
   assert.match(css, /\.mf-underline \{[^}]*transform-origin: 0 0;[^}]*\}/);
   assert.match(css, /\.mf-underline\.is-animated \{ transition: transform [^;]+, opacity [^;]+; \}/);
   assert.match(css, /\.mf-underline, \.mf-underline\.is-animated \{ transition: none; \}/);
-  for (const bar of [".home-deals-bar", "#tabs", ".cats"]) assert.ok(M.TAB_BARS.includes(bar));
+  for (const bar of [".cats"]) assert.ok(M.TAB_BARS.includes(bar));
 });
 
 test("heart burst: only when saving, never when unsaving, never under reduced motion", () => {
