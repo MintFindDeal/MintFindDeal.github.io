@@ -1351,3 +1351,34 @@ html.mf-motion .mf-enter.is-in {
   .deal-hit:active, .top-deals-hit:active, .shortlist-link:active, .chip:active, .cats a:active, .home-deals-bar a:active, .tabs a:active, .tag-x:active, .codes-copy:active, .btn:active, .primary:active, .heart:active svg { transform: none; }
   .heart.is-popping svg { animation: none; }
 }
+
+/* ---------- Personal Shopper (js/shopper.js) ---------- */
+.shopper-open { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 12px; align-items: center; justify-items: start; width: 100%; max-width: 30rem; margin-top: 14px; min-height: 56px; padding: 8px 22px; border: 1px solid var(--gold); border-radius: 999px; background: var(--surface); color: var(--ink); cursor: pointer; text-align: left; font: inherit; transition: transform .38s var(--mf-spring), border-color .2s ease, background-color .2s ease; }
+.shopper-open:hover { border-color: var(--gold-hi); }
+.shopper-open:active { transform: scale(.982); transition-duration: .1s; }
+.shopper-open-mark { grid-row: 1 / span 2; color: var(--gold); font-size: 1.05rem; }
+.shopper-open-label { color: var(--gold); font-size: .74rem; font-weight: 500; letter-spacing: .2em; text-transform: uppercase; }
+.shopper-open-sub { color: var(--ink-soft); font-size: .85rem; }
+.shopper { width: min(640px, 94vw); max-height: 88vh; padding: 0; border: 1px solid var(--gold); background: var(--bg, var(--surface)); color: var(--ink); }
+.shopper::backdrop { background: rgba(0, 0, 0, .62); }
+.shopper[open] { animation: mf-dialog-in .42s var(--mf-spring); }
+@keyframes mf-dialog-in { from { opacity: 0; transform: translate3d(0, 12px, 0) scale(.985); } to { opacity: 1; transform: none; } }
+.shopper-panel { position: relative; display: grid; gap: 12px; padding: 26px 22px 22px; background: var(--surface); }
+.shopper-close { position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; border: 0; background: transparent; color: var(--ink); font-size: 1.6rem; cursor: pointer; }
+.shopper-close:hover { color: var(--gold); }
+.shopper-title { margin: 0; font-family: var(--serif); font-weight: 500; font-size: 1.9rem; line-height: 1.1; }
+.shopper-sub { margin: 0; color: var(--ink-soft); font-size: .92rem; }
+.shopper-form { display: flex; gap: 8px; align-items: center; padding: 4px 4px 4px 16px; border: 1px solid var(--gold); border-radius: 999px; }
+.shopper-input { flex: 1; min-width: 0; min-height: 46px; border: 0; background: transparent; color: var(--ink); font: 400 1rem/1.2 var(--sans); outline: none; }
+.shopper-go { min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--gold); color: var(--on-gold); font: 500 .78rem/1 var(--sans); letter-spacing: .16em; text-transform: uppercase; cursor: pointer; transition: transform .38s var(--mf-spring); }
+.shopper-go:active { transform: scale(.96); transition-duration: .1s; }
+.shopper-form:focus-within { outline: 2px solid var(--gold); outline-offset: 2px; }
+.shopper-prompts { display: flex; flex-wrap: wrap; gap: 8px; }
+.shopper-status { margin: 4px 0 0; color: var(--ink-soft); font-size: .88rem; }
+.shopper-results { max-height: 46vh; overflow: auto; }
+.shopper-request { display: grid; gap: 10px; justify-items: start; padding-top: 12px; border-top: 1px solid var(--hair); }
+.shopper-request-title { margin: 0; font-family: var(--serif); font-size: 1.35rem; }
+@media (prefers-reduced-motion: reduce) {
+  .shopper[open] { animation: none; }
+  .shopper-open:active, .shopper-go:active { transform: none; }
+}

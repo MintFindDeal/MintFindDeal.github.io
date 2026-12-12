@@ -615,6 +615,7 @@
           ])
         ]);
   }
+  window.MintFindDealsUI = { compactDealItem: compactDealItem };
   function renderTopDeals() {
     var el = document.getElementById("top-deals");
     if (!el || !window.MintFindLive) return;
