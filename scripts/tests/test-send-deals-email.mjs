@@ -346,13 +346,13 @@ const titleIdx = (html, t) => html.indexOf(">" + t + "</a>");
 await test("photo-first: deals with a picture and a saving lead (biggest saving first), Amazon picks come last in their own block", async () => {
   const { deals } = eligibleDeals(mixedRows(), NOW, {});
   const order = selectDeals(deals, [], 12).map((d) => d.title);
-  assert.deepEqual(order, ["Big saving", "eBay mid saving", "Small saving", "No picture deal", "Camping toilet", "Frying pans"]);
+  assert.deepEqual(order, ["Big saving", "Small saving", "No picture deal", "eBay mid saving", "Camping toilet", "Frying pans"], "round-robin: one deal per category before a category repeats");
   const w = makeWorld({ deals: mixedRows(), subs: [subRow(1)] });
   await go(w);
   const html = w.sent[0].htmlContent;
   const top = titleIdx(html, "Big saving"), amz = html.indexOf("Amazon picks");
   assert.ok(top > 0 && html.indexOf("Today\u2019s top drops") < top, "featured slot is the best photo deal");
-  assert.ok(titleIdx(html, "Big saving") < titleIdx(html, "eBay mid saving") && titleIdx(html, "eBay mid saving") < titleIdx(html, "Small saving") && titleIdx(html, "Small saving") < titleIdx(html, "No picture deal"));
+  assert.ok(titleIdx(html, "Big saving") < titleIdx(html, "Small saving") && titleIdx(html, "Small saving") < titleIdx(html, "No picture deal") && titleIdx(html, "No picture deal") < titleIdx(html, "eBay mid saving"));
   assert.ok(amz > titleIdx(html, "No picture deal"), "Amazon block after every priced deal");
   for (const t of ["Camping toilet", "Frying pans"]) assert.ok(titleIdx(html, t) > amz, t + " sits in the Amazon block");
   const text = w.sent[0].textContent;
@@ -444,6 +444,29 @@ await test("size: a full 12-deal email with pictures stays well under Gmail's 10
   assert.ok((html.match(/<table class="card"/g) || []).length === 12);
   assert.ok(bytes < 80 * 1024, "size " + bytes);
   assert.ok(!/<div[^>]*(display:flex|display:grid)/.test(html) && !/display:flex|display:grid/.test(html));
+});
+
+
+await test("round-robin across categories: the top visual deals do not bunch up in one category when other categories have deals", async () => {
+  const mk = (title, category, pct, image = IMG(1)) => dealRow({ title, category, slug: title.toLowerCase().replace(/\W+/g, "-"), image_url: image, discount_percent: String(pct), sale_price: String(100 - pct), original_price: "100", affiliate_url: "https://www.dunelm.com/product/" + title.length + "-" + pct + "-" + category });
+  const rows = [
+    mk("Perfume A", "beauty", 79), mk("Perfume B", "beauty", 78), mk("Perfume C", "beauty", 77), mk("Perfume D", "beauty", 76),
+    mk("Tent A", "outdoor", 74), mk("Tent B", "outdoor", 73),
+    mk("Cabinet", "home", 69), mk("Desk", "office", 63), mk("Trainers", "sports", 62), mk("No pic watch", "jewellery", 80, null),
+    amazonRow("B0B4PY8PWN", { category: "outdoor", title: "Camping toilet" })
+  ];
+  const { deals } = eligibleDeals(rows, NOW, {});
+  const pick = selectDeals(deals, [], 9);
+  const visual = pick.filter((d) => !d.amazon);
+  assert.deepEqual(visual.map((d) => d.title), ["Perfume A", "Tent A", "Cabinet", "Desk", "Trainers", "No pic watch", "Perfume B", "Tent B"], "8 visual + 1 Amazon under the cap of 9: each category once, then second picks");
+  for (let i = 1; i < 5; i++) assert.notEqual(visual[i].category, visual[i - 1].category, "no two of the first five share a category");
+  assert.equal(pick[pick.length - 1].amazon, true, "Amazon picks still last");
+  assert.equal(pick.filter((d) => d.amazon).length, 1);
+  assert.deepEqual(selectDeals(deals, ["beauty"], 12).filter((d) => !d.amazon).map((d) => d.title), ["Perfume A", "Perfume B", "Perfume C", "Perfume D"], "a beauty-only subscriber gets beauty deals, biggest saving first");
+  assert.deepEqual(selectDeals(deals, ["outdoor", "home"], 12).filter((d) => !d.amazon).map((d) => d.title), ["Tent A", "Cabinet", "Tent B"]);
+  const capped = selectDeals(deals, [], 6);
+  assert.equal(capped.length, 6);
+  assert.deepEqual(capped.filter((d) => !d.amazon).map((d) => d.category), ["beauty", "outdoor", "home", "office", "sports"], "the cap keeps one per category before repeats");
 });
 
 await test("workflow and migration are wired up as described", async () => {

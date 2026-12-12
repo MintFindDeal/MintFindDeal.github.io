@@ -231,7 +231,8 @@ export function cleanCategories(raw) {
    empty result means nothing is sent to that person.
 
    Photo-first order: deals with a picture, a real price and a saving come
-   first (picture first, then the biggest saving), then other priced deals.
+   first (picture first, then the biggest saving), then other priced deals,
+   spread round-robin across categories so similar deals do not bunch up.
    Amazon deals never show a picture or a price, so they always come after,
    in their own short "Amazon picks" block: about a third of the email at
    most (and more only when there are not enough other deals to fill it),
@@ -239,9 +240,20 @@ export function cleanCategories(raw) {
 export function selectDeals(deals, categories, max) {
   const wanted = cleanCategories(categories);
   const pool = wanted.length ? deals.filter((d) => wanted.indexOf(d.category) !== -1) : deals.slice();
-  const visual = pool
-    .filter((d) => !d.amazon)
-    .sort((a, b) => (b.image ? 1 : 0) - (a.image ? 1 : 0) || (b.pct || 0) - (a.pct || 0) || a.title.localeCompare(b.title));
+  const byPhotoThenSaving = (a, b) => (b.image ? 1 : 0) - (a.image ? 1 : 0) || (b.pct || 0) - (a.pct || 0) || a.title.localeCompare(b.title);
+  /* Spread across categories: one list per category (photo first, then the
+     biggest saving), categories ordered by their best deal, then round-robin:
+     the best deal from each category, then the second best from each, and so on. */
+  const groups = new Map();
+  for (const d of pool.filter((x) => !x.amazon)) {
+    if (!groups.has(d.category)) groups.set(d.category, []);
+    groups.get(d.category).push(d);
+  }
+  const lists = [...groups.values()].map((list) => list.sort(byPhotoThenSaving)).sort((a, b) => byPhotoThenSaving(a[0], b[0]));
+  const visual = [];
+  for (let pass = 0; lists.some((list) => pass < list.length); pass++) {
+    for (const list of lists) if (pass < list.length) visual.push(list[pass]);
+  }
   const amazon = pool
     .filter((d) => d.amazon)
     .sort((a, b) => String(b.checkedDay).localeCompare(String(a.checkedDay)) || a.title.localeCompare(b.title));
