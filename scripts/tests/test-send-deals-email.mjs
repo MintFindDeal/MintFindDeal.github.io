@@ -95,7 +95,7 @@ await test("Amazon rule: no price, no % off, no picture; See today's price on Am
   assert.ok(!card.includes("\u00a3"), "no price: " + card.slice(0, 200));
   assert.ok(!/\d+% off/.test(card.split("See all deals")[0]), "no % off on the card");
   assert.ok(!card.includes("media-amazon") && !/<img[^>]+deal-img/.test(html), "no product picture");
-  assert.ok(!text.includes("65.86") && !/\b111\b/.test(text) && !text.includes("\u00a3") && !/\d+% off/.test(text.replace("at least 15% off", "")));
+  assert.ok(!text.includes("65.86") && !/\b111\b/.test(text) && !text.includes("\u00a3") && !/\d+% off/.test(text.replace("Starting at 15% off", "")));
   assert.ok(text.includes("See today's price on Amazon (Ad): https://www.amazon.co.uk/dp/B0B4PY8PWN?tag=mintfind-21"));
 });
 
@@ -108,8 +108,8 @@ await test("non-Amazon deals show the real price, the honest earlier-price label
   const w = makeWorld({ deals: rows, subs: [subRow(1)] });
   await go(w);
   const html = w.sent[0].htmlContent;
-  assert.ok(html.includes("\u00a37.99") && html.includes("Was \u00a313.99") && html.includes("43% off"));
-  assert.ok(html.includes("\u00a3299.50") && html.includes("Previously \u00a3479.20") && html.includes("38% off"));
+  assert.ok(html.includes("\u00a37.99") && html.includes("Was \u00a313.99") && html.includes("\u221243%") && html.includes("Save 43%"));
+  assert.ok(html.includes("\u00a3299.50") && html.includes("Previously \u00a3479.20") && html.includes("\u221238%") && html.includes("Save 38%"));
   assert.ok(!html.includes("Weak deal"));
   assert.ok(html.includes("Price checked 13 Dec 2026, may have changed."));
 });
@@ -138,7 +138,7 @@ await test("used eBay deals show the saving versus new, postage and Buyer Protec
   });
   await go(w);
   const html = allHtml(w);
-  assert.ok(html.includes("Save 56% vs new"), html.match(/Save [^<]*/)?.[0]);
+  assert.ok(html.includes("Save 56% vs new") && html.includes("\u221256%"), html.match(/Save [^<]*/)?.[0]);
   assert.ok(html.includes("+ \u00a33.50 postage"));
 });
 
@@ -328,6 +328,122 @@ await test("logs never contain email addresses or keys", async () => {
   const r2 = await go(w2);
   const text = (r.output.concat(r2.output)).join("\n");
   assert.ok(!/@example\.org/.test(text) && !text.includes("test-brevo-key") && !text.includes("test-secret"));
+});
+
+
+/* ---------- redesign: photo-first order, Amazon block, dark mode, size ---------- */
+const IMG = (n) => "https://mintfind.co.uk/assets/shortlist/p" + n + ".jpg";
+const mixedRows = () => [
+  amazonRow("B0B4PY8PWN", { category: "outdoor", title: "Camping toilet", checked_at: daysAgo(0.2) }),
+  amazonRow("B09QT3TW41", { category: "home", title: "Frying pans" }),
+  dealRow({ title: "No picture deal", category: "home", slug: "nopic", image_url: null, sale_price: "50", original_price: "100", discount_percent: "50", affiliate_url: "https://www.dunelm.com/product/nopic-1" }),
+  dealRow({ title: "Small saving", category: "sports", retailer: "Currys", slug: "small", image_url: IMG(1), sale_price: "85", original_price: "100", discount_percent: "15", affiliate_url: "https://www.currys.co.uk/p/small" }),
+  dealRow({ title: "Big saving", category: "electricals", retailer: "Argos", slug: "big", image_url: IMG(2), sale_price: "30", original_price: "100", discount_percent: "70", affiliate_url: "https://www.argos.co.uk/product/big" }),
+  ebayRow({ title: "eBay mid saving", slug: "ebaymid", image_url: IMG(3), sale_price: "60", original_price: "100", discount_percent: "40" })
+];
+const titleIdx = (html, t) => html.indexOf(">" + t + "</a>");
+
+await test("photo-first: deals with a picture and a saving lead (biggest saving first), Amazon picks come last in their own block", async () => {
+  const { deals } = eligibleDeals(mixedRows(), NOW, {});
+  const order = selectDeals(deals, [], 12).map((d) => d.title);
+  assert.deepEqual(order, ["Big saving", "eBay mid saving", "Small saving", "No picture deal", "Camping toilet", "Frying pans"]);
+  const w = makeWorld({ deals: mixedRows(), subs: [subRow(1)] });
+  await go(w);
+  const html = w.sent[0].htmlContent;
+  const top = titleIdx(html, "Big saving"), amz = html.indexOf("Amazon picks");
+  assert.ok(top > 0 && html.indexOf("Today\u2019s top drops") < top, "featured slot is the best photo deal");
+  assert.ok(titleIdx(html, "Big saving") < titleIdx(html, "eBay mid saving") && titleIdx(html, "eBay mid saving") < titleIdx(html, "Small saving") && titleIdx(html, "Small saving") < titleIdx(html, "No picture deal"));
+  assert.ok(amz > titleIdx(html, "No picture deal"), "Amazon block after every priced deal");
+  for (const t of ["Camping toilet", "Frying pans"]) assert.ok(titleIdx(html, t) > amz, t + " sits in the Amazon block");
+  const text = w.sent[0].textContent;
+  assert.ok(text.indexOf("TODAY'S TOP DROPS") < text.indexOf("Big saving") && text.indexOf("AMAZON PICKS") > text.indexOf("No picture deal"));
+});
+
+await test("selectDeals cap: Amazon takes about a third, never crowds out priced deals, and fills the gap when there are few priced deals", async () => {
+  const many = [];
+  for (let i = 0; i < 10; i++) many.push(dealRow({ title: "Priced " + i, slug: "p" + i, image_url: IMG(i), discount_percent: String(20 + i), sale_price: String(80 - i), original_price: "100", affiliate_url: "https://www.dunelm.com/product/p" + i }));
+  for (let i = 0; i < 10; i++) many.push(amazonRow("B0AAAAAA" + String(i).padStart(2, "0"), { title: "Amz " + i, category: "home" }));
+  const { deals } = eligibleDeals(many, NOW, {});
+  const pick = selectDeals(deals, [], 12);
+  assert.equal(pick.length, 12);
+  assert.equal(pick.filter((d) => d.amazon).length, 4);
+  assert.ok(pick.slice(0, 8).every((d) => !d.amazon) && pick.slice(8).every((d) => d.amazon), "priced first, Amazon last");
+  const few = selectDeals(deals.filter((d) => d.amazon || d.title === "Priced 0"), [], 12);
+  assert.equal(few.filter((d) => !d.amazon).length, 1);
+  assert.equal(few.filter((d) => d.amazon).length, 10, "Amazon fills the rest only because nothing else is left");
+  const onlyAmazon = selectDeals(deals.filter((d) => d.amazon), ["home"], 5);
+  assert.equal(onlyAmazon.length, 5);
+});
+
+await test("Amazon block stays compliant: no price, no % off or minus badge, no RRP/Was, no picture, button and Ad on every card", async () => {
+  const rows = mixedRows().concat([amazonRow("B075VH42YJ", { title: "Slim jeans", category: "clothing", image_url: "https://m.media-amazon.com/images/y.jpg", sale_price: "20", original_price: "50", discount_percent: "60" })]);
+  const w = makeWorld({ deals: rows, subs: [subRow(1)] });
+  await go(w);
+  const html = w.sent[0].htmlContent;
+  const block = html.slice(html.indexOf("Amazon picks"), html.indexOf("See all deals"));
+  assert.ok(block.includes("Slim jeans") && block.includes("Camping toilet") && block.includes("Frying pans"));
+  assert.ok(!block.includes("\u00a3") && !/\d+% off/i.test(block) && !/\u2212\s?\d/.test(block) && !/Save \d/.test(block) && !/\b(RRP|Was|Previously)\b/.test(block), "no figures");
+  assert.ok(!/<img/i.test(block) && !block.includes("media-amazon") && !block.includes("29.99"), "no picture");
+  assert.equal((block.match(/See today\u2019s price on Amazon/g) || []).length, 3);
+  assert.equal((block.match(/>Ad<\/span>/g) || []).length, 3);
+  assert.equal((block.match(/tag=mintfind-21/g) || []).length, 3);
+  assert.ok(!html.slice(0, html.indexOf("Amazon picks")).includes("amazon.co.uk/dp/B0B4PY8PWN"), "Amazon links only in the Amazon block");
+  assert.ok(!/\u00a3/.test(w.sent[0].textContent.slice(w.sent[0].textContent.indexOf("AMAZON PICKS"))), "text version too");
+});
+
+await test("15% floor still holds for every category and the hero says so", async () => {
+  const rows = ["clothing", "home", "electricals", "jewellery", "outdoor", "travel", "sports", "beauty", "office"].flatMap((c) => [
+    dealRow({ title: "Under " + c, category: c, slug: "u-" + c, discount_percent: "14", sale_price: "86", original_price: "100", affiliate_url: "https://www.dunelm.com/product/u-" + c }),
+    dealRow({ title: "Over " + c, category: c, slug: "o-" + c, discount_percent: "15", sale_price: "85", original_price: "100", affiliate_url: "https://www.dunelm.com/product/o-" + c })
+  ]);
+  const { deals, dropped } = eligibleDeals(rows, NOW, {});
+  assert.equal(deals.length, 9); assert.equal(dropped.under_floor, 9);
+  const w = makeWorld({ deals: rows, subs: [subRow(1)] });
+  await go(w);
+  const html = w.sent[0].htmlContent;
+  assert.ok(html.includes("Starting at 15% off across nine categories. Every deal price-checked before we send."));
+  assert.ok(!html.includes("Under ") && html.includes("Over "));
+});
+
+await test("hero and header: date eyebrow, serif shortlist title, browse CTA, wordmark, transparent emblem (no black box)", async () => {
+  const w = makeWorld({ deals: mixedRows(), subs: [subRow(1)] });
+  await go(w);
+  const html = w.sent[0].htmlContent;
+  assert.ok(html.includes("Monday 14 Dec 2026") && html.includes("Monday\u2019s shortlist."));
+  assert.ok(/Browse all live deals &rarr;/.test(html) && /href="https:\/\/mintfind.co.uk\/deals\/\?[^"]*utm_content=hero"/.test(html.replace(/&amp;/g, "&")));
+  assert.ok(/MINTFIND<\/a>/.test(html) && html.includes("letter-spacing:0.28em") && html.includes("'Cormorant Garamond',Georgia"));
+  assert.ok(/<img src="https:\/\/mintfind.co.uk\/assets\/email-mark\.png" width="36" height="36"/.test(html));
+  const png = readFileSync(new URL("../../assets/email-mark.png", import.meta.url));
+  assert.equal(png.readUInt32BE(16), 144); assert.equal(png.readUInt32BE(20), 144);
+  assert.equal(png[25], 6, "RGBA PNG: has an alpha channel, so no solid background square");
+});
+
+await test("dark-mode safe: dark colour-scheme hints, Outlook overrides, brand palette, no pure white or black, gold buttons use dark or cream text", async () => {
+  const w = makeWorld({ deals: mixedRows(), subs: [subRow(1)] });
+  await go(w);
+  const html = w.sent[0].htmlContent;
+  assert.ok(html.includes('<meta name="color-scheme" content="dark">') && html.includes('<meta name="supported-color-schemes" content="dark">'));
+  assert.ok(html.includes("@media (prefers-color-scheme: dark)") && html.includes("[data-ogsc]") && html.includes("[data-ogsb]"));
+  assert.ok(html.includes("background-color:#0E0E0C;background-image:linear-gradient(#0E0E0C,#0E0E0C)") && html.includes("background-color:#161614;background-image:linear-gradient(#161614,#161614)"));
+  for (const hex of ["#0E0E0C", "#161614", "#2E2D28", "#F3EFE6", "#C8C2B6", "#8E887E", "#C4A574"]) assert.ok(html.includes(hex), hex);
+  assert.ok(!/#fff(fff)?\b/i.test(html) && !/#000(000)?\b/i.test(html), "no pure white or black");
+  assert.ok(!/background-color:#C4A574[^"]*color:#(F3EFE6|FFFFFF)/i.test(html.replace(/\s+/g, " ")), "no light text on a gold fill");
+  assert.ok(/border:1px solid #C4A574[^"]*"[^>]*>\s*<a [^>]*text-transform:uppercase;[^>]*color:#F3EFE6/.test(html), "outline CTA with cream text");
+  assert.ok(!/@media \(prefers-color-scheme: light\)/.test(html));
+});
+
+await test("size: a full 12-deal email with pictures stays well under Gmail's 102 KB clip, and is table based", async () => {
+  const rows = [];
+  for (let i = 0; i < 9; i++) rows.push(dealRow({ title: "A fairly long product title for deal number " + i + " with extra words", slug: "s" + i, category: ["home", "clothing", "sports"][i % 3], image_url: IMG(i), discount_percent: String(20 + i), sale_price: String(80 - i), original_price: "100", affiliate_url: "https://www.dunelm.com/product/s" + i }));
+  for (let i = 0; i < 6; i++) rows.push(amazonRow("B0BBBBBB" + String(i).padStart(2, "0"), { title: "Amazon product " + i, category: "outdoor" }));
+  const w = makeWorld({ deals: rows, subs: [subRow(1, { categories: ["home", "clothing", "sports", "outdoor"] })] });
+  await go(w);
+  const html = w.sent[0].htmlContent;
+  const bytes = Buffer.byteLength(html, "utf8");
+  console.log("   12-deal email HTML: " + bytes + " bytes");
+  assert.ok((html.match(/<table class="card"/g) || []).length === 12);
+  assert.ok(bytes < 80 * 1024, "size " + bytes);
+  assert.ok(!/<div[^>]*(display:flex|display:grid)/.test(html) && !/display:flex|display:grid/.test(html));
 });
 
 await test("workflow and migration are wired up as described", async () => {

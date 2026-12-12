@@ -228,113 +228,143 @@ export function cleanCategories(raw) {
 }
 
 /* No categories ticked: every deal. Categories ticked: only those, and an
-   empty result means nothing is sent to that person. The cap keeps the email
-   short and mixes Amazon and other deals fairly (biggest known saving first
-   on the one side, newest check first on the other, taking turns). */
+   empty result means nothing is sent to that person.
+
+   Photo-first order: deals with a picture, a real price and a saving come
+   first (picture first, then the biggest saving), then other priced deals.
+   Amazon deals never show a picture or a price, so they always come after,
+   in their own short "Amazon picks" block: about a third of the email at
+   most (and more only when there are not enough other deals to fill it),
+   newest check first. The cap keeps the email short. */
 export function selectDeals(deals, categories, max) {
   const wanted = cleanCategories(categories);
   const pool = wanted.length ? deals.filter((d) => wanted.indexOf(d.category) !== -1) : deals.slice();
-  const priced = pool.filter((d) => !d.amazon).sort((a, b) => (b.pct || 0) - (a.pct || 0) || a.title.localeCompare(b.title));
-  const amazon = pool.filter((d) => d.amazon).sort((a, b) => String(b.checkedDay).localeCompare(String(a.checkedDay)) || a.title.localeCompare(b.title));
-  const chosen = [];
+  const visual = pool
+    .filter((d) => !d.amazon)
+    .sort((a, b) => (b.image ? 1 : 0) - (a.image ? 1 : 0) || (b.pct || 0) - (a.pct || 0) || a.title.localeCompare(b.title));
+  const amazon = pool
+    .filter((d) => d.amazon)
+    .sort((a, b) => String(b.checkedDay).localeCompare(String(a.checkedDay)) || a.title.localeCompare(b.title));
   const limit = Math.max(1, Number(max) || 12);
-  while (chosen.length < limit && (priced.length || amazon.length)) {
-    if (priced.length) chosen.push(priced.shift());
-    if (chosen.length < limit && amazon.length) chosen.push(amazon.shift());
-  }
-  return chosen;
+  const amazonSlots = Math.max(1, Math.floor(limit / 3));
+  const visualTake = Math.min(visual.length, limit - Math.min(amazon.length, amazonSlots));
+  const amazonTake = Math.min(amazon.length, limit - visualTake);
+  return visual.slice(0, visualTake).concat(amazon.slice(0, amazonTake));
 }
 
 /* ---------- HTML and text ---------- */
 
-const FONT_SANS = "Arial,Helvetica,sans-serif";
-const FONT_SERIF = "Georgia,'Times New Roman',Times,serif";
+/* MintFind palette. Never pure white or pure black: mail apps invert those. */
+const C = { canvas: "#0E0E0C", card: "#161614", line: "#2E2D28", ink: "#F3EFE6", soft: "#C8C2B6", muted: "#8E887E", gold: "#C4A574", frame: "#ECE8DF" };
+const FONT_SANS = "Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif";
+const FONT_SERIF = "'Cormorant Garamond',Georgia,'Times New Roman',serif";
+const solid = (hex) => "background-color:" + hex + ";background-image:linear-gradient(" + hex + "," + hex + ");";
 
+/* Outline gold button: gold hairline, cream text, same fill as the card behind it. */
 function buttonHtml(href, label, ad) {
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:14px 0 0;">
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:16px 0 0;">
                       <tr>
-                        <td class="btn" align="center" bgcolor="#C4A574" style="background-color:#C4A574;border:1px solid #C4A574;text-align:center;">
-                          <a href="${escapeHtml(href)}" class="btn" rel="sponsored nofollow noopener" style="display:block;padding:14px 12px;font-family:${FONT_SANS};font-size:14px;letter-spacing:0.02em;text-decoration:none;color:#14120E;font-weight:bold;">${escapeHtml(label)}</a>
+                        <td class="cta" align="center" bgcolor="${C.card}" style="${solid(C.card)}border:1px solid ${C.gold};text-align:center;">
+                          <a href="${escapeHtml(href)}" class="ink" rel="sponsored nofollow noopener" style="display:block;padding:14px 12px;font-family:${FONT_SANS};font-size:12px;font-weight:600;letter-spacing:0.14em;text-transform:uppercase;text-decoration:none;color:${C.ink};">${escapeHtml(label)}</a>
                         </td>
                       </tr>${ad ? `
                       <tr>
                         <td style="padding:10px 0 0;">
-                          <span class="adtag muted" style="display:inline-block;padding:2px 6px;border:1px solid #6A655F;font-family:${FONT_SANS};font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:#A39C90;">Ad</span>
-                          <span class="muted" style="font-family:${FONT_SANS};font-size:12px;line-height:1.5;color:#A39C90;">&nbsp;Affiliate link. We may earn a commission; you do not pay more.</span>
+                          <span class="adtag muted" style="display:inline-block;padding:2px 6px;border:1px solid ${C.muted};font-family:${FONT_SANS};font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:${C.muted};">Ad</span>
+                          <span class="muted" style="font-family:${FONT_SANS};font-size:12px;line-height:1.5;color:${C.muted};">&nbsp;Affiliate link. We may earn a commission; you do not pay more.</span>
                         </td>
                       </tr>` : ""}
                     </table>`;
 }
 
-export function cardHtml(d, campaign) {
-  const utm = withUtm(d.pageUrl, campaign, d.category);
+function cardOpen() {
+  return `<table class="card" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.card}" style="width:100%;${solid(C.card)}border:1px solid ${C.line};margin:0 0 18px;">`;
+}
+
+/* Photo-first deal card (eBay and other retailers): picture, price, saving. */
+function visualCardHtml(d, utm) {
   const title = escapeHtml(d.title);
-  const meta = [d.retailer, d.conditionLabel && !d.amazon ? d.conditionLabel : ""].filter(Boolean).map(escapeHtml).join(" &middot; ");
+  const category = CATEGORY_LABEL[d.category] || "";
+  const meta = [d.retailer, d.used ? "Used" : "", category].filter(Boolean).map(escapeHtml).join(" &middot; ");
   const image = d.image
     ? `<tr>
-                  <td style="padding:0;">
+                  <td class="frame" align="center" bgcolor="${C.frame}" style="padding:14px;${solid(C.frame)}text-align:center;">
                     <a href="${escapeHtml(utm)}" style="text-decoration:none;">
-                      <img class="deal-img" src="${escapeHtml(d.image)}" width="536" alt="${title}" style="display:block;width:100%;max-width:536px;height:auto;border:0;background-color:#161614;">
+                      <img class="deal-img" src="${escapeHtml(d.image)}" width="300" alt="${title}" style="display:block;margin:0 auto;width:auto;max-width:100%;max-height:300px;height:auto;border:0;">
                     </a>
                   </td>
                 </tr>
                 `
     : "";
-
-  let body;
-  let button;
-  if (d.amazon) {
-    body = (d.blurb ? `<p class="soft" style="margin:0 0 6px;font-family:${FONT_SANS};font-size:15px;line-height:1.5;color:#C9C3B7;">${escapeHtml(d.blurb)}</p>\n                    ` : "") +
-      `<p class="muted" style="margin:0;font-family:${FONT_SANS};font-size:13px;line-height:1.5;color:#A39C90;">${d.checkedLabel ? "We checked the 15% rule on " + escapeHtml(d.checkedLabel) + ". " : ""}The live price is on Amazon.</p>`;
-    button = buttonHtml(d.href, "See today\u2019s price on Amazon", true);
-  } else {
-    const was = d.was && d.was !== d.price ? `<span class="muted" style="font-family:${FONT_SANS};font-size:14px;color:#A39C90;${d.wasLabel === "Was" ? "text-decoration:line-through;" : ""}">${escapeHtml(d.wasLabel)} ${escapeHtml(d.was)}</span>` : "";
-    let saving = "";
-    if (d.used) saving = `<span class="gold" style="font-family:${FONT_SANS};font-size:14px;letter-spacing:0.04em;color:#C4A574;">Save ${d.used.pct}% vs new</span>`;
-    else if (d.pct != null) saving = `<span class="gold" style="font-family:${FONT_SANS};font-size:14px;letter-spacing:0.04em;color:#C4A574;">${d.pct}% off</span>`;
-    const bits = [];
-    if (d.used) {
-      if (d.used.postage != null) bits.push(d.used.postage === 0 ? "Free postage" : "+ " + money(d.used.postage) + " postage");
-      if (d.used.buyerFee) bits.push("+ " + money(d.used.buyerFee) + " eBay Buyer Protection fee");
-    }
-    body = `<p class="ink" style="margin:0 0 6px;font-family:${FONT_SERIF};font-size:26px;line-height:1.2;color:#F3EFE6;">${escapeHtml(d.price || "")}</p>
-                    <p style="margin:0 0 6px;font-family:${FONT_SANS};font-size:14px;line-height:1.5;">${[was, saving].filter(Boolean).join(" &nbsp;&middot;&nbsp; ")}</p>` +
-      (bits.length ? `\n                    <p class="muted" style="margin:0 0 6px;font-family:${FONT_SANS};font-size:13px;line-height:1.5;color:#A39C90;">${escapeHtml(bits.join(" \u00b7 "))}</p>` : "") +
-      `\n                    <p class="muted" style="margin:0;font-family:${FONT_SANS};font-size:13px;line-height:1.5;color:#A39C90;">${d.checkedLabel ? "Price checked " + escapeHtml(d.checkedLabel) + ", may have changed." : "Price checked recently, may have changed."}</p>`;
-    button = buttonHtml(d.href, "View deal", d.affiliate);
+  const pctNow = d.used ? d.used.pct : d.pct;
+  const badge = pctNow != null
+    ? `<table role="presentation" align="right" cellpadding="0" cellspacing="0" border="0"><tr><td class="badge" bgcolor="${C.gold}" style="${solid(C.gold)}border-radius:999px;padding:5px 12px;"><span class="badge-text" style="font-family:${FONT_SANS};font-size:13px;font-weight:600;letter-spacing:0.02em;color:${C.canvas};">\u2212${pctNow}%</span></td></tr></table>`
+    : "";
+  const was = d.was && d.was !== d.price
+    ? `<span class="muted" style="font-family:${FONT_SANS};font-size:14px;color:${C.muted};${d.wasLabel === "Was" ? "text-decoration:line-through;" : ""}">${escapeHtml(d.wasLabel)} ${escapeHtml(d.was)}</span>`
+    : "";
+  const saving = pctNow != null
+    ? `<span class="gold" style="font-family:${FONT_SANS};font-size:14px;font-weight:600;color:${C.gold};">Save ${pctNow}%${d.used ? " vs new" : ""}</span>`
+    : "";
+  const bits = [];
+  if (d.used) {
+    if (d.used.postage != null) bits.push(d.used.postage === 0 ? "Free postage" : "+ " + money(d.used.postage) + " postage");
+    if (d.used.buyerFee) bits.push("+ " + money(d.used.buyerFee) + " eBay Buyer Protection fee");
   }
-
-  return `<table class="card" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#161614" style="width:100%;background-color:#161614;border:1px solid #2E2D28;margin:0 0 16px;">
+  return cardOpen() + `
                 ${image}<tr>
-                  <td style="padding:20px 20px 22px;">
-                    <p class="muted" style="margin:0 0 6px;font-family:${FONT_SANS};font-size:12px;letter-spacing:0.12em;text-transform:uppercase;color:#A39C90;">${meta}</p>
-                    <p class="ink" style="margin:0 0 12px;font-family:${FONT_SERIF};font-size:20px;line-height:1.3;color:#F3EFE6;">
-                      <a href="${escapeHtml(utm)}" class="ink" style="color:#F3EFE6;text-decoration:none;">${title}</a>
+                  <td style="padding:22px 22px 24px;">
+                    <p class="muted" style="margin:0 0 8px;font-family:${FONT_SANS};font-size:11px;font-weight:600;letter-spacing:0.14em;text-transform:uppercase;color:${C.muted};">${meta}</p>
+                    <p class="ink" style="margin:0 0 14px;font-family:${FONT_SERIF};font-size:23px;line-height:1.25;font-weight:500;color:${C.ink};">
+                      <a href="${escapeHtml(utm)}" class="ink" style="color:${C.ink};text-decoration:none;">${title}</a>
                     </p>
-                    ${body}
-                    ${button}
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;">
+                      <tr>
+                        <td valign="middle" style="padding:0;"><span class="ink" style="font-family:${FONT_SANS};font-size:26px;font-weight:700;line-height:1.2;color:${C.ink};">${escapeHtml(d.price || "")}</span></td>
+                        <td valign="middle" align="right" style="padding:0;">${badge}</td>
+                      </tr>
+                    </table>
+                    <p style="margin:6px 0 0;font-family:${FONT_SANS};font-size:14px;line-height:1.5;">${[was, saving].filter(Boolean).join(" &nbsp;&middot;&nbsp; ")}</p>${bits.length ? `
+                    <p class="muted" style="margin:6px 0 0;font-family:${FONT_SANS};font-size:13px;line-height:1.5;color:${C.muted};">${escapeHtml(bits.join(" \u00b7 "))}</p>` : ""}
+                    <p class="muted" style="margin:8px 0 0;font-family:${FONT_SANS};font-size:12px;line-height:1.5;color:${C.muted};">${d.checkedLabel ? "Price checked " + escapeHtml(d.checkedLabel) + ", may have changed." : "Price checked recently, may have changed."}</p>
+                    ${buttonHtml(d.href, "View deal", d.affiliate)}
                   </td>
                 </tr>
               </table>`;
 }
 
-function headingHtml(label) {
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:8px 0 4px;">
+/* Amazon picks: compact, text only. No price, no % off, no RRP, no picture (Amazon Associates UK rules). */
+function amazonCardHtml(d, utm) {
+  const meta = [d.retailer || "Amazon", CATEGORY_LABEL[d.category] || ""].filter(Boolean).map(escapeHtml).join(" &middot; ");
+  return cardOpen() + `
                 <tr>
-                  <td style="padding:8px 0 12px;">
-                    <p class="gold" style="margin:0;font-family:${FONT_SANS};font-size:11px;letter-spacing:0.22em;text-transform:uppercase;color:#C4A574;">${escapeHtml(label)}</p>
+                  <td style="padding:20px 22px 22px;">
+                    <p class="muted" style="margin:0 0 8px;font-family:${FONT_SANS};font-size:11px;font-weight:600;letter-spacing:0.14em;text-transform:uppercase;color:${C.muted};">${meta}</p>
+                    <p class="ink" style="margin:0 0 10px;font-family:${FONT_SERIF};font-size:21px;line-height:1.25;font-weight:500;color:${C.ink};">
+                      <a href="${escapeHtml(utm)}" class="ink" style="color:${C.ink};text-decoration:none;">${escapeHtml(d.title)}</a>
+                    </p>${d.blurb ? `
+                    <p class="soft" style="margin:0 0 6px;font-family:${FONT_SANS};font-size:14px;line-height:1.55;color:${C.soft};">${escapeHtml(d.blurb)}</p>` : ""}
+                    <p class="muted" style="margin:0;font-family:${FONT_SANS};font-size:12px;line-height:1.5;color:${C.muted};">${d.checkedLabel ? "We checked the 15% rule on " + escapeHtml(d.checkedLabel) + ". " : ""}The live price is on Amazon.</p>
+                    ${buttonHtml(d.href, "See today\u2019s price on Amazon", true)}
                   </td>
                 </tr>
               </table>`;
 }
 
-function groupByCategory(deals) {
-  const sections = [];
-  for (const [key, label] of CATEGORY_ORDER) {
-    const rows = deals.filter((d) => d.category === key);
-    if (rows.length) sections.push({ key, label, rows });
-  }
-  return sections;
+export function cardHtml(d, campaign) {
+  const utm = withUtm(d.pageUrl, campaign, d.category);
+  return d.amazon ? amazonCardHtml(d, utm) : visualCardHtml(d, utm);
+}
+
+function headingHtml(label, note) {
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:6px 0 4px;">
+                <tr>
+                  <td class="hair" style="padding:10px 0 14px;border-top:1px solid ${C.line};">
+                    <p class="gold" style="margin:0;font-family:${FONT_SANS};font-size:11px;font-weight:600;letter-spacing:0.22em;text-transform:uppercase;color:${C.gold};">${escapeHtml(label)}</p>${note ? `
+                    <p class="muted" style="margin:6px 0 0;font-family:${FONT_SANS};font-size:13px;line-height:1.5;color:${C.muted};">${escapeHtml(note)}</p>` : ""}
+                  </td>
+                </tr>
+              </table>`;
 }
 
 let templateCache = null;
@@ -342,6 +372,8 @@ function template() {
   if (templateCache == null) templateCache = readFileSync(path.join(ROOT, "emails", "digest.template.html"), "utf8");
   return templateCache;
 }
+
+const INTRO = "Starting at 15% off across nine categories. Every deal price-checked before we send.";
 
 export const UNSUBSCRIBE_PLACEHOLDER = "{{unsubscribe_url}}";
 
@@ -357,25 +389,30 @@ export function renderDigest(deals, ctx) {
   const now = ctx.now;
   const campaign = londonDate(now);
   const weekday = londonWeekday(now);
-  const sections = groupByCategory(deals);
-  const dealsHtml = sections
-    .map((s) => headingHtml(s.label) + "\n              " + s.rows.map((d) => cardHtml(d, campaign)).join("\n              "))
-    .join("\n              ");
+  /* Photo-first: priced deals (in the order given), then the Amazon picks. */
+  const visual = deals.filter((d) => !d.amazon);
+  const amazon = deals.filter((d) => d.amazon);
+  const blocks = [];
+  if (visual.length) blocks.push(headingHtml("Today\u2019s top drops", visual.length + (visual.length === 1 ? " deal" : " deals") + ", each with its price checked in the last 7 days.") + "\n              " + visual.map((d) => cardHtml(d, campaign)).join("\n              "));
+  if (amazon.length) blocks.push(headingHtml("Amazon picks", "Amazon prices move all day, so tap through to see today\u2019s price.") + "\n              " + amazon.map((d) => cardHtml(d, campaign)).join("\n              "));
+  const dealsHtml = blocks.join("\n              ");
   const n = deals.length;
   const cats = cleanCategories(ctx.categories);
   const categoriesNote = cats.length
-    ? ` You chose these categories: ${escapeHtml(cats.map((k) => CATEGORY_LABEL[k]).join(", "))}. To change them, write to <a href="mailto:hello@mintfind.co.uk" style="color:#C4A574;text-decoration:underline;">hello@mintfind.co.uk</a>.`
+    ? ` You chose these categories: ${escapeHtml(cats.map((k) => CATEGORY_LABEL[k]).join(", "))}. To change them, write to <a href="mailto:${SENDER.email}" style="color:#C4A574;text-decoration:underline;">${SENDER.email}</a>.`
     : "";
+  const allUrl = escapeHtml(withUtm(SITE + "/deals/", campaign, "all"));
   const vars = {
     title: weekday + "\u2019s deals",
-    preheader: n + " deal" + (n === 1 ? "" : "s") + ", each checked in the last 7 days.",
+    preheader: n + " hand-picked UK deal" + (n === 1 ? "" : "s") + ", starting at 15% off. Every price checked in the last 7 days.",
     week_label: londonLabel(now),
-    heading: weekday + "\u2019s deals.",
-    intro: "Every deal here was price-checked in the last 7 days and is at least 15% off. Prices can change, so check at the retailer before you pay.",
+    heading: weekday + "\u2019s shortlist.",
+    intro: INTRO,
     deals: dealsHtml,
-    see_all_url: escapeHtml(withUtm(SITE + "/deals/", campaign, "all")),
+    hero_url: escapeHtml(withUtm(SITE + "/deals/", campaign, "hero")),
+    see_all_url: allUrl,
     privacy_url: SITE + "/privacy/#newsletter",
-    logo_url: SITE + "/assets/logo.png",
+    logo_url: SITE + "/assets/email-mark.png",
     categories_note: categoriesNote
   };
   let html = template();
@@ -384,11 +421,11 @@ export function renderDigest(deals, ctx) {
   const text = [];
   text.push("MintFind deals, " + londonLabel(now));
   text.push("");
-  text.push("Every deal here was price-checked in the last 7 days and is at least 15% off. Prices can change, so check at the retailer before you pay.");
-  for (const s of sections) {
+  text.push(INTRO + " Prices can change, so check at the retailer before you pay.");
+  const textBlock = (label, rows) => {
     text.push("");
-    text.push(s.label.toUpperCase());
-    for (const d of s.rows) {
+    text.push(label);
+    for (const d of rows) {
       text.push("");
       text.push(d.title + (d.retailer ? " (" + d.retailer + ")" : ""));
       if (d.amazon) {
@@ -399,12 +436,14 @@ export function renderDigest(deals, ctx) {
         text.push((d.affiliate ? "View deal (Ad): " : "View deal: ") + d.href);
       }
     }
-  }
+  };
+  if (visual.length) textBlock("TODAY'S TOP DROPS", visual);
+  if (amazon.length) textBlock("AMAZON PICKS", amazon);
   text.push("");
   text.push("See all deals: " + withUtm(SITE + "/deals/", campaign, "all"));
   text.push("");
   text.push("Links marked Ad are affiliate links: we may earn a commission, and you do not pay more. As an Amazon Associate I earn from qualifying purchases.");
-  text.push("MintFind, hello@mintfind.co.uk");
+  text.push(SENDER.name + ", " + SENDER.email);
   text.push("Unsubscribe: " + UNSUBSCRIBE_PLACEHOLDER);
   text.push("Privacy: " + SITE + "/privacy/#newsletter");
 
