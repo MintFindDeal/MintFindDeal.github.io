@@ -266,17 +266,21 @@ export function selectDeals(deals, categories, max) {
 
 /* ---------- HTML and text ---------- */
 
-/* MintFind palette. Never pure white or pure black: mail apps invert those. */
-const C = { canvas: "#0E0E0C", card: "#161614", line: "#2E2D28", ink: "#F3EFE6", soft: "#C8C2B6", muted: "#8E887E", gold: "#C4A574", frame: "#ECE8DF" };
+/* MintFind palette. Never pure white or pure black: mail apps invert those.
+   Canvas and card are PNG tiles. Outlook Android strips linear-gradient and
+   lightens #0E0E0C and #161614 to grey; it cannot invert a real PNG. */
+const C = { canvas: "#0E0E0C", card: "#161614", line: "#2E2D28", ink: "#F3EFE6", soft: "#C8C2B6", muted: "#8E887E", gold: "#C4A574" };
 const FONT_SANS = "Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif";
 const FONT_SERIF = "'Cormorant Garamond',Georgia,'Times New Roman',serif";
+const BG_CARD = SITE + "/assets/email-bg-card.png";
 const solid = (hex) => "background-color:" + hex + ";background-image:linear-gradient(" + hex + "," + hex + ");";
+const pngFill = (hex, url) => "background-color:" + hex + ";background-image:url('" + url + "');background-repeat:repeat;";
 
 /* Outline gold button: gold hairline, cream text, same fill as the card behind it. */
 function buttonHtml(href, label, ad) {
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:16px 0 0;">
                       <tr>
-                        <td class="cta" align="center" bgcolor="${C.card}" style="${solid(C.card)}border:1px solid ${C.gold};text-align:center;">
+                        <td class="cta" align="center" background="${BG_CARD}" bgcolor="${C.card}" style="${pngFill(C.card, BG_CARD)}border:1px solid ${C.gold};text-align:center;">
                           <a href="${escapeHtml(href)}" class="ink" rel="sponsored nofollow noopener" style="display:block;padding:14px 12px;font-family:${FONT_SANS};font-size:12px;font-weight:600;letter-spacing:0.14em;text-transform:uppercase;text-decoration:none;color:${C.ink};">${escapeHtml(label)}</a>
                         </td>
                       </tr>${ad ? `
@@ -290,7 +294,7 @@ function buttonHtml(href, label, ad) {
 }
 
 function cardOpen() {
-  return `<table class="card" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.card}" style="width:100%;${solid(C.card)}border:1px solid ${C.line};margin:0 0 18px;">`;
+  return `<table class="card" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" background="${BG_CARD}" bgcolor="${C.card}" style="width:100%;${pngFill(C.card, BG_CARD)}border:1px solid ${C.line};margin:0 0 18px;">`;
 }
 
 /* Photo-first deal card (eBay and other retailers): picture, price, saving. */
@@ -300,9 +304,9 @@ function visualCardHtml(d, utm) {
   const meta = [d.retailer, d.used ? "Used" : "", category].filter(Boolean).map(escapeHtml).join(" &middot; ");
   const image = d.image
     ? `<tr>
-                  <td class="frame" align="center" bgcolor="${C.frame}" style="padding:14px;${solid(C.frame)}text-align:center;">
+                  <td align="center" background="${BG_CARD}" bgcolor="${C.card}" style="padding:0;${pngFill(C.card, BG_CARD)}line-height:0;font-size:0;border-radius:8px;">
                     <a href="${escapeHtml(utm)}" style="text-decoration:none;">
-                      <img class="deal-img" src="${escapeHtml(d.image)}" width="300" alt="${title}" style="display:block;margin:0 auto;width:auto;max-width:100%;max-height:300px;height:auto;border:0;">
+                      <img class="deal-img" src="${escapeHtml(d.image)}" width="544" alt="${title}" style="display:block;width:100%;max-width:100%;height:auto;max-height:240px;border:1px solid ${C.line};border-radius:8px;object-fit:contain;box-sizing:border-box;">
                     </a>
                   </td>
                 </tr>
