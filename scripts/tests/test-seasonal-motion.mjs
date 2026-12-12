@@ -85,14 +85,14 @@ test("motion: capped stagger, subtle values, reduced motion respected in CSS", (
   assert.equal(M.staggerDelay(4, true), 0);
   const css = readFileSync(new URL("../../css/styles.css", import.meta.url), "utf8");
   const block = css.slice(css.indexOf("/* ---------- Motion"));
-  assert.match(block, /translate3d\(0, 12px, 0\) scale\(\.985\)/);
+  assert.match(block, /translate3d\(0, 14px, 0\) scale\(\.985\)/);
   assert.match(block, /scale\(\.982\)/);
   assert.match(block, /scale\(\.96\)/);
   assert.match(block, /scale\(1\.16\)/);
   assert.match(block, /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.mf-sheen::after \{ display: none; \}/);
   /* Only transform and opacity are animated in the motion layer. */
   const animated = [...block.matchAll(/transition:\s*([^;]+);/g)].map((m) => m[1]);
-  animated.forEach((t) => t.split(/,(?![^(]*\))/).forEach((part) => assert.match(part.trim(), /^(transform|opacity|color|border-color|background-color|fill|stroke)\b/)));
+  animated.forEach((t) => t.split(/,(?![^(]*\))/).forEach((part) => assert.match(part.trim(), /^(none|transform|opacity|color|border-color|background-color|fill|stroke)\b/)));
   const motionJs = readFileSync(new URL("../../js/motion.js", import.meta.url), "utf8");
   assert.match(motionJs, /prefers-reduced-motion: reduce/);
   assert.match(motionJs, /IntersectionObserver/);

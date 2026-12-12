@@ -245,8 +245,21 @@ a.view-deal:hover { border-color: var(--gold); color: var(--gold); }
 .state p { max-width: 54ch; margin: 0 auto 18px; color: var(--ink-soft); }
 .state .btn { margin: 4px 4px 0; }
 .state-mark { width: 54px; height: 54px; margin: 0 auto 18px; display: block; opacity: .9; }
-.skeleton { aspect-ratio: 3 / 4; background: linear-gradient(100deg, var(--wash) 30%, var(--surface) 50%, var(--wash) 70%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
-@keyframes shimmer { to { background-position: -200% 0; } }
+/* Loading skeletons (js/deals.js): dark-gold shimmer cards shaped like the real grid.
+   The sweep is a transform on a pseudo-element (GPU only) and is removed under reduced motion. */
+:root { --mf-skel-base: rgba(196, 165, 116, .07); --mf-skel-sheen: rgba(214, 188, 132, .16); }
+:root[data-theme="light"] { --mf-skel-base: rgba(136, 111, 48, .08); --mf-skel-sheen: rgba(255, 252, 244, .75); }
+.skeleton { position: relative; overflow: hidden; display: block; background: var(--mf-skel-base); isolation: isolate; }
+.skeleton::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 20%, var(--mf-skel-sheen) 50%, transparent 80%); transform: translate3d(-100%, 0, 0); animation: mf-skel-sweep 1.6s cubic-bezier(.45, 0, .25, 1) infinite; will-change: transform; }
+@keyframes mf-skel-sweep { to { transform: translate3d(100%, 0, 0); } }
+.skeleton-media { aspect-ratio: 3 / 4; border-bottom: 1px solid rgba(196, 165, 116, .10); }
+.skeleton-copy { display: grid; gap: 8px; padding: 14px 2px 0; }
+.skeleton-line { height: 10px; border-radius: 2px; }
+.skeleton-title { height: 16px; }
+.skeleton-w40 { width: 40%; } .skeleton-w50 { width: 50%; } .skeleton-w70 { width: 70%; } .skeleton-w90 { width: 90%; }
+.deal-card-skeleton .skeleton-line:nth-child(2)::after, .deal-card-skeleton .skeleton-line:nth-child(3)::after { animation-delay: .08s; }
+.deal-card-skeleton .skeleton-line:nth-child(4)::after { animation-delay: .16s; }
+@media (prefers-reduced-motion: reduce) { .skeleton::after { display: none; animation: none; } }
 
 /* ---------- Browse page ---------- */
 .browse-head { padding: 44px 0 20px; border-bottom: 1px solid var(--hair); }
@@ -1294,8 +1307,8 @@ body.codes-drawer-lock { overflow: hidden; }
 :root { --mf-spring: cubic-bezier(.2, 1.08, .36, 1); --mf-ease-out: cubic-bezier(.22, 1, .36, 1); --mf-sheen: rgba(240, 224, 186, .30); }
 :root[data-theme="light"] { --mf-sheen: rgba(136, 111, 48, .18); }
 
-/* 1. Staggered spring-up entrance: 12px rise, fade, 98.5% to 100%. */
-html.mf-motion .mf-enter { opacity: 0; transform: translate3d(0, 12px, 0) scale(.985); }
+/* 1. Scroll-triggered spring-up entrance (once per card): 14px rise, fade, 98.5% to 100%. */
+html.mf-motion .mf-enter { opacity: 0; transform: translate3d(0, 14px, 0) scale(.985); }
 html.mf-motion .mf-enter.is-in {
   opacity: 1;
   transform: none;
@@ -1365,8 +1378,16 @@ html.mf-motion .mf-enter.is-in {
 .shopper-open-sub { color: var(--ink-soft); font-size: .85rem; }
 .shopper { width: min(640px, 94vw); max-height: 88vh; padding: 0; border: 1px solid var(--gold); background: var(--bg, var(--surface)); color: var(--ink); }
 .shopper::backdrop { background: rgba(0, 0, 0, .62); }
-.shopper[open] { animation: mf-dialog-in .42s var(--mf-spring); }
-@keyframes mf-dialog-in { from { opacity: 0; transform: translate3d(0, 12px, 0) scale(.985); } to { opacity: 1; transform: none; } }
+/* Spring entrance: slide up and scale in with a soft settle, while the backdrop fades. */
+.shopper[open] { animation: mf-dialog-in .56s var(--mf-spring) both; }
+.shopper[open]::backdrop { animation: mf-backdrop-in .36s ease-out both; }
+@keyframes mf-dialog-in {
+  0% { opacity: 0; transform: translate3d(0, 28px, 0) scale(.965); }
+  55% { opacity: 1; transform: translate3d(0, -3px, 0) scale(1.004); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes mf-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+.shopper-prompts .chip { transition: transform .38s var(--mf-spring), color .2s ease, border-color .2s ease; }
 .shopper-panel { position: relative; display: grid; gap: 12px; padding: 26px 22px 22px; background: var(--surface); }
 .shopper-close { position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; border: 0; background: transparent; color: var(--ink); font-size: 1.6rem; cursor: pointer; }
 .shopper-close:hover { color: var(--gold); }
@@ -1383,6 +1404,47 @@ html.mf-motion .mf-enter.is-in {
 .shopper-request { display: grid; gap: 10px; justify-items: start; padding-top: 12px; border-top: 1px solid var(--hair); }
 .shopper-request-title { margin: 0; font-family: var(--serif); font-size: 1.35rem; }
 @media (prefers-reduced-motion: reduce) {
-  .shopper[open] { animation: none; }
+  .shopper[open], .shopper[open]::backdrop { animation: none; }
   .shopper-open:active, .shopper-go:active { transform: none; }
+}
+
+/* ---------- Motion v2: sliding tab underline, heart burst, filters sheet, header (js/motion.js) ---------- */
+/* Sliding gold underline: one bar per tab row, moved with translateX and stretched with scaleX. */
+.mf-underline-host { position: relative; }
+.mf-underline { position: absolute; top: 0; left: 0; width: 100px; height: 2px; background: var(--gold); transform-origin: 0 0; transform: translate3d(0, 0, 0) scaleX(0); opacity: 0; pointer-events: none; z-index: 2; will-change: transform; }
+.mf-underline.is-animated { transition: transform .5s var(--mf-spring), opacity .2s ease; }
+.mf-has-underline a[aria-current="true"] { border-bottom-color: transparent; }
+
+/* Gold ring and spark burst around the heart when a deal is saved (about 320ms). */
+.mf-burst { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+.mf-burst-ring { position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; border: 1.5px solid #c4a574; border-radius: 50%; opacity: 0; animation: mf-burst-ring .32s cubic-bezier(.2, .7, .3, 1) forwards; }
+.mf-spark { position: absolute; left: 50%; top: 50%; width: 3px; height: 3px; margin: -1.5px 0 0 -1.5px; border-radius: 50%; background: #e0c891; opacity: 0; animation: mf-spark .34s cubic-bezier(.2, .7, .3, 1) forwards; }
+.mf-spark:nth-child(odd) { width: 2px; height: 2px; margin: -1px 0 0 -1px; animation-delay: .02s; }
+@keyframes mf-burst-ring { 0% { opacity: .9; transform: scale(.45); } 100% { opacity: 0; transform: scale(1.35); } }
+@keyframes mf-spark { 0% { opacity: 0; transform: translate3d(0, 0, 0) scale(.6); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate3d(var(--x, 0), var(--y, 0), 0) scale(.4); } }
+
+/* Filters drawer on phones and tablets: spring slide-down each time it opens. */
+@media (max-width: 960px) {
+  .filters[open] .filters-body { animation: mf-sheet-in .5s var(--mf-spring) both; transform-origin: 50% 0; }
+  .filters-toggle { transition: transform .38s var(--mf-spring), color .2s ease, border-color .2s ease; }
+  .filters-toggle:active { transform: scale(.97); transition-duration: .1s; }
+}
+@keyframes mf-sheet-in {
+  0% { opacity: 0; transform: translate3d(0, -10px, 0) scale(.985); }
+  60% { opacity: 1; transform: translate3d(0, 2px, 0); }
+  100% { opacity: 1; transform: none; }
+}
+
+/* Header: a soft gold hairline fades in once the page is scrolled, and the M settles slightly. */
+.site-header::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: linear-gradient(90deg, transparent, rgba(196, 165, 116, .55) 50%, transparent); opacity: 0; transition: opacity .4s ease; pointer-events: none; }
+html.mf-scrolled .site-header::after { opacity: 1; }
+.brand-mark { transition: transform .5s var(--mf-spring); }
+html.mf-scrolled .brand-mark { transform: scale(.92); }
+
+/* Reduced motion: underline snaps, no burst, drawer and header just appear. */
+@media (prefers-reduced-motion: reduce) {
+  .mf-underline, .mf-underline.is-animated { transition: none; }
+  .mf-burst { display: none; }
+  .filters[open] .filters-body { animation: none; }
+  .filters-toggle:active, html.mf-scrolled .brand-mark { transform: none; }
 }

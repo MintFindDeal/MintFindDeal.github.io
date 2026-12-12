@@ -454,7 +454,23 @@
     });
     return h("li", { class: "state", role: opts.role || null }, kids);
   }
-  function skeletons(n) { var out = []; for (var i = 0; i < n; i++) out.push(h("li", { class: "deal-card", "aria-hidden": "true" }, [h("div", { class: "skeleton" })])); return out; }
+  /* Loading placeholders shaped like real cards: photo, brand, two-line title, price and shop.
+     The dark-gold shimmer is CSS only and sits still under prefers-reduced-motion. */
+  function skeletons(n) {
+    var out = [];
+    for (var i = 0; i < n; i++) {
+      out.push(h("li", { class: "deal-card deal-card-skeleton", "aria-hidden": "true" }, [
+        h("div", { class: "skeleton skeleton-media" }),
+        h("div", { class: "skeleton-copy" }, [
+          h("span", { class: "skeleton skeleton-line skeleton-w40" }),
+          h("span", { class: "skeleton skeleton-line skeleton-title skeleton-w90" }),
+          h("span", { class: "skeleton skeleton-line skeleton-title skeleton-w70" }),
+          h("span", { class: "skeleton skeleton-line skeleton-w50" })
+        ])
+      ]));
+    }
+    return out;
+  }
   function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); }
 
   /* ================= Home: shortlist cards =================
@@ -673,8 +689,19 @@
     if (!grid || !window.MintFindLive) return;
     var heading = document.getElementById("shortlist-heading");
     var note = document.querySelector("#shortlist .price-check-note");
+    /* While live deals load, the no-JavaScript cards step aside for shimmer skeletons. */
+    var fallbackCards = Array.prototype.slice.call(grid.children);
+    fallbackCards.forEach(function (c) { c.hidden = true; });
+    skeletons(6).forEach(function (sk) { grid.appendChild(sk); });
+    grid.setAttribute("aria-busy", "true");
+    function restoreFallback() {
+      grid.removeAttribute("aria-busy");
+      Array.prototype.slice.call(grid.querySelectorAll(".deal-card-skeleton")).forEach(function (sk) { sk.remove(); });
+      fallbackCards.forEach(function (c) { c.hidden = false; });
+    }
     window.MintFindLive.loadShortlist(60).then(function (r) {
       grid.setAttribute("data-source", r.from);
+      grid.removeAttribute("aria-busy");
       clear(grid);
       if (!r.rows.length) {
         grid.appendChild(emptyState({
@@ -690,7 +717,7 @@
       if (window.MintFindNewsletter && window.MintFindNewsletter.placeInfeed) window.MintFindNewsletter.placeInfeed(grid);
       if (heading) heading.textContent = countPhrase(r.rows.length);
       if (note) note.textContent = window.MintFindLive.checkedRangeText(r.rows) || note.textContent;
-    }, function () { /* leave the cards written in the HTML */ });
+    }, function () { restoreFallback(); /* show the cards written in the HTML again */ });
   }
   renderShortlist();
 
