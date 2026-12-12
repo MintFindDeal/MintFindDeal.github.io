@@ -27,16 +27,21 @@
   gifts: { categories: ['jewellery', 'beauty', 'electricals'], gift: true },
   present: { categories: ['jewellery', 'beauty', 'electricals'], gift: true },
   presents: { categories: ['jewellery', 'beauty', 'electricals'], gift: true },
-  dad: { categories: ['electricals', 'outdoor', 'jewellery', 'clothing'], gift: true },
-  father: { categories: ['electricals', 'outdoor', 'jewellery', 'clothing'], gift: true },
-  him: { categories: ['electricals', 'outdoor', 'jewellery', 'clothing'], gift: true },
-  husband: { categories: ['electricals', 'outdoor', 'jewellery', 'clothing'], gift: true },
-  boyfriend: { categories: ['electricals', 'outdoor', 'jewellery', 'clothing'], gift: true },
-  mum: { categories: ['jewellery', 'beauty', 'home'], gift: true },
-  mother: { categories: ['jewellery', 'beauty', 'home'], gift: true },
-  her: { categories: ['jewellery', 'beauty', 'home'], gift: true },
-  wife: { categories: ['jewellery', 'beauty', 'home'], gift: true },
-  girlfriend: { categories: ['jewellery', 'beauty', 'home'], gift: true },
+  birthday: { categories: ['jewellery', 'beauty', 'electricals', 'home'], gift: true },
+  christmas: { categories: ['jewellery', 'beauty', 'electricals', 'home'], gift: true },
+  xmas: { categories: ['jewellery', 'beauty', 'electricals', 'home'], gift: true },
+  partner: { categories: ['jewellery', 'beauty', 'electricals', 'home'], gift: true, who: true },
+  friend: { categories: ['jewellery', 'beauty', 'electricals', 'home'], gift: true, who: true },
+  dad: { who: true, categories: ['electricals', 'outdoor', 'jewellery', 'clothing'], gift: true },
+  father: { who: true, categories: ['electricals', 'outdoor', 'jewellery', 'clothing'], gift: true },
+  him: { who: true, categories: ['electricals', 'outdoor', 'jewellery', 'clothing'], gift: true },
+  husband: { who: true, categories: ['electricals', 'outdoor', 'jewellery', 'clothing'], gift: true },
+  boyfriend: { who: true, categories: ['electricals', 'outdoor', 'jewellery', 'clothing'], gift: true },
+  mum: { who: true, categories: ['jewellery', 'beauty', 'home'], gift: true },
+  mother: { who: true, categories: ['jewellery', 'beauty', 'home'], gift: true },
+  her: { who: true, categories: ['jewellery', 'beauty', 'home'], gift: true },
+  wife: { who: true, categories: ['jewellery', 'beauty', 'home'], gift: true },
+  girlfriend: { who: true, categories: ['jewellery', 'beauty', 'home'], gift: true },
   kitchen: { categories: ['home'], also: ['air fryer', 'kettle', 'toaster', 'coffee', 'blender', 'pan', 'knife', 'cook'] },
   cooking: { categories: ['home'], also: ['air fryer', 'pan', 'cook', 'knife'] },
   tech: { categories: ['electricals'] },
@@ -88,7 +93,7 @@
   var STOP = {};
   "a an and any are as at be best buy cheap cheapest could deal deals find for from get good great i im in is it looking me my need of on or please some something the to under below up upto max maximum budget less than pounds pound quid gbp with want would like new used second hand pre owned preowned loved refurbished refurb brand only around about which that this one ones mine our your their".split(" ").forEach(function (w) { STOP[w] = 1; });
   var INTENT_ONLY = {};
-  ['gift', 'gifts', 'present', 'presents', 'dad', 'father', 'him', 'husband', 'boyfriend', 'mum', 'mother', 'her', 'wife', 'girlfriend', 'men', 'mens', 'women', 'womens', 'someone', 'christmas', 'birthday'].forEach(function (w) { INTENT_ONLY[w] = 1; });
+  ['gift', 'gifts', 'present', 'presents', 'dad', 'father', 'him', 'husband', 'boyfriend', 'mum', 'mother', 'her', 'wife', 'girlfriend', 'men', 'mens', 'women', 'womens', 'someone', 'christmas', 'xmas', 'birthday', 'partner', 'friend'].forEach(function (w) { INTENT_ONLY[w] = 1; });
   var CATEGORY_WORDS = {
   clothing: 'clothing clothes shoes fashion',
   home: 'home furniture kitchen',
@@ -117,7 +122,9 @@
     var condition = USED.test(text) ? "used" : NEW.test(text) ? "new" : null;
     var words = text.replace(/[^a-z0-9£ -]/g, " ").replace(/-/g, " ").split(/\s+/).filter(Boolean);
     var categories = [], keywords = [], gift = false;
-    words.forEach(function (w) {
+    /* Recipient words (dad, mum, partner...) set the category order first, so they rank ahead of the generic gift categories. */
+    var ordered = words.filter(function (w) { return SYNONYMS[w] && SYNONYMS[w].who; }).concat(words.filter(function (w) { return !(SYNONYMS[w] && SYNONYMS[w].who); }));
+    ordered.forEach(function (w) {
       var s = Object.prototype.hasOwnProperty.call(SYNONYMS, w) ? SYNONYMS[w] : null;
       if (s) {
         s.categories.forEach(function (c) { if (categories.indexOf(c) === -1) categories.push(c); });
@@ -128,6 +135,17 @@
       if (keywords.indexOf(w) === -1) keywords.push(w);
     });
     return { raw: raw, maxPrice: maxPrice, inclusive: inclusive, condition: condition, categories: categories, keywords: keywords, gift: gift };
+  }
+
+  /* Live rows carry the shop label in category ("Jewellery & Watches") and the key in category_key ("jewellery");
+     the unit-test rows use the key in category. Accept either, so category intent works on real deals. */
+  var LABEL_KEYS = { "clothing & shoes": "clothing", "home & furniture": "home", "electricals": "electricals", "jewellery & watches": "jewellery", "outdoor & camping": "outdoor", "travel & holiday": "travel", "sports & fitness": "sports", "beauty & hair": "beauty", "office": "office" };
+  function categoryKey(d) {
+    var k = String(d.category_key || "").toLowerCase();
+    if (CATEGORY_WORDS[k]) return k;
+    k = String(d.category || "").toLowerCase();
+    if (CATEGORY_WORDS[k]) return k;
+    return LABEL_KEYS[k] || "";
   }
 
   function wordHit(text, word) {
@@ -152,7 +170,7 @@
     var limit = opts.limit || 12;
     var required = q.keywords;
     var hasIntent = required.length > 0 || q.categories.length > 0;
-    var seen = {}, scored = [], amazonLeftOut = 0;
+    var seen = {}, scored = [], backfill = [], amazonLeftOut = 0;
     (rows || []).forEach(function (d, order) {
       if (!d || !d.id || seen[d.id] || (r.isShowable && !r.isShowable(d))) return;
       seen[d.id] = 1;
@@ -163,7 +181,8 @@
       var title = String(d.title || "").toLowerCase();
       var brand = String(d.brand || "").toLowerCase();
       var sub = [d.subcategory, d.item_type, d.section].filter(Boolean).join(" ").toLowerCase();
-      var cat = (String(d.category || "") + " " + (CATEGORY_WORDS[d.category] || "")).toLowerCase();
+      var ck = categoryKey(d);
+      var cat = (String(d.category || "") + " " + (CATEGORY_WORDS[ck] || "")).toLowerCase();
       var retailer = String(d.retailer || "").toLowerCase();
       var desc = String(d.description || d.blurb || "").toLowerCase();
       var score = 0, hits = 0;
@@ -182,17 +201,27 @@
         if (best > 0) hits += 1;
         score += best;
       });
-      var rank = q.categories.indexOf(d.category || "");
+      var rank = q.categories.indexOf(ck);
       if (rank >= 0) score += Math.max(1, 4 - rank);
-      if (hasIntent && (required.length > 0 ? hits === 0 : rank < 0)) return;
+      /* Words must find something. Gift words (gift, dad, mum, birthday...) are only a soft category boost, never required in the title. */
+      var offCategory = hasIntent && (required.length > 0 ? hits === 0 : rank < 0);
+      if (offCategory && !(q.gift && required.length === 0)) return;
       if (q.maxPrice != null) {
         if (amazon) { amazonLeftOut += 1; return; }
         var p = r.price(d);
         if (p == null || (q.inclusive ? p > q.maxPrice : p >= q.maxPrice)) return;
       }
-      scored.push({ deal: d, score: score + (hits === required.length && hits > 1 ? 4 : 0), pct: pct || 0, order: order });
+      var item = { deal: d, score: score + (hits === required.length && hits > 1 ? 4 : 0), pct: pct || 0, order: order };
+      if (offCategory) backfill.push(item); else scored.push(item);
     });
-    scored.sort(function (a, b) { return b.score - a.score || b.pct - a.pct || a.order - b.order; });
+    function byScore(a, b) { return b.score - a.score || b.pct - a.pct || a.order - b.order; }
+    scored.sort(byScore);
+    /* A gift search with only a few deals in the suggested categories is topped up (up to the minimum) with the best-saving
+       other live deals inside the budget, so a real gift idea is never hidden just because of its category. */
+    if (backfill.length && scored.length < MIN_RESULTS) {
+      backfill.sort(byScore);
+      scored = scored.concat(backfill.slice(0, MIN_RESULTS - scored.length));
+    }
     var deals = scored.slice(0, limit).map(function (x) { return x.deal; });
     return { query: q, deals: deals, amazonLeftOut: amazonLeftOut, offerRequest: deals.length < MIN_RESULTS };
   }

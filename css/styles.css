@@ -209,7 +209,7 @@ a:hover { color: var(--gold-hi); }
 .tile:focus-visible { outline-offset: -4px; outline-color: var(--tile-label); }
 
 /* ---------- Deals: cards, grid ---------- */
-.deal-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px 20px; }
+.deal-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px 20px; }
 .deal-card { position: relative; display: flex; flex-direction: column; min-width: 0; }
 .deal-media { position: relative; aspect-ratio: 3 / 4; background: var(--wash); overflow: hidden; }
 .deal-media img { width: 100%; height: 100%; object-fit: cover; display: block; position: relative; z-index: 1; }
@@ -224,10 +224,12 @@ a:hover { color: var(--gold-hi); }
 .deal-copy { padding: 12px 2px 0; display: flex; flex-direction: column; gap: 2px; flex: 1; }
 .deal-brand { font-size: .72rem; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .deal-title { font-family: var(--serif); font-size: 1.3rem; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.deal-prices { display: flex; align-items: baseline; gap: 8px; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.deal-prices { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin-top: 6px; font-variant-numeric: tabular-nums; }
 .deal-now { font-weight: 500; font-size: 1rem; }
 .deal-was { color: var(--strike); text-decoration: line-through; font-size: .9rem; }
-.deal-meta { margin: 2px 0 0; color: var(--muted); font-size: .85rem; }
+.deal-meta { margin: 2px 0 0; color: var(--muted); font-size: .85rem; min-width: 0; overflow-wrap: anywhere; }
+/* Long unbroken eBay seller names (e.g. bikeaholicsdirectquattrosportsltd) must wrap inside their card, not push the page wider than the phone. */
+.deal-detail-meta, .top-deals-meta, .top-deals-meta > * { min-width: 0; overflow-wrap: anywhere; }
 .deal-cta { margin-top: 12px; display: flex; align-items: center; gap: 10px; }
 .view-deal { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: 0 18px; border: 1px solid var(--ink); background: transparent; color: var(--ink); font: 500 .75rem/1 var(--sans); letter-spacing: .16em; text-transform: uppercase; text-decoration: none; flex: 1; }
 a.view-deal:hover { border-color: var(--gold); color: var(--gold); }
@@ -295,7 +297,7 @@ a.view-deal:hover { border-color: var(--gold); color: var(--gold); }
 .active-filters:empty { display: none; }
 .tag-x { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 12px; border: 1px solid var(--gold); border-radius: 999px; background: transparent; color: var(--gold); font: 500 .8rem/1 var(--sans); cursor: pointer; }
 .tag-x:hover { background: var(--wash); }
-.browse .deal-grid { grid-template-columns: repeat(3, 1fr); }
+.browse .deal-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .load-more { display: flex; justify-content: center; margin-top: 40px; }
 .load-more .btn { min-width: 220px; }
 .clear-link { background: none; border: 0; color: var(--gold); text-decoration: underline; cursor: pointer; font: inherit; padding: 6px 0; }
@@ -386,8 +388,8 @@ a.view-deal:hover { border-color: var(--gold); color: var(--gold); }
 
 /* ---------- Responsive ---------- */
 @media (max-width: 1180px) {
-  .deal-grid { grid-template-columns: repeat(3, 1fr); }
-  .browse .deal-grid { grid-template-columns: repeat(2, 1fr); }
+  .deal-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .browse .deal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .util a { padding-inline: 8px; }
 }
 @media (max-width: 960px) {
@@ -408,7 +410,7 @@ a.view-deal:hover { border-color: var(--gold); color: var(--gold); }
   .filters-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 46px; padding: 0 22px; border: 1px solid var(--ink); cursor: pointer; font: 500 .78rem/1 var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--ink); }
   .filters[open] .filters-toggle { border-color: var(--gold); color: var(--gold); }
   .filters-body { padding-top: 18px; }
-  .browse .deal-grid, .deal-grid { grid-template-columns: repeat(3, 1fr); }
+  .browse .deal-grid, .deal-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 720px) {
   .wrap, .cats ul, .facts { width: calc(100% - 28px); }
@@ -431,7 +433,7 @@ a.view-deal:hover { border-color: var(--gold); color: var(--gold); }
   .tile-label { font-size: 1.3rem; }
   .tile-shade { padding: 12px; }
   .tile-arrow { display: none; }
-  .deal-grid, .browse .deal-grid { grid-template-columns: repeat(2, 1fr); gap: 22px 12px; }
+  .deal-grid, .browse .deal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 12px; }
   .deal-title { font-size: 1.15rem; }
   .strip .deal-card { flex-basis: 160px; }
   .qualify-grid { grid-template-columns: 1fr; }
@@ -1376,7 +1378,7 @@ html.mf-motion .mf-enter.is-in {
 .shopper-open-mark { grid-row: 1 / span 2; color: var(--gold); font-size: 1.05rem; }
 .shopper-open-label { color: var(--gold); font-size: .74rem; font-weight: 500; letter-spacing: .2em; text-transform: uppercase; }
 .shopper-open-sub { color: var(--ink-soft); font-size: .85rem; }
-.shopper { width: min(640px, 94vw); max-height: 88vh; padding: 0; border: 1px solid var(--gold); background: var(--bg, var(--surface)); color: var(--ink); }
+.shopper { width: min(640px, 94vw); max-height: 88vh; overflow-x: hidden; padding: 0; border: 1px solid var(--gold); background: var(--bg, var(--surface)); color: var(--ink); }
 .shopper::backdrop { background: rgba(0, 0, 0, .62); }
 /* Spring entrance: slide up and scale in with a soft settle, while the backdrop fades. */
 .shopper[open] { animation: mf-dialog-in .56s var(--mf-spring) both; }
@@ -1388,7 +1390,9 @@ html.mf-motion .mf-enter.is-in {
 }
 @keyframes mf-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
 .shopper-prompts .chip { transition: transform .38s var(--mf-spring), color .2s ease, border-color .2s ease; }
-.shopper-panel { position: relative; display: grid; gap: 12px; padding: 26px 22px 22px; background: var(--surface); }
+.shopper-panel { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 26px 22px 22px; background: var(--surface); }
+.shopper-panel > * { min-width: 0; }
+.shopper-panel > .gold-pill { justify-self: start; max-width: calc(100% - 52px); }
 .shopper-close { position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; border: 0; background: transparent; color: var(--ink); font-size: 1.6rem; cursor: pointer; }
 .shopper-close:hover { color: var(--gold); }
 .shopper-title { margin: 0; font-family: var(--serif); font-weight: 500; font-size: 1.9rem; line-height: 1.1; }
