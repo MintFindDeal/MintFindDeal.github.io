@@ -199,19 +199,33 @@
     s.appendChild(p);
     return s;
   }
-  /* Prev/next sit on the rail for a mouse. Touch just swipes. Hidden when there is nothing more to scroll. */
-  function bindRail(list, noun) {
+  /* One card, then a pause. Top deals starts 1.5s after Seasonal picks so the two rails never jump together. */
+  var RAIL_AUTO_MS = 4500;
+  var RAIL_COOL_MS = 9000;
+  function prefersReducedMotion() {
+    return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }
+  /* Prev/next sit on the rail for a mouse. Touch just swipes. Hidden when there is nothing more to scroll.
+     Auto-advance is a gentle slide, and it stops the moment a person touches, hovers, focuses or wheels. */
+  function bindRail(list, noun, startOffset) {
     var prev = h("button", { type: "button", class: "deal-rail-btn deal-rail-prev", "aria-label": "Previous " + noun });
     var next = h("button", { type: "button", class: "deal-rail-btn deal-rail-next", "aria-label": "Next " + noun });
     prev.appendChild(chevronSvg(true));
     next.appendChild(chevronSvg(false));
-    function step(dir) {
+    var hovering = false, focused = false, pointing = false, inView = false;
+    var coolUntil = 0, timer = null, programmed = false, progTimer = null, usedFirst = false, lastLeft = 0;
+    var firstDelay = RAIL_AUTO_MS + (startOffset || 0);
+    function stride() {
       var card = list.querySelector(".top-deals-item");
       var styles = window.getComputedStyle(list);
-      var gap = parseFloat(styles.columnGap || styles.gap) || 10;
-      var w = card ? card.getBoundingClientRect().width + gap : Math.round(list.clientWidth * 0.8);
-      var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      list.scrollBy({ left: dir * w, behavior: reduce ? "auto" : "smooth" });
+      var gap = parseFloat(styles.columnGap || styles.gap);
+      if (!isFinite(gap)) gap = 10;
+      return card ? card.getBoundingClientRect().width + gap : Math.round(list.clientWidth * 0.8);
+    }
+    function overflows() { return list.scrollWidth > list.clientWidth + 2; }
+    function step(dir) {
+      markProgrammed();
+      list.scrollBy({ left: dir * stride(), behavior: prefersReducedMotion() ? "auto" : "smooth" });
     }
     function sync() {
       var max = list.scrollWidth - list.clientWidth;
@@ -219,22 +233,125 @@
       prev.classList.toggle("is-on", overflow && list.scrollLeft > 4);
       next.classList.toggle("is-on", overflow && list.scrollLeft < max - 4);
     }
+    function markProgrammed() {
+      programmed = true;
+      clearTimeout(progTimer);
+      progTimer = setTimeout(function () { programmed = false; }, 900);
+    }
+    /* Freeze an in-flight auto slide where it is, so a thumb swipe is not dragged along. */
+    function cancelMotion() {
+      if (!programmed) return;
+      var x = list.scrollLeft;
+      list.scrollLeft = x;
+      clearTimeout(progTimer);
+      progTimer = setTimeout(function () { programmed = false; }, 80);
+    }
+    function hold() { coolUntil = Date.now() + RAIL_COOL_MS; }
+    function arm() {
+      clearTimeout(timer);
+      timer = null;
+      if (prefersReducedMotion() || hovering || focused || pointing || document.hidden || !inView) return;
+      var wait = usedFirst ? RAIL_AUTO_MS : firstDelay;
+      var cool = coolUntil - Date.now();
+      if (cool > wait) wait = cool;
+      timer = setTimeout(advance, wait);
+    }
+    function ensure() { if (!timer) arm(); }
+    function advance() {
+      timer = null;
+      if (prefersReducedMotion() || hovering || focused || pointing || document.hidden || !inView) return;
+      if (Date.now() < coolUntil || !overflows()) { arm(); return; }
+      usedFirst = true;
+      markProgrammed();
+      var max = list.scrollWidth - list.clientWidth;
+      if (list.scrollLeft >= max - 4) list.scrollTo({ left: 0, behavior: "smooth" });
+      else list.scrollBy({ left: stride(), behavior: "smooth" });
+      arm();
+    }
+    function pauseForPerson() {
+      cancelMotion();
+      clearTimeout(timer);
+      timer = null;
+    }
     prev.addEventListener("click", function () { step(-1); });
     next.addEventListener("click", function () { step(1); });
-    list.addEventListener("scroll", sync, { passive: true });
+    list.addEventListener("scroll", function () {
+      sync();
+      var left = list.scrollLeft;
+      var moved = Math.abs(left - lastLeft) > 1;
+      lastLeft = left;
+      if (programmed || !moved) {
+        if (programmed) {
+          clearTimeout(progTimer);
+          progTimer = setTimeout(function () { programmed = false; }, 400);
+        }
+        return;
+      }
+      hold();
+      arm();
+    }, { passive: true });
     list.addEventListener("keydown", function (e) {
       if (e.altKey || e.metaKey || e.ctrlKey) return;
       if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
       e.preventDefault();
+      hold();
       step(e.key === "ArrowRight" ? 1 : -1);
+      arm();
     });
-    window.addEventListener("resize", sync);
+    var frame = h("div", { class: "deal-rail-frame" }, [prev, list, next]);
+    frame.addEventListener("pointerdown", function () { pointing = true; pauseForPerson(); hold(); });
+    frame.addEventListener("touchstart", function () { pointing = true; pauseForPerson(); hold(); }, { passive: true });
+    frame.addEventListener("mouseenter", function () { hovering = true; pauseForPerson(); });
+    frame.addEventListener("mouseleave", function () { hovering = false; arm(); });
+    frame.addEventListener("focusin", function () { focused = true; pauseForPerson(); });
+    frame.addEventListener("focusout", function (e) {
+      if (e.relatedTarget && frame.contains(e.relatedTarget)) return;
+      focused = false;
+      arm();
+    });
+    frame.addEventListener("wheel", function () { pauseForPerson(); hold(); arm(); }, { passive: true });
+    window.addEventListener("pointerup", function () {
+      if (!pointing) return;
+      pointing = false;
+      hold();
+      arm();
+    });
+    window.addEventListener("pointercancel", function () {
+      if (!pointing) return;
+      pointing = false;
+      hold();
+      arm();
+    });
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden) pauseForPerson();
+      else arm();
+    });
+    if (window.matchMedia) {
+      var mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+      var onMotion = function () { if (mq.matches) pauseForPerson(); else arm(); };
+      if (mq.addEventListener) mq.addEventListener("change", onMotion);
+      else if (mq.addListener) mq.addListener(onMotion);
+    }
+    if (window.IntersectionObserver) {
+      var io = new IntersectionObserver(function (entries) {
+        var was = inView;
+        inView = false;
+        for (var i = 0; i < entries.length; i++) if (entries[i].isIntersecting) inView = true;
+        if (inView && !was) arm();
+        if (!inView) pauseForPerson();
+      }, { threshold: 0.35 });
+      io.observe(list);
+    } else {
+      inView = true;
+      arm();
+    }
+    window.addEventListener("resize", function () { sync(); ensure(); });
     if (window.ResizeObserver) {
-      var ro = new ResizeObserver(sync);
+      var ro = new ResizeObserver(function () { sync(); ensure(); });
       ro.observe(list);
     }
     requestAnimationFrame(sync);
-    return h("div", { class: "deal-rail-frame" }, [prev, list, next]);
+    return frame;
   }
 
   /* ---- Data layer (PostgREST, read-only) ---- */
@@ -700,7 +817,7 @@
       el.setAttribute("aria-labelledby", "top-deals-title");
       var list = h("ol", { class: "top-deals-list deal-rail", tabindex: "0", "aria-label": "Top deals" });
       top.forEach(function (d) { list.appendChild(compactDealItem(d)); });
-      el.appendChild(bindRail(list, "deals"));
+      el.appendChild(bindRail(list, "deals", 1500));
       renderSeasonalPicks(rows, top);
     }, function () { el.hidden = true; });
   }
@@ -730,7 +847,7 @@
     ]));
     var list = h("ol", { class: "top-deals-list seasonal-list deal-rail", tabindex: "0", "aria-label": season.label });
     picks.forEach(function (d) { list.appendChild(compactDealItem(d)); });
-    el.appendChild(bindRail(list, "picks"));
+    el.appendChild(bindRail(list, "picks", 0));
   }
   renderTopDeals();
 
