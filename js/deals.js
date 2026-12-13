@@ -184,6 +184,58 @@
     s.appendChild(p);
     return s;
   }
+  function chevronSvg(left) {
+    var s = document.createElementNS(SVG, "svg");
+    s.setAttribute("viewBox", "0 0 24 24");
+    s.setAttribute("aria-hidden", "true");
+    s.setAttribute("focusable", "false");
+    var p = document.createElementNS(SVG, "path");
+    p.setAttribute("d", left ? "M14.5 5.5 8 12l6.5 6.5" : "M9.5 5.5 16 12l-6.5 6.5");
+    p.setAttribute("fill", "none");
+    p.setAttribute("stroke", "currentColor");
+    p.setAttribute("stroke-width", "1.6");
+    p.setAttribute("stroke-linecap", "round");
+    p.setAttribute("stroke-linejoin", "round");
+    s.appendChild(p);
+    return s;
+  }
+  /* Prev/next sit on the rail for a mouse. Touch just swipes. Hidden when there is nothing more to scroll. */
+  function bindRail(list, noun) {
+    var prev = h("button", { type: "button", class: "deal-rail-btn deal-rail-prev", "aria-label": "Previous " + noun });
+    var next = h("button", { type: "button", class: "deal-rail-btn deal-rail-next", "aria-label": "Next " + noun });
+    prev.appendChild(chevronSvg(true));
+    next.appendChild(chevronSvg(false));
+    function step(dir) {
+      var card = list.querySelector(".top-deals-item");
+      var styles = window.getComputedStyle(list);
+      var gap = parseFloat(styles.columnGap || styles.gap) || 10;
+      var w = card ? card.getBoundingClientRect().width + gap : Math.round(list.clientWidth * 0.8);
+      var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      list.scrollBy({ left: dir * w, behavior: reduce ? "auto" : "smooth" });
+    }
+    function sync() {
+      var max = list.scrollWidth - list.clientWidth;
+      var overflow = max > 8;
+      prev.classList.toggle("is-on", overflow && list.scrollLeft > 4);
+      next.classList.toggle("is-on", overflow && list.scrollLeft < max - 4);
+    }
+    prev.addEventListener("click", function () { step(-1); });
+    next.addEventListener("click", function () { step(1); });
+    list.addEventListener("scroll", sync, { passive: true });
+    list.addEventListener("keydown", function (e) {
+      if (e.altKey || e.metaKey || e.ctrlKey) return;
+      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+      e.preventDefault();
+      step(e.key === "ArrowRight" ? 1 : -1);
+    });
+    window.addEventListener("resize", sync);
+    if (window.ResizeObserver) {
+      var ro = new ResizeObserver(sync);
+      ro.observe(list);
+    }
+    requestAnimationFrame(sync);
+    return h("div", { class: "deal-rail-frame" }, [prev, list, next]);
+  }
 
   /* ---- Data layer (PostgREST, read-only) ---- */
   var configured = !!(cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY);
@@ -640,13 +692,15 @@
       if (!top.length) { el.hidden = true; return; }
       el.hidden = false;
       el.className = "top-deals";
-      el.appendChild(h("p", { class: "top-deals-eyebrow", id: "top-deals-title" }, [h("span", { class: "gold-pill mf-sheen", text: "Top deals" })]));
+      el.appendChild(h("div", { class: "top-deals-head" }, [
+        h("p", { class: "top-deals-eyebrow", id: "top-deals-title" }, [h("span", { class: "gold-pill mf-sheen", text: "Top deals" })]),
+        h("a", { class: "top-deals-more", href: "/deals/?sort=discount" }, ["See more"])
+      ]));
       el.setAttribute("role", "region");
       el.setAttribute("aria-labelledby", "top-deals-title");
-      var list = h("ol", { class: "top-deals-list" });
+      var list = h("ol", { class: "top-deals-list deal-rail", tabindex: "0", "aria-label": "Top deals" });
       top.forEach(function (d) { list.appendChild(compactDealItem(d)); });
-      el.appendChild(list);
-      el.appendChild(h("a", { class: "top-deals-more", href: "/deals/?sort=discount" }, ["See more"]));
+      el.appendChild(bindRail(list, "deals"));
       renderSeasonalPicks(rows, top);
     }, function () { el.hidden = true; });
   }
@@ -674,9 +728,9 @@
       h("h2", { class: "seasonal-title", id: "seasonal-title", text: season.label }),
       h("p", { class: "seasonal-sub", text: season.subtitle })
     ]));
-    var list = h("ol", { class: "top-deals-list seasonal-list" });
+    var list = h("ol", { class: "top-deals-list seasonal-list deal-rail", tabindex: "0", "aria-label": season.label });
     picks.forEach(function (d) { list.appendChild(compactDealItem(d)); });
-    el.appendChild(list);
+    el.appendChild(bindRail(list, "picks"));
   }
   renderTopDeals();
 

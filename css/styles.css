@@ -271,6 +271,7 @@ a.view-deal:hover { border-color: var(--gold); color: var(--gold); }
 .browse-head h1 { font-size: clamp(2.4rem, 5vw, 3.8rem); margin-bottom: 8px; }
 .browse-head p { margin: 0; color: var(--ink-soft); max-width: 60ch; }
 .browse { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 44px; padding: 32px 0 90px; align-items: start; }
+.browse > * { min-width: 0; }
 .filters { position: sticky; top: 140px; max-height: calc(100vh - 160px); overflow: auto; padding-right: 8px; }
 .filters summary { list-style: none; }
 .filters summary::-webkit-details-marker { display: none; }
@@ -675,11 +676,19 @@ a.view-deal:hover { border-color: var(--gold); color: var(--gold); }
 .top-deals {
   border: 1px solid var(--gold);
   background: var(--surface);
-  padding: 18px 16px 16px;
+  padding: 14px 14px 10px;
   min-width: 0;
+  max-width: 100%;
+}
+.top-deals-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 8px;
 }
 .top-deals-eyebrow {
-  margin: 0 0 14px;
+  margin: 0;
   font-size: .72rem;
   font-weight: 500;
   letter-spacing: .2em;
@@ -760,26 +769,130 @@ a.view-deal:hover { border-color: var(--gold); color: var(--gold); }
   text-decoration: none;
 }
 .top-deals-more:hover { color: var(--gold-hi); text-decoration: underline; text-underline-offset: 3px; }
+.top-deals-head .top-deals-more { margin-top: 0; min-height: 36px; }
 
-/* Home: side panel on wide screens, compact card above the shortlist on smaller screens. */
+/* Home and browse: Top deals is a full-width rail above the grid, so the main deals start immediately under it. */
 .shortlist-layout {
   display: grid;
-  grid-template-columns: 280px minmax(0, 1fr);
-  gap: 28px 36px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
   align-items: start;
+  min-width: 0;
 }
-.shortlist-layout .top-deals { position: sticky; top: 140px; }
-@media (max-width: 1100px) {
-  .shortlist-layout { grid-template-columns: 1fr; }
-  .shortlist-layout .top-deals { position: static; }
-}
+.browse-feed { display: grid; gap: 18px; align-items: start; min-width: 0; }
 
-/* Browse: side panel to the right of the grid on wide screens; compact card in the feed on smaller screens. */
-.browse-feed { display: grid; gap: 22px; align-items: start; }
-@media (min-width: 1280px) {
-  .browse-feed { grid-template-columns: minmax(0, 1fr) 280px; }
-  .browse-feed .top-deals { order: 2; position: sticky; top: 140px; }
-  .browse-feed .deal-grid { order: 1; }
+/* Horizontal snap rails (Seasonal Picks and Top deals). Personal Shopper keeps the stacked row list. */
+.deal-rail-frame { position: relative; min-width: 0; max-width: 100%; }
+.deal-rail {
+  --rail-gap: 10px;
+  --rail-visible: 2.32;
+  display: flex;
+  align-items: stretch;
+  gap: var(--rail-gap);
+  margin: 0;
+  padding: 2px 0 4px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 2px;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  list-style: none;
+  min-width: 0;
+}
+.deal-rail::-webkit-scrollbar { display: none; width: 0; height: 0; }
+.deal-rail > .top-deals-item,
+.deal-rail > .top-deals-item + .top-deals-item {
+  flex: 0 0 calc((100% - (var(--rail-visible) - 1) * var(--rail-gap)) / var(--rail-visible));
+  scroll-snap-align: start;
+  min-width: 0;
+  display: flex;
+  border: 0;
+}
+.deal-rail .top-deals-hit {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  width: 100%;
+  min-height: 100%;
+  padding: 0;
+}
+.deal-rail .top-deals-thumb {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  background: #fff;
+  border: 1px solid var(--hair);
+  overflow: hidden;
+}
+.deal-rail .top-deals-thumb img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: contain;
+  background: #fff;
+}
+.deal-rail .top-deals-thumb-amazon,
+.deal-rail .top-deals-thumb.is-empty { background: var(--wash); }
+.deal-rail .top-deals-thumb-amazon { border-color: var(--gold); }
+.deal-rail .top-deals-thumb-amazon img,
+.deal-rail .top-deals-thumb.is-empty img {
+  inset: 27%;
+  width: 46%;
+  height: 46%;
+  object-fit: contain;
+  background: transparent;
+}
+.deal-rail .top-deals-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 1px 2px;
+}
+.deal-rail .top-deals-shop { letter-spacing: .12em; font-size: .6rem; }
+.deal-rail .top-deals-name {
+  font-size: .84rem;
+  line-height: 1.3;
+  min-height: calc(1.3em * 2);
+}
+.deal-rail .top-deals-meta { margin-top: auto; min-height: 2.5em; align-items: flex-start; align-content: start; }
+.deal-rail .top-deals-amazon-cta { font-size: .75rem; line-height: 1.3; }
+.deal-rail .top-deals-price, .deal-rail .top-deals-save { font-size: .82rem; }
+.deal-rail-btn {
+  display: none;
+  place-items: center;
+  position: absolute;
+  top: 18%;
+  z-index: 3;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--hair);
+  background: var(--surface);
+  color: var(--gold);
+  cursor: pointer;
+}
+.deal-rail-btn svg { width: 16px; height: 16px; display: block; }
+.deal-rail-prev { left: 6px; }
+.deal-rail-next { right: 6px; }
+@media (hover: hover) and (pointer: fine) and (min-width: 720px) {
+  .deal-rail-btn.is-on { display: grid; }
+  .deal-rail-btn:hover { border-color: var(--gold); color: var(--gold-hi); background: var(--wash); }
+}
+@media (min-width: 720px) {
+  .deal-rail { --rail-gap: 14px; --rail-visible: 3.25; }
+}
+@media (min-width: 1100px) {
+  .deal-rail { --rail-gap: 16px; --rail-visible: 4.55; }
 }
 
 /* ---------- Travel cards ---------- */
@@ -1278,12 +1391,12 @@ body.codes-drawer-lock { overflow: hidden; }
   .home-deals-head h1 { font-size: 1.4rem; }
   .hero-intro { padding-top: 48px; }
   .shortlist-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 12px; }
-  .top-deals { padding: 12px 14px 4px; }
-  .top-deals-eyebrow { margin-bottom: 2px; }
-  .top-deals-hit { grid-template-columns: 52px minmax(0, 1fr); gap: 12px; min-height: 0; padding: 8px 0; }
-  .top-deals-thumb { width: 52px; height: 52px; }
-  .top-deals-thumb-amazon img, .top-deals-thumb.is-empty img { width: 32px; height: 32px; }
-  .top-deals-more { margin-top: 0; min-height: 44px; }
+  .top-deals { padding: 12px 12px 8px; }
+  .top-deals-head { margin-bottom: 6px; }
+  .shopper-results .top-deals-hit { grid-template-columns: 52px minmax(0, 1fr); gap: 12px; min-height: 0; padding: 8px 0; }
+  .shopper-results .top-deals-thumb { width: 52px; height: 52px; }
+  .shopper-results .top-deals-thumb-amazon img, .shopper-results .top-deals-thumb.is-empty img { width: 32px; height: 32px; }
+  .top-deals-more { min-height: 44px; }
 
   /* All deals page: deals first, filters tucked away */
   .browse-head { padding: 14px 0 0; }
@@ -1346,16 +1459,16 @@ html.mf-motion .mf-enter.is-in {
   26%, 100% { transform: translate3d(330%, 0, 0) skewX(-18deg); }
 }
 
-/* Seasonal Picks shelf on the home page (js/seasonal.js + js/deals.js). */
-.seasonal-picks { margin: 0 0 28px; padding: 18px 18px 8px; border: 1px solid var(--hair); border-top: 1px solid var(--gold); background: var(--surface); }
-.seasonal-head { display: grid; gap: 6px; justify-items: start; margin-bottom: 8px; }
-.seasonal-title { margin: 4px 0 0; font-family: var(--serif); font-weight: 500; font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem); line-height: 1.1; color: var(--ink); }
-.seasonal-sub { margin: 0; color: var(--ink-soft); font-size: .9rem; }
-.seasonal-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 28px; }
-.seasonal-list .top-deals-item + .top-deals-item { border-top: 0; }
-.seasonal-list .top-deals-item { border-top: 1px solid var(--hair); }
-@media (max-width: 900px) { .seasonal-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 600px) { .seasonal-picks { padding: 14px 14px 4px; } .seasonal-list { grid-template-columns: 1fr; } }
+/* Seasonal Picks shelf on the home page (js/seasonal.js + js/deals.js). The cards scroll in .deal-rail. */
+.seasonal-picks { margin: 0 0 16px; padding: 14px 14px 8px; border: 1px solid var(--hair); border-top: 1px solid var(--gold); background: var(--surface); min-width: 0; max-width: 100%; }
+.seasonal-head { display: grid; gap: 2px; justify-items: start; margin: 0 0 10px; }
+.seasonal-title { margin: 2px 0 0; font-family: var(--serif); font-weight: 500; font-size: clamp(1.35rem, 1.05rem + .8vw, 1.85rem); line-height: 1.1; color: var(--ink); }
+.seasonal-sub { margin: 0; color: var(--ink-soft); font-size: .82rem; line-height: 1.35; }
+@media (max-width: 600px) {
+  .seasonal-picks { padding: 12px 12px 8px; margin-bottom: 12px; }
+  .seasonal-title { font-size: 1.35rem; }
+  .seasonal-head { margin-bottom: 8px; }
+}
 
 /* 4. Reduced motion: everything at rest, no sheen, no press scale. */
 @media (prefers-reduced-motion: reduce) {
