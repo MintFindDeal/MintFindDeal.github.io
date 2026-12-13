@@ -211,8 +211,8 @@ a:hover { color: var(--gold-hi); }
 /* ---------- Deals: cards, grid ---------- */
 .deal-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px 20px; }
 .deal-card { position: relative; display: flex; flex-direction: column; min-width: 0; }
-.deal-media { position: relative; aspect-ratio: 3 / 4; background: var(--wash); overflow: hidden; }
-.deal-media img { width: 100%; height: 100%; object-fit: cover; display: block; position: relative; z-index: 1; }
+.deal-media { position: relative; aspect-ratio: 1 / 1; background: #fff; overflow: hidden; }
+.deal-media img { width: 100%; height: 100%; object-fit: contain; display: block; position: relative; z-index: 1; }
 .deal-fallback { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--serif); font-size: 3.2rem; color: var(--muted); }
 .deal-badge { position: absolute; top: 10px; left: 10px; z-index: 2; padding: 4px 8px; background: var(--badge-bg); color: var(--badge-ink); border: 1px solid rgba(244,241,234,.8); font-size: .75rem; font-weight: 500; letter-spacing: .04em; white-space: nowrap; }
 .deal-cond { position: absolute; left: 10px; bottom: 10px; padding: 3px 8px; background: var(--badge-bg); color: var(--badge-ink); font-size: .68rem; letter-spacing: .14em; text-transform: uppercase; }
@@ -254,7 +254,7 @@ a.view-deal:hover { border-color: var(--gold); color: var(--gold); }
 .skeleton { position: relative; overflow: hidden; display: block; background: var(--mf-skel-base); isolation: isolate; }
 .skeleton::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 20%, var(--mf-skel-sheen) 50%, transparent 80%); transform: translate3d(-100%, 0, 0); animation: mf-skel-sweep 1.6s cubic-bezier(.45, 0, .25, 1) infinite; will-change: transform; }
 @keyframes mf-skel-sweep { to { transform: translate3d(100%, 0, 0); } }
-.skeleton-media { aspect-ratio: 3 / 4; border-bottom: 1px solid rgba(196, 165, 116, .10); }
+.skeleton-media { aspect-ratio: 1 / 1; border-bottom: 1px solid rgba(196, 165, 116, .10); }
 .skeleton-copy { display: grid; gap: 8px; padding: 14px 2px 0; }
 .skeleton-line { height: 10px; border-radius: 2px; }
 .skeleton-title { height: 16px; }
@@ -509,8 +509,8 @@ a.view-deal:hover { border-color: var(--gold); color: var(--gold); }
 .deal-detail { padding: 32px 0 80px; }
 .deal-detail-status { padding: 64px 0; text-align: center; color: var(--muted); }
 .deal-detail-grid { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 48px 64px; align-items: start; }
-.deal-detail-media { position: relative; aspect-ratio: 3 / 4; background: var(--wash); overflow: hidden; }
-.deal-detail-media img { width: 100%; height: 100%; object-fit: cover; display: block; position: relative; z-index: 1; }
+.deal-detail-media { position: relative; aspect-ratio: 1 / 1; background: #fff; overflow: hidden; }
+.deal-detail-media img { width: 100%; height: 100%; object-fit: contain; display: block; position: relative; z-index: 1; }
 .deal-detail-copy { padding-top: 8px; }
 .deal-detail-title { font-size: clamp(2rem, 4vw, 3.4rem); margin: 8px 0 16px; line-height: 1.05; }
 .deal-detail-prices { display: flex; align-items: baseline; gap: 12px; margin: 0 0 14px; font-variant-numeric: tabular-nums; flex-wrap: wrap; }
@@ -786,6 +786,9 @@ a.view-deal:hover { border-color: var(--gold); color: var(--gold); }
 .browse-note { margin: 14px 0 0; color: var(--ink-soft); max-width: 68ch; font-size: 0.95rem; line-height: 1.5; }
 .browse-note[hidden] { display: none; }
 .deal-card-travel .deal-media { aspect-ratio: 4 / 3; }
+.deal-card-travel .deal-media img { object-fit: cover; }
+.deal-detail-grid:has(.deal-travel-detail) .deal-detail-media { aspect-ratio: 4 / 3; background: var(--wash); }
+.deal-detail-grid:has(.deal-travel-detail) .deal-detail-media img { object-fit: cover; }
 .deal-stay, .deal-included, .deal-fly { margin: 2px 0 0; color: var(--ink-soft); font-size: 0.85rem; line-height: 1.35; }
 .deal-pp { font-size: 0.85rem; color: var(--muted); font-weight: 400; letter-spacing: 0; }
 .deal-total { color: var(--muted); font-size: 0.85rem; }
