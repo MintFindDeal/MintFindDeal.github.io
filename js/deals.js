@@ -372,13 +372,16 @@
      totals, Amazon rules and the 7-day check work the same everywhere. */
   function realOnly(rows) {
     var live = window.MintFindLive;
-    return rows.map(function (d) { return live ? live.fromRow(d) : d; }).filter(function (d) {
+    var out = rows.map(function (d) { return live ? live.fromRow(d) : d; }).filter(function (d) {
       if (!d || d.source === "seed") return false;
       if (d.affiliate_url && isTestUrl(d.affiliate_url)) return false;
       if (live) return live.isShowable(d);
       if (window.MintFindAffiliate && !window.MintFindAffiliate.isListable(d)) return false;
       return true;
     });
+    if (live && live.dedupeShowable) return live.dedupeShowable(out);
+    var dup = window.MintFindDedupe;
+    return dup && dup.dedupeList ? dup.dedupeList(out).kept : out;
   }
   function buildQuery(s, page, opts) {
     opts = opts || {};

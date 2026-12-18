@@ -1,0 +1,93 @@
+#!/usr/bin/env node
+/* Theme, category circles, deal-page button and gated discount codes.
+     node --test scripts/tests/test-visitor-changes.mjs */
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+
+const require = createRequire(import.meta.url);
+const root = new URL("../../", import.meta.url).pathname;
+const read = (p) => readFileSync(join(root, p), "utf8");
+
+function htmlPages(dir = "", out = []) {
+  for (const name of readdirSync(join(root, dir))) {
+    if (["node_modules", ".git", "docs", "emails", "supabase", "scripts", "assets", "fonts"].includes(name)) continue;
+    const rel = join(dir, name);
+    if (statSync(join(root, rel)).isDirectory()) htmlPages(rel, out);
+    else if (name.endsWith(".html")) out.push(rel);
+  }
+  return out;
+}
+
+const pages = htmlPages();
+const css = read("css/styles.css");
+const main = read("js/main.js");
+const deal = read("js/deal.js");
+const codes = read("js/codes.js");
+const newsletter = read("js/newsletter.js");
+const Codes = require("../../js/codes.js");
+
+test("every page follows the device theme unless a choice is already stored", () => {
+  assert.equal(pages.length, 14);
+  for (const p of pages) {
+    const s = read(p);
+    assert.match(s, /prefers-color-scheme: light/, p);
+    assert.match(s, /localStorage\.getItem\("mintfind\.theme"\)/, p);
+    const stored = s.indexOf("localStorage.getItem(\"mintfind.theme\")");
+    const scheme = s.indexOf("prefers-color-scheme: light");
+    assert.ok(stored < scheme, p + " must read a saved choice before the device setting");
+    assert.match(s, /dedupe\.js\?v=20261218a/, p);
+    const dedupeAt = s.indexOf("/js/dedupe.js");
+    const liveAt = s.indexOf("/js/live-deals.js");
+    assert.ok(dedupeAt > 0 && dedupeAt < liveAt, p);
+  }
+  assert.match(main, /matchMedia\("\(prefers-color-scheme: light\)"\)/);
+  assert.match(main, /addEventListener\("change"/);
+  assert.match(main, /localStorage\.setItem\(THEME_KEY, next\)/);
+});
+
+test("category bar is a compact swipeable row of round tiles with a short label", () => {
+  assert.match(css, /\.cat-thumb \{[^}]*width: 64px;[^}]*height: 64px;[^}]*border-radius: 50%/);
+  assert.match(css, /\.cats \{[^}]*scroll-snap-type: x mandatory;[^}]*scrollbar-width: none/);
+  assert.match(css, /\.cats a\[aria-current="true"\]/);
+  assert.match(css, /\.cats a\[aria-current="true"\] \.cat-thumb \{[^}]*border-color: var\(--gold\)/);
+  for (const p of pages) {
+    const s = read(p);
+    assert.match(s, /<nav class="cats" aria-label="Categories">/, p);
+    assert.match(s, /aria-label="Clothing &amp; Shoes"/, p);
+    assert.match(s, /<span class="cat-label">Clothing<\/span>/, p);
+    assert.match(s, /class="cat-thumb"/, p);
+    assert.equal((s.match(/data-cat="/g) || []).length, 10, p);
+  }
+});
+
+test("Amazon and eBay deal pages use a solid gold primary button above the explanation", () => {
+  const copy = deal.slice(deal.indexOf('class: "deal-detail-copy"'));
+  const ctaAt = copy.indexOf("\n      cta,");
+  const captionAt = copy.indexOf("\n      caption,");
+  assert.ok(ctaAt > 0 && captionAt > ctaAt);
+  assert.match(deal, /view-deal view-deal-primary/);
+  assert.match(css, /a\.view-deal\.view-deal-primary[\s\S]*background: var\(--gold\);[\s\S]*color: var\(--on-gold\)/);
+  assert.match(read("js/share.js"), /share-deal share-deal-quiet/);
+  assert.match(css, /\.share-deal\.share-deal-quiet \{[^}]*background: transparent/);
+});
+
+test("discount codes stay masked until the deals-email sign-up is remembered", () => {
+  assert.equal(Codes.UNLOCK_KEY, "mintfind.codes.unlocked");
+  assert.equal(Codes.selectColumns(false).includes("code"), false);
+  assert.match(Codes.selectColumns(true), /,code$/);
+  assert.match(codes, /Reveal code/);
+  assert.match(codes, /data-codes-unlock/);
+  assert.match(codes, /formMarkup\("home"\)/);
+  assert.match(codes, /code_hidden/);
+  assert.match(newsletter, /data-codes-unlock/);
+  assert.match(newsletter, /mintfind-newsletter/);
+  assert.match(newsletter, /Email me the best deals twice a week, on Mondays and Thursdays\. Unsubscribe any time\./);
+  assert.match(newsletter, /href="\/privacy\/#newsletter"/);
+  assert.doesNotMatch(newsletter, /name="consent"[^>]*\schecked/);
+  assert.match(read("codes/index.html"), /Codes stay hidden until you join the deals email/);
+  assert.doesNotMatch(read("codes/index.html"), /codes-copy-code/);
+  assert.equal(read("assets/codes/codes.json").trim(), "[]");
+});

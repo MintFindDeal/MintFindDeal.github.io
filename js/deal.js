@@ -242,12 +242,12 @@
       h("h1", { class: "deal-detail-title", text: title }),
       (function () { var b = aff && aff.amazonBlurb ? aff.amazonBlurb(d) : d.blurb; return b ? h("p", { class: "deal-blurb", text: b }) : null; })(),
       pricesBlock,
+      cta,
       caption,
       !uc && !tv && checked ? h("p", { class: "deal-detail-caption", text: checked }) : null,
       retailer ? h("p", { class: "deal-detail-meta", text: retailer }) : null,
       d.sizes && d.sizes.length ? h("p", { class: "deal-detail-meta", text: d.sizes.join(" · ") }) : null,
       note,
-      cta,
       window.MintFindShare ? window.MintFindShare.pageButton(d) : null
     ]);
     setShareMeta(d, { title: title, amazon: amazon, sale: sale, retailer: retailer, uc: uc, image: image, badge: badge });

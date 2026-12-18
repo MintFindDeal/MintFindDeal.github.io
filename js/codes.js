@@ -12,6 +12,8 @@
   var cfg = root.MINTFIND_CONFIG || {};
   var doc = root.document;
   var MIN_CODE_PERCENT = 15;
+  var UNLOCK_KEY = "mintfind.codes.unlocked";
+  var PUBLIC_COLUMNS = "id,shop,shop_slug,description,percent_off,min_spend,conditions,url,expires_at,checked_at,source,active";
   var FALLBACK_URL = "/assets/codes/codes.json";
   var TIMEOUT_MS = 8000;
   var SITE_ORIGIN = "https://mintfind.co.uk";
@@ -90,7 +92,9 @@
     if (row.active === false) return false;
     var off = percent(row.percent_off);
     if (off === null || off < MIN_CODE_PERCENT) return false;
-    if (!text(row.shop) || !text(row.code) || !text(row.url)) return false;
+    if (!text(row.shop) || !text(row.url)) return false;
+    /* Locked cards omit the code on purpose. Once it has been fetched, a blank code is not listed. */
+    if (row.code_hidden !== true && !text(row.code)) return false;
     if (!/^https:\/\//i.test(row.url)) return false;
     if (!notExpired(row, now)) return false;
     if (!isFresh(row, now)) return false;
@@ -130,10 +134,19 @@
     return Array.isArray(rows) ? rows : null;
   }
 
-  function fetchLive() {
+  /* The code itself is requested only after the visitor has joined the deals email. */
+  function selectColumns(includeCode) {
+    return includeCode ? PUBLIC_COLUMNS + ",code" : PUBLIC_COLUMNS;
+  }
+
+  function isUnlocked() {
+    try { return !!(root.localStorage && root.localStorage.getItem(UNLOCK_KEY) === "1"); } catch (e) { return false; }
+  }
+
+  function fetchLive(includeCode) {
     if (!configured()) return Promise.reject(new Error("not configured"));
     var headers = { apikey: cfg.SUPABASE_ANON_KEY, Authorization: "Bearer " + cfg.SUPABASE_ANON_KEY, Accept: "application/json" };
-    var q = "select=*&active=is.true&percent_off=gte." + MIN_CODE_PERCENT + "&order=percent_off.desc,shop.asc";
+    var q = "select=" + selectColumns(!!includeCode) + "&active=is.true&percent_off=gte." + MIN_CODE_PERCENT + "&order=percent_off.desc,shop.asc";
     return withTimeout(fetch(cfg.SUPABASE_URL + "/rest/v1/discount_codes?" + q, { headers: headers }))
       .then(function (res) {
         if (!res.ok) throw new Error("The codes service answered " + res.status);
@@ -153,12 +166,21 @@
       });
   }
 
-  function loadRows() {
+  function presentCode(row, includeCode) {
+    var d = fromRow(row);
+    if (!d) return null;
+    if (!includeCode) { d.code = ""; d.code_hidden = true; }
+    return d;
+  }
+
+  function loadRows(includeCode) {
     var preview = previewRows();
     if (preview) {
-      return Promise.resolve(preview.map(fromRow).filter(Boolean));
+      return Promise.resolve(preview.map(function (row) { return presentCode(row, includeCode); }).filter(Boolean));
     }
-    return fetchLive().then(null, function () { return fetchFallback(); });
+    return fetchLive(includeCode).then(null, function () { return fetchFallback(); }).then(function (rows) {
+      return (rows || []).map(function (row) { return presentCode(row, includeCode); }).filter(Boolean);
+    });
   }
 
   function h(tag, attrs, kids) {
@@ -224,18 +246,34 @@
     if (until) bits.push("Expires " + until);
     var checked = dayText(row.checked_at);
     var meta = bits.join(". ");
-    var btn = h("button", {
-      class: "codes-copy",
-      type: "button",
-      "aria-label": "Copy code " + row.code + " and open " + row.shop
-    }, [
-      h("span", { class: "codes-copy-code", text: row.code }),
-      h("span", { class: "codes-copy-feedback", text: "Copy code" })
-    ]);
-    btn.addEventListener("click", function (e) {
-      e.preventDefault();
-      copyAndOpen(row, btn);
-    });
+    var btn;
+    if (!state.unlocked || !row.code) {
+      btn = h("button", {
+        class: "codes-reveal",
+        type: "button",
+        "aria-label": "Reveal code for " + row.shop + ". Joining the deals email shows every code."
+      }, [
+        h("span", { class: "codes-reveal-mask", "aria-hidden": "true", text: "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022" }),
+        h("span", { class: "codes-reveal-label", text: "Reveal code" })
+      ]);
+      btn.addEventListener("click", function (e) {
+        e.preventDefault();
+        openGate();
+      });
+    } else {
+      btn = h("button", {
+        class: "codes-copy",
+        type: "button",
+        "aria-label": "Copy code " + row.code + " and open " + row.shop
+      }, [
+        h("span", { class: "codes-copy-code", text: row.code }),
+        h("span", { class: "codes-copy-feedback", text: "Copy code" })
+      ]);
+      btn.addEventListener("click", function (e) {
+        e.preventDefault();
+        copyAndOpen(row, btn);
+      });
+    }
     var head = h("div", { class: "codes-card-head" }, [
       h("p", { class: "codes-card-shop", text: row.shop }),
       h("span", { class: "codes-card-badge", "aria-label": off + "% off", text: "\u2212" + off + "%" })
@@ -319,11 +357,22 @@
     });
   }
 
+  var api = {
+    MIN_CODE_PERCENT: MIN_CODE_PERCENT,
+    qualifies: qualifies,
+    fromRow: fromRow,
+    selectColumns: selectColumns,
+    UNLOCK_KEY: UNLOCK_KEY
+  };
+  root.MintFindCodes = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+
   /* ---- Page ---- */
+  if (!doc || !doc.getElementById) return;
   var rootEl = doc.getElementById("codes-results");
   if (!rootEl) return;
 
-  var state = { rows: [], shop: "", q: "", shopsMode: "popular", shopQ: "", drawerQ: "" };
+  var state = { rows: [], shop: "", q: "", shopsMode: "popular", shopQ: "", drawerQ: "", unlocked: isUnlocked() };
   try {
     var params = new URLSearchParams(root.location.search);
     state.shop = text(params.get("shop"));
@@ -473,17 +522,87 @@
   bindSearch(shopQ, "shopQ");
   bindSearch(drawerQ, "drawerQ");
 
-  loadRows().then(function (rows) {
-    var now = new Date();
-    state.rows = rows.filter(function (r) { return qualifies(r, now); });
-    var anyExample = state.rows.some(function (r) { return r.example; }) || (!!previewRows() && isLocalHost());
-    if (banner && anyExample) banner.hidden = false;
-    render();
-  }, function () {
-    state.rows = [];
-    render();
+  function rememberUnlock() {
+    state.unlocked = true;
+    try { root.localStorage.setItem(UNLOCK_KEY, "1"); } catch (e) { /* private mode: unlocked for this visit */ }
+  }
+
+  function closeGate() {
+    var gate = doc.getElementById("codes-gate");
+    if (!gate) return;
+    gate.hidden = true;
+    doc.body.classList.remove("codes-gate-lock");
+  }
+
+  function openGate() {
+    if (state.unlocked) return;
+    var gate = doc.getElementById("codes-gate");
+    if (!gate) {
+      gate = h("div", { id: "codes-gate", class: "codes-gate" });
+      var backdrop = h("div", { class: "codes-gate-backdrop" });
+      backdrop.addEventListener("click", closeGate);
+      var panel = h("div", {
+        class: "codes-gate-panel",
+        role: "dialog",
+        "aria-modal": "true",
+        "aria-labelledby": "codes-gate-title"
+      });
+      panel.appendChild(h("h2", { id: "codes-gate-title", text: "Reveal the codes" }));
+      panel.appendChild(h("p", { text: "Join the deals email and we\u2019ll show every code. Already signed up? Enter the same email address. We won\u2019t add you twice." }));
+      var news = root.MintFindNewsletter;
+      var host = h("div", { class: "codes-gate-form" });
+      if (news && news.formMarkup) {
+        /* "home" is one of the three sources the subscribers table accepts. */
+        host.innerHTML = news.formMarkup("home");
+        panel.appendChild(host);
+        var form = host.querySelector("form");
+        if (form) {
+          form.setAttribute("data-codes-unlock", "1");
+          form.setAttribute("aria-describedby", "codes-gate-title");
+          if (news.bind) news.bind(form);
+          /* The form was just opened, so a person can submit as soon as the box is ticked. */
+          form.dataset.readyAt = String(Date.now() - 5000);
+          form.addEventListener("mintfind-newsletter", function (e) {
+            var status = e.detail && e.detail.status;
+            if (status === "created" || status === "repeat") {
+              rememberUnlock();
+              closeGate();
+              refresh(true);
+            }
+          });
+        }
+      } else {
+        panel.appendChild(h("p", { text: "The deals email isn\u2019t available just now. Please try again later." }));
+      }
+      var cancel = h("button", { type: "button", class: "codes-gate-cancel", text: "Not now" });
+      cancel.addEventListener("click", closeGate);
+      panel.appendChild(cancel);
+      gate.appendChild(backdrop);
+      gate.appendChild(panel);
+      doc.body.appendChild(gate);
+    }
+    gate.hidden = false;
+    doc.body.classList.add("codes-gate-lock");
+    var email = gate.querySelector('input[name="email"]');
+    if (email && email.focus) email.focus();
+  }
+
+  doc.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") closeGate();
   });
 
-  var api = { MIN_CODE_PERCENT: MIN_CODE_PERCENT, qualifies: qualifies, fromRow: fromRow };
-  root.MintFindCodes = api;
+  function refresh(includeCode) {
+    return loadRows(includeCode).then(function (rows) {
+      var now = new Date();
+      state.rows = rows.filter(function (r) { return qualifies(r, now); });
+      var anyExample = state.rows.some(function (r) { return r.example; }) || (!!previewRows() && isLocalHost());
+      if (banner && anyExample) banner.hidden = false;
+      render();
+    }, function () {
+      state.rows = [];
+      render();
+    });
+  }
+
+  refresh(state.unlocked);
 })(typeof window !== "undefined" ? window : globalThis);

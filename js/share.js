@@ -112,7 +112,7 @@
   function pageButton(d) {
     var b = doc.createElement("button");
     b.type = "button";
-    b.className = "share-deal";
+    b.className = "share-deal share-deal-quiet";
     b.setAttribute("aria-label", label(d));
     b.appendChild(icon());
     var t = doc.createElement("span");

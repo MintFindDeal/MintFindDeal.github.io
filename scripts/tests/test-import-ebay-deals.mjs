@@ -135,10 +135,10 @@ test("selectDeals de-duplicates, orders by saving and caps each category", () =>
 
 /* ---------- full runs against mocks ---------- */
 
-function world({ failToken = false, failSearch = () => false, evidence = [], items } = {}) {
+function world({ failToken = false, failSearch = () => false, evidence = [], items, existingDeals = [] } = {}) {
   const calls = [];
   const goodItems = items || [listing(), listing({ itemId: "v1|222222222222|0", legacyItemId: "222222222222", title: "Used lamp", condition: "Used", conditionId: "3000" }),
-    listing({ itemId: "v1|333333333333|0", legacyItemId: "333333333333", title: "Oak Dining Table Six Seater", itemWebUrl: "https://www.ebay.co.uk/itm/333333333333", price: { value: "99.00", currency: "GBP" }, marketingPrice: { originalPrice: { value: "150.00", currency: "GBP" }, priceTreatment: "LIST_PRICE" } })];
+    listing({ itemId: "v1|333333333333|0", legacyItemId: "333333333333", title: "Oak Dining Table Six Seater", itemWebUrl: "https://www.ebay.co.uk/itm/333333333333", image: { imageUrl: "https://i.ebayimg.com/images/g/table/s-l1600.jpg" }, price: { value: "99.00", currency: "GBP" }, marketingPrice: { originalPrice: { value: "150.00", currency: "GBP" }, priceTreatment: "LIST_PRICE" } })];
   const fetchImpl = async (url, init = {}) => {
     const u = new URL(url);
     calls.push({ method: init.method || "GET", host: u.host, path: u.pathname, search: u.search, headers: init.headers || {}, body: init.body });
@@ -152,6 +152,7 @@ function world({ failToken = false, failSearch = () => false, evidence = [], ite
     if (u.host === "example.supabase.co") {
       const p = u.pathname + u.search;
       if (init.method === "POST" && u.pathname === "/rest/v1/deals") return json(201, JSON.parse(init.body).map((r, i) => ({ id: `00000000-0000-0000-0000-00000000000${i + 1}`, external_id: r.external_id })));
+      if ((init.method || "GET") === "GET" && u.pathname === "/rest/v1/deals") return json(200, existingDeals);
       if (init.method === "GET" && u.pathname === "/rest/v1/deal_evidence") return json(200, evidence);
       if (init.method === "POST" && u.pathname === "/rest/v1/deal_evidence") return json(201, null);
       if (init.method === "PATCH" && u.pathname === "/rest/v1/deals") return json(200, [{ id: "stale-1" }]);
@@ -343,6 +344,39 @@ test("one seller gets at most 2 deals in one category, but can appear in another
   const out = selectDeals(found, 25);
   assert.deepEqual(out.map((d) => d.row.external_id), ["1", "2", "5", "6"]);
   assert.equal(out.filter((d) => d.row.seller_name === "BigShop" && d.row.category === "home").length, 2);
+});
+
+test("same product from two sellers: the cheaper listing is stored and the dearer published row is hidden", async () => {
+  const photo = "https://i.ebayimg.com/images/g/clippers/s-l1600.jpg";
+  const cheap = listing({
+    itemId: "v1|444444444444|0", legacyItemId: "444444444444", title: "Cordless Men Hair Clippers Beard Trimmer",
+    price: { value: "25.99", currency: "GBP" },
+    marketingPrice: { originalPrice: { value: "86.99", currency: "GBP" }, priceTreatment: "LIST_PRICE" },
+    image: { imageUrl: photo },
+    seller: { username: "topwinet", feedbackPercentage: "99.1", feedbackScore: 400 },
+    itemWebUrl: "https://www.ebay.co.uk/itm/444444444444"
+  });
+  const dear = listing({
+    itemId: "v1|555555555555|0", legacyItemId: "555555555555", title: "Cordless Men Hair Clippers Beard Trimmer",
+    price: { value: "29.99", currency: "GBP" },
+    marketingPrice: { originalPrice: { value: "86.99", currency: "GBP" }, priceTreatment: "LIST_PRICE" },
+    image: { imageUrl: "https://i.ebayimg.com/images/g/clippers/s-l500.jpg" },
+    seller: { username: "fr_elec666", feedbackPercentage: "99.9", feedbackScore: 9000 },
+    epid: "1234567890",
+    itemWebUrl: "https://www.ebay.co.uk/itm/555555555555"
+  });
+  const w = world({
+    items: [cheap, dear],
+    existingDeals: [{ id: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", external_id: "666666666666", title: "Cordless Men Hair Clippers Beard Trimmer Green", image_url: photo, sale_price: 31.5 }]
+  });
+  const r = await runWith(w);
+  assert.equal(r.code, 0);
+  const up = w.calls.find((c) => c.method === "POST" && c.path === "/rest/v1/deals");
+  assert.deepEqual(JSON.parse(up.body).map((x) => x.external_id), ["444444444444"]);
+  const hide = w.calls.find((c) => c.method === "PATCH" && decodeURIComponent(c.search).includes("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"));
+  assert.ok(hide);
+  assert.equal(JSON.parse(hide.body).published, false);
+  assert.match(JSON.parse(hide.body).expired_reason, /cheaper listing/);
 });
 
 test("eBay sign-in trims spaces and line breaks from the keys", async () => {

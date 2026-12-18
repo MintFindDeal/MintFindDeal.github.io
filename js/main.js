@@ -32,9 +32,18 @@
     if (img.complete && img.naturalWidth === 0) img.remove();
   });
 
-  /* ---- Light and dark mode (same two palettes as the app). Dark unless the visitor picks light. ---- */
+  /* ---- Light and dark mode. Follows the device until the visitor uses the toggle. ---- */
   var THEME_KEY = "mintfind.theme";
   var themeButton = document.querySelector(".theme-toggle");
+  function storedTheme() {
+    try {
+      var s = localStorage.getItem(THEME_KEY);
+      return s === "light" || s === "dark" ? s : "";
+    } catch (e) { return ""; }
+  }
+  function systemTheme() {
+    return window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+  }
   function syncThemeButton() {
     if (!themeButton) return;
     var light = root.getAttribute("data-theme") === "light";
@@ -43,14 +52,23 @@
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute("content", light ? "#FAF8F4" : "#0E0E0C");
   }
+  function applyTheme(theme) {
+    root.setAttribute("data-theme", theme === "light" ? "light" : "dark");
+    syncThemeButton();
+  }
+  applyTheme(storedTheme() || systemTheme());
+  var themeQuery = window.matchMedia ? window.matchMedia("(prefers-color-scheme: light)") : null;
+  if (themeQuery && themeQuery.addEventListener) {
+    themeQuery.addEventListener("change", function () {
+      if (!storedTheme()) applyTheme(systemTheme());
+    });
+  }
   if (themeButton) {
     themeButton.addEventListener("click", function () {
       var next = root.getAttribute("data-theme") === "light" ? "dark" : "light";
-      root.setAttribute("data-theme", next);
+      applyTheme(next);
       try { localStorage.setItem(THEME_KEY, next); } catch (e) { /* private mode: keep it for this visit only */ }
-      syncThemeButton();
     });
-    syncThemeButton();
   }
 
   /* ---- Mobile menu: close on Escape or after choosing a link ---- */
@@ -115,4 +133,34 @@
       try { localStorage.setItem(BANNER_KEY, "1"); } catch (e) { /* keep it closed for this visit only */ }
     });
   }
+
+  /* Category circles: a real deal photo when we have one, otherwise the gold line icon stays. */
+  function paintCategoryThumbs() {
+    var live = window.MintFindLive;
+    var links = document.querySelectorAll(".cats a[data-cat]");
+    if (!live || !live.loadAll || !links.length) return;
+    live.loadAll().then(function (rows) {
+      var seen = {};
+      (rows || []).forEach(function (d) {
+        var key = d && (d.category_key || "");
+        if (!key || seen[key] || d.hide_price) return;
+        var src = d.image || d.image_url || "";
+        if (!src) return;
+        seen[key] = src;
+      });
+      links.forEach(function (a) {
+        var src = seen[a.getAttribute("data-cat")];
+        var thumb = a.querySelector(".cat-thumb");
+        if (!src || !thumb || thumb.querySelector("img")) return;
+        var img = document.createElement("img");
+        img.alt = "";
+        img.decoding = "async";
+        img.loading = "lazy";
+        img.src = src;
+        img.addEventListener("error", function () { img.remove(); });
+        thumb.appendChild(img);
+      });
+    }, function () { /* the line icon is enough */ });
+  }
+  paintCategoryThumbs();
 })();

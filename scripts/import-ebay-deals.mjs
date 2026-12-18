@@ -44,10 +44,20 @@
    at least £15, no generic / dropship / keyword-stuffed titles, no "Unbranded" brand, more
    than 75% off only for a named brand at £25 or more, near-duplicate titles collapsed, and at
    most 2 deals from one seller in one category.
+
+   Same product, many sellers (added 18 Dec 2026): before insert, candidates and the eBay
+   rows already published are grouped by normalised title (token-set similarity 0.8),
+   identical image URL, and eBay epid or item group when the listing has one. Only the
+   cheapest stays (seller feedback breaks a tie). The others are skipped, and a published
+   row that loses is hidden.
 */
 import { appendFileSync } from "node:fs";
 import path from "node:path";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+
+const require = createRequire(import.meta.url);
+const dedupe = require("../js/dedupe.js");
 
 export const MARKETPLACE = "EBAY_GB";
 export const MIN_DISCOUNT = 15;          // floor in all nine categories since 12 Dec 2026 (was 30)
@@ -322,54 +332,42 @@ export function evaluateListing(item, search, ctx) {
     screenshot: null,
     notes: `eBay Browse API, ${MARKETPLACE}, item ${id}. Price £${sale.toFixed(2)}; eBay was-price £${was.toFixed(2)} (${String(mp.priceTreatment).toUpperCase()}); ${discount}% off. Seller ${cleanText(seller.username) || "unknown"} (${pct}% positive, ${score} feedback). Condition: New. No RRP used.`
   };
-  return { deal: { row, evidence, discount } };
+  return {
+    deal: {
+      row, evidence, discount,
+      feedbackPercent: pct,
+      feedbackScore: score,
+      epid: epidOf(item),
+      itemGroup: itemGroupOf(item)
+    }
+  };
 }
 
-/* ---------- near-duplicate titles ---------- */
+function epidOf(item) {
+  const e = cleanText(item && item.epid);
+  return e && e !== "0" ? e : "";
+}
 
-export const NEAR_DUPLICATE_SIMILARITY = 0.7;   // Jaccard overlap of title words, 0 to 1
+/* Browse API item summaries expose the catalogue group as itemGroupHref
+   (.../item_group/123) or, less often, a bare itemGroupId. */
+function itemGroupOf(item) {
+  const raw = cleanText(item && (item.itemGroupId || item.itemGroupHref || ""));
+  if (!raw) return "";
+  const fromHref = raw.match(/item_group\/([^/?#]+)/i);
+  if (fromHref) return fromHref[1];
+  return /^[A-Za-z0-9|-]{4,}$/.test(raw) && !/^https?:/i.test(raw) ? raw : "";
+}
+
+/* ---------- near-duplicate titles (shared with the website, js/dedupe.js) ---------- */
+
+export const NEAR_DUPLICATE_SIMILARITY = dedupe.NEAR_DUPLICATE_SIMILARITY;
+export const PRODUCT_SIMILARITY = dedupe.PRODUCT_SIMILARITY;
+export const titleTokens = dedupe.titleTokens;
+export const titleSimilarity = dedupe.titleSimilarity;
+export const isNearDuplicate = dedupe.isNearDuplicate;
+export const planDuplicates = dedupe.planDuplicates;
+export const idsToUnpublish = dedupe.idsToUnpublish;
 export const MAX_PER_SELLER_PER_CATEGORY = 2;
-
-const TITLE_STOP_WORDS = new Set(("a an the and or for with of to in on by from at as is it its this that new uk free " +
-  "delivery postage fast p&p sale offer brand genuine original high quality premium best gift").split(" "));
-const TITLE_COLOURS = new Set(("black white grey gray silver gold golden rose pink red blue navy green beige brown cream " +
-  "purple orange yellow khaki olive teal turquoise burgundy ivory charcoal multicolour multicolored multicoloured").split(" "));
-const TITLE_SIZES = new Set("xs s m l xl xxl xxxl small medium large size sizes pack pcs pc piece pieces set".split(" "));
-
-const GENDER_WORDS = { mens: "men", men: "men", man: "men", mans: "men", womens: "women", women: "women", woman: "women", womans: "women", ladies: "women", ladys: "women", boys: "boys", boy: "boys", girls: "girls", girl: "girls", kids: "kids", kid: "kids", childrens: "kids", children: "kids" };
-
-/* Title words used to compare listings: lowercase, no punctuation, numbers, units (5.4, 100ml,
-   65inch), colours, sizes or filler words. Plurals are folded ("earphones" = "earphone").
-   Gender words are kept and folded (womens/ladies -> women, mens -> men) so a women's coat and
-   a men's coat are not treated as the same product. */
-export function titleTokens(title) {
-  const words = String(title || "").toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .split(" ")
-    .filter(Boolean)
-    .filter((w) => !/\d/.test(w))
-    .filter((w) => !TITLE_STOP_WORDS.has(w) && !TITLE_COLOURS.has(w) && !TITLE_SIZES.has(w))
-    .map((w) => GENDER_WORDS[w] || (w.length > 4 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w));
-  return new Set(words);
-}
-
-export function titleSimilarity(a, b) {
-  if (!a.size || !b.size) return 0;
-  let inter = 0;
-  for (const w of a) if (b.has(w)) inter++;
-  return inter / (a.size + b.size - inter);
-}
-
-/* Two listings are near-duplicates when their title words overlap enough, or when one title's
-   words are all inside the other (at least 3 words), e.g. the same product with extra keywords. */
-export function isNearDuplicate(a, b) {
-  if (!a.size || !b.size) return false;
-  if (titleSimilarity(a, b) >= NEAR_DUPLICATE_SIMILARITY) return true;
-  const [small, big] = a.size <= b.size ? [a, b] : [b, a];
-  if (small.size < 3) return false;
-  for (const w of small) if (!big.has(w)) return false;
-  return true;
-}
 
 /* Several searches can return the same listing. Keep one of each listing, then one of each
    group of near-duplicate titles, then the best savings first; at most
@@ -472,6 +470,37 @@ function makeDb(base, key, fetchImpl) {
 }
 
 const chunk = (arr, n) => Array.from({ length: Math.ceil(arr.length / n) }, (_, i) => arr.slice(i * n, i * n + n));
+
+/* Published eBay rows, so a new listing can be compared with what is already on the site. */
+export async function fetchPublishedEbay(db) {
+  const rows = [];
+  const page = 500;
+  for (let offset = 0; ; offset += page) {
+    const part = await db.api("GET",
+      `deals?source=eq.${SOURCE}&published=is.true&expires_at=is.null&select=id,external_id,title,image_url,sale_price&order=id.asc&limit=${page}&offset=${offset}`);
+    const list = Array.isArray(part) ? part : [];
+    rows.push(...list);
+    if (list.length < page) break;
+    if (offset > 20000) break;
+  }
+  return rows;
+}
+
+/* Hide the dearer copies. published = false is what the site and the app filter on;
+   expires_at matches the way a stale eBay row is taken down. */
+export async function hideDuplicates(db, ids, nowIso, log) {
+  const unique = [...new Set((ids || []).filter(Boolean))];
+  let n = 0;
+  for (const part of chunk(unique, 40)) {
+    const saved = await db.api("PATCH",
+      `deals?id=in.(${part.join(",")})&select=id`,
+      { published: false, expires_at: nowIso, expired_reason: "Same product as a cheaper listing" },
+      "return=representation");
+    n += (saved || []).length;
+  }
+  if (n) log(`Hid ${n} duplicate listing${n === 1 ? "" : "s"}, keeping the cheapest.`);
+  return n;
+}
 
 export async function writeDeals(db, selected, nowIso, staleDays, log) {
   const result = { upserted: 0, evidence: 0, expired: 0 };
@@ -581,13 +610,27 @@ export async function run({ env = process.env, fetchImpl = globalThis.fetch, now
     return { code: 1, summary: "failed (all searches failed)" };
   }
 
-  const selected = selectDeals(found, perCategory);
+  let published = [];
+  let db = null;
+  if (!dry) {
+    db = makeDb(base, key, fetchImpl);
+    try {
+      published = await fetchPublishedEbay(db);
+    } catch (e) {
+      log(`::error::Could not save to Supabase: ${e.message}`);
+      return { code: 1, summary: "failed (could not read published deals)" };
+    }
+  }
+  const productPlan = planDuplicates(found, published);
+  const selected = selectDeals(productPlan.kept, perCategory);
+  const unpublishIds = idsToUnpublish(productPlan, selected.map((d) => d.row.external_id));
   const byCat = {};
   for (const d of selected) byCat[d.row.category] = (byCat[d.row.category] || 0) + 1;
   const lines = [
     `eBay UK import, ${nowIso}${dry ? " (dry run: nothing written)" : ""}`,
     `- Searches: ${searchesOk} ok, ${searchesFailed} failed. Listings read: ${listings}.`,
     `- Passed every rule: ${found.length}. Kept after de-duplicating and the ${perCategory}-per-category cap: ${selected.length}.`,
+    `- Same product (title, photo or eBay catalogue id): ${found.length - productPlan.kept.length} dearer listing${found.length - productPlan.kept.length === 1 ? "" : "s"} set aside. ${published.length} published eBay row${published.length === 1 ? "" : "s"} compared. ${unpublishIds.length} to hide.`,
     `- By category: ${Object.entries(byCat).map(([c, n]) => `${c} ${n}`).join(", ") || "none"}.`,
     `- Skipped: ${Object.entries(skips).sort((a, b) => b[1] - a[1]).map(([r, n]) => `${r} ${n}`).join(", ") || "none"}.`,
     "- Used items are not imported (no automated new-price check yet)."
@@ -598,8 +641,9 @@ export async function run({ env = process.env, fetchImpl = globalThis.fetch, now
   let summary = lines.join("\n");
   if (!dry) {
     try {
-      const w = await writeDeals(makeDb(base, key, fetchImpl), selected, nowIso, staleDays, log);
-      summary += `\n- Saved ${w.upserted}, evidence ${w.evidence}, hidden as stale ${w.expired}.`;
+      const hiddenDupes = await hideDuplicates(db, unpublishIds, nowIso, log);
+      const w = await writeDeals(db, selected, nowIso, staleDays, log);
+      summary += `\n- Saved ${w.upserted}, evidence ${w.evidence}, hidden as duplicates ${hiddenDupes}, hidden as stale ${w.expired}.`;
     } catch (e) {
       log(`::error::Could not save to Supabase: ${e.message}`);
       return { code: 1, summary: summary + "\n- FAILED to save." };

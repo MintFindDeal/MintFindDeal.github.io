@@ -191,6 +191,13 @@
     return a.isListable(d, now);
   }
 
+  /* One card per product. The import hides new duplicates; this covers rows already stored. */
+  function dedupeShowable(rows) {
+    var d = root.MintFindDedupe;
+    if (!d || !d.dedupeList) return rows;
+    return d.dedupeList(rows).kept;
+  }
+
   function withTimeout(promise) {
     return new Promise(function (resolve, reject) {
       var t = setTimeout(function () { reject(new Error("timeout")); }, TIMEOUT_MS);
@@ -248,7 +255,7 @@
     }
     return fetchRows(liveQuery(["order=discount_percent.desc.nullslast,checked_at.desc,id.desc", "limit=60"]))
       .then(function (rows) {
-        var ok = rows.filter(function (d) { return isShowable(d); });
+        var ok = dedupeShowable(rows.filter(function (d) { return isShowable(d); }));
         if (!ok.length) return fallback("live list empty");
         return { rows: ok.slice(0, limit), from: "live" };
       }, function (err) { return fallback(String(err && err.message || err)); });
@@ -265,7 +272,7 @@
     }
     allCache = fetchRows(liveQuery(["order=discount_percent.desc.nullslast,checked_at.desc,id.desc", "limit=" + limit]))
       .then(function (rows) {
-        var ok = rows.filter(function (d) { return isShowable(d); });
+        var ok = dedupeShowable(rows.filter(function (d) { return isShowable(d); }));
         return ok.length ? ok : fallback();
       }, fallback)
       .catch(function () { return []; });
@@ -465,6 +472,7 @@
     fromRow: fromRow,
     isFresh: isFresh,
     isShowable: isShowable,
+    dedupeShowable: dedupeShowable,
     savingPercent: savingPercent,
     rankBySaving: rankBySaving,
     topDeals: topDeals,

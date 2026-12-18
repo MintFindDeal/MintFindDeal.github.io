@@ -187,9 +187,10 @@
         return;
       }
 
+      var codesUnlock = form.getAttribute("data-codes-unlock") === "1";
       var last = 0;
       try { last = Number(sessionStorage.getItem("mintfind.newsletter.last") || 0); } catch (e) { last = 0; }
-      if (last && Date.now() - last < COOLDOWN_MS) {
+      if (!codesUnlock && last && Date.now() - last < COOLDOWN_MS) {
         setStatus(form, RATE, "error");
         return;
       }
@@ -227,6 +228,16 @@
            whether the address is pending, confirmed or unsubscribed. */
         if (res.ok || res.status === 409) {
           try { sessionStorage.setItem("mintfind.newsletter.last", String(Date.now())); } catch (e) { /* private mode */ }
+          /* Discount codes: a new sign-up or an address already on the list unlocks the codes.
+             The thank-you and the "already signed up" note stay on the other forms. */
+          if (form.getAttribute("data-codes-unlock") === "1") {
+            notifySubscribed(form, res.status === 409 ? "repeat" : "created");
+            if (button) {
+              button.disabled = false;
+              button.removeAttribute("aria-busy");
+            }
+            return;
+          }
           if (res.status === 409) showRepeat(form, card, button);
           else showSuccess(form, card, button);
           return;
@@ -244,6 +255,12 @@
         }
       });
     });
+  }
+
+  function notifySubscribed(form, status) {
+    try {
+      form.dispatchEvent(new CustomEvent("mintfind-newsletter", { bubbles: true, detail: { status: status } }));
+    } catch (e) { /* ignore */ }
   }
 
   function showSuccess(form, card, button) {
@@ -433,6 +450,7 @@
   window.MintFindNewsletter = {
     bind: bind,
     placeInfeed: placeInfeed,
+    formMarkup: formMarkup,
     consentText: CONSENT_TEXT,
     repeatText: REPEAT_TITLE + " " + REPEAT_BODY
   };
