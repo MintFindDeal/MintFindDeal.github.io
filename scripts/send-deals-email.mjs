@@ -11,7 +11,9 @@
 
    Switched off unless MINTFIND_DIGEST_ENABLED=true, and needs:
      BREVO_API_KEY, SUPABASE_URL, SUPABASE_SECRET_KEY
-   Optional: EBAY_CAMPAIGN_ID, BREVO_LIST_ID (default 3),
+   Optional: EBAY_CAMPAIGN_ID, EBAY_EMAIL_DIRECT_LINKS (default false: eBay
+     links in the email open the MintFind deal page; true uses the eBay
+     affiliate URL once eBay has approved email), BREVO_LIST_ID (default 3),
      DIGEST_RUN_CAP (default 200), DIGEST_DAILY_LIMIT (default 300),
      DIGEST_MAX_DEALS (default 12), DIGEST_ONLY_DAYS (for example "Monday,Thursday").
 
@@ -159,7 +161,7 @@ export async function run(opts) {
   } catch (e) {
     return fail("Could not read deals. " + e.message);
   }
-  const { deals, dropped } = eligibleDeals(dealRows, now, { ebayCampaignId: env.EBAY_CAMPAIGN_ID });
+  const { deals, dropped } = eligibleDeals(dealRows, now, { ebayCampaignId: env.EBAY_CAMPAIGN_ID, ebayEmailDirectLinks: env.EBAY_EMAIL_DIRECT_LINKS });
   const droppedText = Object.entries(dropped).filter(([, n]) => n).map(([k, n]) => k + " " + n).join(", ");
   log("Deals: " + deals.length + " can go in the email (" + deals.filter((d) => d.amazon).length + " Amazon, " + deals.filter((d) => !d.amazon).length + " other)" + (droppedText ? "; left out: " + droppedText : "") + ".");
 

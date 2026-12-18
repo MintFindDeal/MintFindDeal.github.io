@@ -6,6 +6,7 @@ export const SB = "http://sb.local";
 
 const DAY = 86400000;
 export const daysAgo = (n) => new Date(NOW.getTime() - n * DAY).toISOString();
+export const hoursAgo = (n) => new Date(NOW.getTime() - n * 3600000).toISOString();
 
 export function dealRow(over = {}) {
   return {
@@ -24,8 +25,8 @@ export const amazonRow = (asin, over = {}) => dealRow({
   original_price: null, sale_price: null, discount_percent: null, image_url: null, ...over
 });
 export const ebayRow = (over = {}) => dealRow({
-  title: "eBay kettle", retailer: "eBay", slug: "ebay-kettle", category: "electricals",
-  affiliate_url: "https://www.ebay.co.uk/itm/1234567890", affiliate: true, ...over
+  title: "eBay kettle", retailer: "eBay", slug: "ebay-kettle", category: "electricals", source: "ebay",
+  affiliate_url: "https://www.ebay.co.uk/itm/1234567890", affiliate: true, checked_at: hoursAgo(2), ...over
 });
 
 export function subRow(n, over = {}) {

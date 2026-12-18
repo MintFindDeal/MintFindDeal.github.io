@@ -501,6 +501,11 @@
     ];
   }
 
+  function ebayCheckedLine(d) {
+    var live = window.MintFindLive;
+    var text = live && live.ebayCheckedLabel ? live.ebayCheckedLabel(d) : "";
+    return text ? h("p", { class: "deal-checked", text: text }) : null;
+  }
   function outbound(attrs, kids, affiliate) {
     attrs = attrs || {};
     attrs.rel = affiliate === false ? "noopener noreferrer" : "sponsored nofollow noopener noreferrer";
@@ -586,7 +591,8 @@
     var detailsKids = [prices].concat(tv ? travel.travelFactsEls(h, tv) : []).concat([
       uc ? usedRefEl(deal, uc) : null,
       tv ? travel.usualRefEl(h, tv) : null,
-      metaBits.length ? h("p", { class: "deal-meta", text: metaBits.join("  ·  ") }) : null
+      metaBits.length ? h("p", { class: "deal-meta", text: metaBits.join("  ·  ") }) : null,
+      ebayCheckedLine(deal)
     ]);
     var details = h("div", { class: (uc || tv) ? "deal-copy deal-copy-under" : "deal-copy" }, detailsKids);
     var amazonCopy = amazon ? [brandLabel(deal) ? h("span", { class: "deal-brand", text: brandLabel(deal) }) : null, h("h3", { class: "deal-title" }, [deal.title])].concat(amazonBits) : null;
@@ -596,7 +602,8 @@
           deal.brand ? h("span", { class: "deal-brand", text: deal.brand }) : null,
           h("h3", { class: "deal-title" }, [deal.title]),
           prices,
-          metaBits.length ? h("p", { class: "deal-meta", text: metaBits.join("  ·  ") }) : null
+          metaBits.length ? h("p", { class: "deal-meta", text: metaBits.join("  ·  ") }) : null,
+          ebayCheckedLine(deal)
         ])]);
 
     var shareBtn = window.MintFindShare ? window.MintFindShare.iconButton(deal, true) : null;
@@ -723,7 +730,8 @@
     var detailsKids = [priceEl].concat(tv ? travel.travelFactsEls(h, tv) : []).concat([
       uc ? usedRefEl(d, uc) : null,
       tv ? travel.usualRefEl(h, tv) : null,
-      !tv && retailer ? h("p", { class: "deal-meta", text: retailer }) : null
+      !tv && retailer ? h("p", { class: "deal-meta", text: retailer }) : null,
+      ebayCheckedLine(d)
     ]);
     var details = h("div", { class: (uc || tv) ? "deal-copy deal-copy-under" : "deal-copy" }, detailsKids);
     var amazonCopy = amazon ? [brandLabel(d) ? h("span", { class: "deal-brand", text: brandLabel(d) }) : null, h("h3", { class: "deal-title" }, [title])].concat(amazonBits) : null;
@@ -731,7 +739,8 @@
       d.brand ? h("span", { class: "deal-brand", text: d.brand }) : null,
       h("h3", { class: "deal-title" }, [title]),
       priceEl,
-      retailer ? h("p", { class: "deal-meta", text: retailer }) : null
+      retailer ? h("p", { class: "deal-meta", text: retailer }) : null,
+      ebayCheckedLine(d)
     ])];
 
     var shareBtn = window.MintFindShare ? window.MintFindShare.iconButton(d, false) : null;
@@ -790,6 +799,8 @@
           thumb = h("span", { class: "top-deals-thumb" + (img ? "" : " is-empty") }, [img]);
           if (now) metaKids.push(h("span", { class: "top-deals-price", text: now }));
           if (pct != null) metaKids.push(h("span", { class: "top-deals-save", text: "−" + Math.round(pct) + "%" }));
+          var checked = window.MintFindLive && window.MintFindLive.ebayCheckedLabel ? window.MintFindLive.ebayCheckedLabel(d) : "";
+          if (checked) metaKids.push(h("span", { class: "top-deals-checked", text: checked }));
         }
         return h("li", { class: "top-deals-item" + (amazon ? " top-deals-item-amazon" : "") }, [
           h("a", { class: "top-deals-hit", href: href }, [

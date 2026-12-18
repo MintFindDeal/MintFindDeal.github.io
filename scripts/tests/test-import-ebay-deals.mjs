@@ -8,7 +8,8 @@ import { createRequire } from "node:module";
 import {
   MIN_DISCOUNT,
   run, evaluateListing, selectDeals, trackedUrl, plainItemUrl, legacyId, genderOf, postageOf,
-  titleTokens, isNearDuplicate, isKeywordStuffed, SEARCHES, CATEGORIES, EPN, MIN_SALE_PRICE
+  titleTokens, isNearDuplicate, isKeywordStuffed, SEARCHES, CATEGORIES, EPN, MIN_SALE_PRICE,
+  assessRefresh, itemRestId
 } from "../import-ebay-deals.mjs";
 
 const require = createRequire(import.meta.url);
@@ -144,6 +145,29 @@ function world({ failToken = false, failSearch = () => false, evidence = [], ite
     calls.push({ method: init.method || "GET", host: u.host, path: u.pathname, search: u.search, headers: init.headers || {}, body: init.body });
     const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
     if (u.host === "api.ebay.com" && u.pathname === "/identity/v1/oauth2/token") return failToken ? json(401, { error: "invalid_client" }) : json(200, { access_token: "fake-token-abc", expires_in: 7200 });
+    if (u.host === "api.ebay.com" && u.pathname === "/buy/browse/v1/item") {
+      const asked = decodeURIComponent(u.searchParams.get("item_ids") || "").split(",").filter(Boolean);
+      const items = [];
+      for (const id of asked) {
+        const legacy = (id.match(/v1\|(\d+)\|/) || [])[1];
+        const row = existingDeals.find((r) => String(r.external_id) === legacy);
+        if (!row || row.missing) continue;
+        const sale = Number(row.sale_price);
+        const was = row.original_price != null ? Number(row.original_price) : Math.round(sale * 2 * 100) / 100;
+        items.push({
+          itemId: id,
+          legacyItemId: legacy,
+          title: row.title,
+          price: { value: String(sale), currency: "GBP" },
+          marketingPrice: { originalPrice: { value: String(was), currency: "GBP" }, priceTreatment: row.priceTreatment || "LIST_PRICE" },
+          estimatedAvailabilities: [{ estimatedAvailabilityStatus: row.stock || "IN_STOCK", estimatedAvailableQuantity: row.quantity == null ? 4 : row.quantity }],
+          itemEndDate: row.endedAt || null,
+          image: { imageUrl: row.image_url },
+          itemWebUrl: "https://www.ebay.co.uk/itm/" + legacy
+        });
+      }
+      return json(200, { items });
+    }
     if (u.host === "api.ebay.com" && u.pathname === "/buy/browse/v1/item_summary/search") {
       const q = u.searchParams.get("q");
       if (failSearch(q)) return json(400, { errors: [{ message: "bad category" }] });
@@ -373,10 +397,43 @@ test("same product from two sellers: the cheaper listing is stored and the deare
   assert.equal(r.code, 0);
   const up = w.calls.find((c) => c.method === "POST" && c.path === "/rest/v1/deals");
   assert.deepEqual(JSON.parse(up.body).map((x) => x.external_id), ["444444444444"]);
-  const hide = w.calls.find((c) => c.method === "PATCH" && decodeURIComponent(c.search).includes("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"));
+  const hides = w.calls.filter((c) => c.method === "PATCH" && decodeURIComponent(c.search).includes("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"));
+  const hide = hides.map((c) => JSON.parse(c.body)).find((body) => /cheaper listing/.test(body.expired_reason || ""));
   assert.ok(hide);
-  assert.equal(JSON.parse(hide.body).published, false);
-  assert.match(JSON.parse(hide.body).expired_reason, /cheaper listing/);
+  assert.equal(hide.published, false);
+});
+
+test("a published eBay listing is refreshed, and one that ended, sold out or fell under 15% is hidden", async () => {
+  assert.equal(itemRestId("123456789012"), "v1|123456789012|0");
+  const live = listing({ itemEndDate: "2027-01-01T00:00:00.000Z", estimatedAvailabilities: [{ estimatedAvailabilityStatus: "IN_STOCK", estimatedAvailableQuantity: 3 }] });
+  const kept = assessRefresh(live, NOW);
+  assert.equal(kept.action, "update");
+  assert.equal(kept.patch.sale_price, 140);
+  assert.equal(kept.patch.original_price, 250);
+  assert.equal(kept.patch.checked_at, NOW.toISOString());
+  assert.equal(assessRefresh({ ...live, itemEndDate: "2020-01-01T00:00:00.000Z" }, NOW).reason, "Listing ended on eBay");
+  assert.equal(assessRefresh({ ...live, estimatedAvailabilities: [{ estimatedAvailabilityStatus: "OUT_OF_STOCK", estimatedAvailableQuantity: 0 }] }, NOW).reason, "Out of stock on eBay");
+  assert.match(assessRefresh({ ...live, price: { value: "240.00", currency: "GBP" } }, NOW).reason, /15%/);
+
+  const w = world({
+    items: [],
+    existingDeals: [
+      { id: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", external_id: "123456789012", title: "Brand 2 Seater Fabric Sofa Grey", image_url: "https://i.ebayimg.com/images/g/abc/s-l1600.jpg", sale_price: 140, original_price: 250 },
+      { id: "cccccccc-cccc-cccc-cccc-cccccccccccc", external_id: "999999999999", title: "Ended lamp", image_url: "https://i.ebayimg.com/images/g/lamp/s-l1600.jpg", sale_price: 20, original_price: 40, endedAt: "2020-01-01T00:00:00.000Z" }
+    ]
+  });
+  const r = await runWith(w);
+  assert.equal(r.code, 0);
+  const itemCall = w.calls.find((c) => c.path === "/buy/browse/v1/item");
+  assert.ok(itemCall);
+  assert.match(decodeURIComponent(itemCall.search), /v1\|123456789012\|0/);
+  const patches = w.calls.filter((c) => c.method === "PATCH").map((c) => ({ q: decodeURIComponent(c.search), body: JSON.parse(c.body) }));
+  const sofa = patches.find((p) => p.q.includes("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb") && p.body.checked_at);
+  const lamp = patches.find((p) => p.q.includes("cccccccc-cccc-cccc-cccc-cccccccccccc"));
+  assert.equal(sofa.body.sale_price, 140);
+  assert.equal(sofa.body.published, true);
+  assert.equal(lamp.body.published, false);
+  assert.match(lamp.body.expired_reason, /ended/i);
 });
 
 test("eBay sign-in trims spaces and line breaks from the keys", async () => {

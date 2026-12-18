@@ -115,20 +115,34 @@ await test("non-Amazon deals show the real price, the honest earlier-price label
   assert.ok(html.includes("Price checked 13 Dec 2026, may have changed."));
 });
 
-await test("eBay links carry campaign ID 5339274263 by default and the EBAY_CAMPAIGN_ID secret when it is a valid number", async () => {
+await test("eBay links in the email open the MintFind deal page unless EBAY_EMAIL_DIRECT_LINKS is on", async () => {
   const w = makeWorld({ deals: [ebayRow()], subs: [subRow(1)] });
   await go(w);
-  assert.ok(allHtml(w).includes("campid=5339274263"), "default campaign");
-  assert.ok(!allHtml(w).includes("5339263666"));
+  const html = allHtml(w).replace(/&amp;/g, "&");
+  const text = w.sent.map((s) => s.textContent).join("\n");
+  assert.equal(html.includes("ebay.co.uk"), false);
+  assert.equal(text.includes("ebay.co.uk"), false);
+  assert.ok(html.includes("https://mintfind.co.uk/deal/?s=ebay-kettle"));
+  assert.ok(html.includes("View deal on MintFind"));
+  assert.ok(text.includes("View deal on MintFind: https://mintfind.co.uk/deal/?s=ebay-kettle"));
+  const hrefs = [...html.matchAll(/href="(https:\/\/mintfind\.co\.uk\/deal\/\?s=ebay-kettle[^"]*)"/g)].map((m) => m[1]);
+  assert.ok(hrefs.length >= 3, "picture, title and button: " + hrefs.length);
+  assert.equal(html.includes("ebay.co.uk"), false);
+
+  const directEnv = { EBAY_EMAIL_DIRECT_LINKS: "true" };
+  const wDirect = makeWorld({ deals: [ebayRow()], subs: [subRow(1)] });
+  await go(wDirect, { env: directEnv });
+  const direct = allHtml(wDirect).replace(/&amp;/g, "&");
+  assert.ok(/href="https:\/\/www\.ebay\.co\.uk\/itm\/1234567890\?[^"]*campid=5339274263/.test(direct), "direct links use the default campaign");
+  assert.ok(!direct.includes("View deal on MintFind"));
+  assert.ok(/View deal<\/a>/.test(direct) && />Ad<\/span>/.test(direct));
   const w2 = makeWorld({ deals: [ebayRow()], subs: [subRow(1)] });
-  await go(w2, { env: { EBAY_CAMPAIGN_ID: "5339274263" } });
+  await go(w2, { env: { ...directEnv, EBAY_CAMPAIGN_ID: "5339274263" } });
   assert.ok(allHtml(w2).includes("campid=5339274263"));
   const w3 = makeWorld({ deals: [ebayRow()], subs: [subRow(1)] });
-  await go(w3, { env: { EBAY_CAMPAIGN_ID: "not-a-number" } });
-  assert.ok(allHtml(w3).includes("campid=5339274263"), "a bad secret falls back to the site's ID");
-  const html = allHtml(w);
-  assert.ok(/href="https:\/\/www\.ebay\.co\.uk\/itm\/1234567890\?[^"]*campid=5339274263/.test(html.replace(/&amp;/g, "&")));
-  assert.ok(/View deal<\/a>/.test(html) && />Ad<\/span>/.test(html));
+  await go(w3, { env: { ...directEnv, EBAY_CAMPAIGN_ID: "not-a-number" } });
+  assert.ok(allHtml(w3).replace(/&amp;/g, "&").includes("campid=5339274263"), "a bad secret falls back to the site's ID");
+  assert.ok(!allHtml(wDirect).includes("5339263666"));
 });
 
 await test("used eBay deals show the saving versus new, postage and Buyer Protection fee, like the website", async () => {

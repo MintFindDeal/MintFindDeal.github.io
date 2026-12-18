@@ -245,6 +245,11 @@
       cta,
       caption,
       !uc && !tv && checked ? h("p", { class: "deal-detail-caption", text: checked }) : null,
+      (function () {
+        var live = window.MintFindLive;
+        var text = live && live.ebayCheckedLabel ? live.ebayCheckedLabel(d) : "";
+        return text ? h("p", { class: "deal-checked", text: text }) : null;
+      })(),
       retailer ? h("p", { class: "deal-detail-meta", text: retailer }) : null,
       d.sizes && d.sizes.length ? h("p", { class: "deal-detail-meta", text: d.sizes.join(" · ") }) : null,
       note,

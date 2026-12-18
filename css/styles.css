@@ -236,6 +236,9 @@ a:hover { color: var(--gold-hi); }
 .deal-now { font-weight: 500; font-size: 1rem; }
 .deal-was { color: var(--strike); text-decoration: line-through; font-size: .9rem; }
 .deal-meta { margin: 2px 0 0; color: var(--muted); font-size: .85rem; min-width: 0; overflow-wrap: anywhere; }
+.deal-checked, .top-deals-checked { color: var(--muted); font-size: 0.78rem; line-height: 1.35; font-weight: 400; letter-spacing: 0; text-transform: none; }
+.deal-checked { margin: 4px 0 0; }
+.top-deals-checked { display: block; margin-top: 2px; }
 /* Long unbroken eBay seller names (e.g. bikeaholicsdirectquattrosportsltd) must wrap inside their card, not push the page wider than the phone. */
 .deal-detail-meta, .top-deals-meta, .top-deals-meta > * { min-width: 0; overflow-wrap: anywhere; }
 .deal-cta { margin-top: 12px; display: flex; align-items: center; gap: 10px; }

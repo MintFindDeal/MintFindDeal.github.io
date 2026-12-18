@@ -115,6 +115,8 @@
     d.percent_off = num(row.discount_percent);
     d.postage = num(row.postage);
     d.seller = row.seller_name || "";
+    /* Keep the precise check time. eBay listings may only be shown for 7 hours. */
+    d.checked_iso = row.checked_at || row.updated_at || "";
     /* Rows from before the live-deals migration have no checked_at; they were checked when last updated. */
     d.checked_at = londonDay(row.checked_at || row.updated_at);
     /* The plain retailer link is stored in affiliate_url, so "is this an affiliate link?"
@@ -183,11 +185,47 @@
     if (!a) return false;
     return a.isFreshCheck(checkedDate(d), now);
   }
+  /* eBay's licence: what we show must be no more than 6 hours older than eBay's data.
+     Seven hours is the safety net on top of the 6-hour import. A date with no time
+     cannot prove that, so it is hidden. */
+  var EBAY_MAX_AGE_MS = 7 * 60 * 60 * 1000;
+  function isEbayRow(d) {
+    if (!d) return false;
+    if (d.source === "ebay") return true;
+    var a = aff();
+    return !!(a && a.isEbayDeal && a.isEbayDeal(d));
+  }
+  function ebayCheckedAt(d) {
+    var raw = d && d.checked_iso ? String(d.checked_iso) : (d && d.checked_at ? String(d.checked_at) : "");
+    if (!raw || !/[T ]\d{2}:\d{2}/.test(raw)) return NaN;
+    var t = Date.parse(raw);
+    return isFinite(t) ? t : NaN;
+  }
+  function ebayCheckedFresh(d, now) {
+    if (!isEbayRow(d)) return true;
+    var t = ebayCheckedAt(d);
+    if (!isFinite(t)) return false;
+    var at = now instanceof Date ? now.getTime() : Date.now();
+    var age = at - t;
+    return age <= EBAY_MAX_AGE_MS && age >= -5 * 60 * 1000;
+  }
+  function ebayCheckedLabel(d, now) {
+    if (!isEbayRow(d)) return "";
+    var t = ebayCheckedAt(d);
+    if (!isFinite(t)) return "";
+    var at = now instanceof Date ? now.getTime() : Date.now();
+    var hours = Math.floor(Math.max(0, at - t) / 3600000);
+    if (hours < 1) return "Price checked less than an hour ago";
+    if (hours === 1) return "Price checked 1 hour ago";
+    return "Price checked " + hours + " hours ago";
+  }
+
   function isShowable(d, now) {
     var a = aff();
     if (!d || !a) return false;
     if (d.source === "seed") return false;
     if (!isFresh(d, now)) return false;
+    if (!ebayCheckedFresh(d, now)) return false;
     return a.isListable(d, now);
   }
 
@@ -472,6 +510,9 @@
     fromRow: fromRow,
     isFresh: isFresh,
     isShowable: isShowable,
+    ebayCheckedFresh: ebayCheckedFresh,
+    ebayCheckedLabel: ebayCheckedLabel,
+    EBAY_MAX_AGE_MS: EBAY_MAX_AGE_MS,
     dedupeShowable: dedupeShowable,
     savingPercent: savingPercent,
     rankBySaving: rankBySaving,

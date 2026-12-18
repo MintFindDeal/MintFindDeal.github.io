@@ -90,7 +90,13 @@ test("Amazon budget compliance: never priced or guessed under a cap, counted as 
 
 /* Live Supabase rows carry the shop label in category and the key in category_key (js/live-deals.js fromRow). */
 function live2(id, title, label, key, sale, pct, extra = {}) {
-  return priced(id, title, key, sale, pct, Object.assign({ category: label, category_key: key }, extra));
+  const row = priced(id, title, key, sale, pct, Object.assign({ category: label, category_key: key }, extra));
+  /* eBay cards are hidden once the check is more than 7 hours old. These fixtures are current listings. */
+  if (/^ebay$/i.test(row.retailer) && !extra.checked_at) {
+    row.checked_at = new Date(NOW.getTime() - 2 * 3600000).toISOString();
+    row.updated_at = row.checked_at;
+  }
+  return row;
 }
 const LIVE = [
   live2("l1", "Calvin Klein Eternity Eau de Parfum 100ml", "Beauty & Hair", "beauty", 24.97, 40, { retailer: "eBay" }),

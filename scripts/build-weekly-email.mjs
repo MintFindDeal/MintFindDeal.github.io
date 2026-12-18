@@ -19,6 +19,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { ebayEmailDirectLinks } from "./deals-digest.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SITE = "https://mintfind.co.uk";
@@ -159,6 +160,33 @@ function dealPage(deal) {
   return SITE + "/deals/";
 }
 
+function isEbayItem(deal) {
+  const retailer = String(deal && deal.retailer || "").trim();
+  if (/^ebay$/i.test(retailer)) return true;
+  const raw = String(deal && (deal.url || deal.affiliate_url) || "");
+  try {
+    const host = new URL(raw).hostname.replace(/^www\./, "").toLowerCase();
+    return host === "ebay.co.uk" || host.endsWith(".ebay.co.uk");
+  } catch (e) {
+    return false;
+  }
+}
+
+/* Same flag as the sent digest. Off by default: eBay picture, title and any
+   button open the MintFind deal page. True uses the eBay address again. */
+function cardHref(deal, campaign, key) {
+  if (isEbayItem(deal) && ebayEmailDirectLinks(process.env.EBAY_EMAIL_DIRECT_LINKS)) {
+    const raw = String(deal.url || deal.affiliate_url || "");
+    if (/^https:\/\/([a-z0-9-]+\.)*ebay\.co\.uk\//i.test(raw)) return raw;
+  }
+  return withUtm(dealPage(deal), campaign, key);
+}
+
+function ebayButtonLabel(deal) {
+  if (!isEbayItem(deal)) return "";
+  return ebayEmailDirectLinks(process.env.EBAY_EMAIL_DIRECT_LINKS) ? "View deal" : "View deal on MintFind";
+}
+
 function checkedLabel(deal, date, amazon) {
   const day = date ? formatDay(date) : null;
   if (amazon) return day ? "We checked the 15% rule on " + day + "." : "The live price is on Amazon.";
@@ -202,6 +230,7 @@ function cardHtml(deal, href) {
                     </p>
                     ${priceBlock}
                     <p class="muted" style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;color:#A39C90;">${check}</p>
+                    ${ebayButtonLabel(deal) ? `<p style="margin:14px 0 0;"><a href="${href}" style="font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#C4A574;text-decoration:none;">${escapeHtml(ebayButtonLabel(deal))}</a></p>` : ""}
                   </td>
                 </tr>
               </table>`;
@@ -260,7 +289,7 @@ function groupedDealsHtml(deals) {
                   </td>
                 </tr>
               </table>`;
-    const cards = rows.map((deal) => cardHtml(deal, withUtm(dealPage(deal), campaign, key))).join("\n              ");
+    const cards = rows.map((deal) => cardHtml(deal, cardHref(deal, campaign, key))).join("\n              ");
     sections.push(heading + "\n              " + cards);
   });
   if (other.length) {
@@ -271,7 +300,7 @@ function groupedDealsHtml(deals) {
                   </td>
                 </tr>
               </table>`;
-    const cards = other.map((deal) => cardHtml(deal, withUtm(dealPage(deal), campaign, "other"))).join("\n              ");
+    const cards = other.map((deal) => cardHtml(deal, cardHref(deal, campaign, "other"))).join("\n              ");
     sections.push(heading + "\n              " + cards);
   }
   return sections.join("\n              ");

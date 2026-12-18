@@ -14,8 +14,11 @@
      "See today's price on Amazon" button, labelled Ad, links to the
      Amazon page with the MintFind tag.
    - Other deals: the stored price, the earlier price with its honest label
-     (Was, RRP or Previously) and the saving. eBay links carry the UK
-     campaign ID.
+     (Was, RRP or Previously) and the saving.
+   - eBay: until eBay has approved affiliate links in email, every eBay link
+     in the email (picture, title and button) goes to the MintFind deal page.
+     Set EBAY_EMAIL_DIRECT_LINKS=true to use the eBay affiliate URL again.
+     eBay listings also have to have been checked within the last 7 hours.
    - Hotel, flight and holiday packages (travel_type) are left out of the
      email; they use a different comparison and are on the website.
 */
@@ -122,6 +125,13 @@ export function ebayCampaignId(override) {
   return /^\d{6,}$/.test(raw) ? raw : siteRules().aff.EBAY_CAMPID;
 }
 
+/* False unless explicitly switched on. eBay has not approved affiliate links
+   in email, so the default keeps every eBay link on the MintFind deal page. */
+export function ebayEmailDirectLinks(value) {
+  const raw = String(value == null ? "" : value).trim().toLowerCase();
+  return raw === "true" || raw === "1" || raw === "yes";
+}
+
 export function amazonUrl(asinOrUrl) {
   const { aff } = siteRules();
   const asin = aff.extractAsin(asinOrUrl);
@@ -183,7 +193,9 @@ export function eligibleDeals(rows, now, opts) {
     const uc = !amazon && d.condition === "used" ? aff.usedCompare(d, now) : null;
     const pct = amazon ? null : uc ? uc.pct : live.savingPercent(d);
     if (!amazon && !(pct != null && pct >= 15)) { dropped.under_floor++; continue; } // 15% floor in all nine categories (was 30%)
-    const href = outboundUrl(d, opts);
+    const ebay = !!aff.isEbayDeal(d);
+    const directEbay = ebay && ebayEmailDirectLinks(opts && opts.ebayEmailDirectLinks);
+    const href = directEbay || !ebay ? outboundUrl(d, opts) : dealPageUrl(d);
     if (!href) { dropped.no_link++; continue; }
     let image = "";
     if (!amazon) {
@@ -199,7 +211,10 @@ export function eligibleDeals(rows, now, opts) {
       retailer: aff.displayRetailer(d) || "",
       category,
       amazon,
-      affiliate: !!aff.isAffiliateDeal(d),
+      ebay,
+      directEbay,
+      mintfindLink: ebay && !directEbay,
+      affiliate: ebay && !directEbay ? false : !!aff.isAffiliateDeal(d),
       condition: d.condition || "",
       conditionLabel: aff.conditionLabel(d) || "",
       href,
@@ -301,14 +316,14 @@ function cardOpen() {
 }
 
 /* Photo-first deal card (eBay and other retailers): picture, price, saving. */
-function visualCardHtml(d, utm) {
+function visualCardHtml(d, mediaHref, buttonHref, buttonLabel, showAd) {
   const title = escapeHtml(d.title);
   const category = CATEGORY_LABEL[d.category] || "";
   const meta = [d.retailer, d.used ? "Used" : "", category].filter(Boolean).map(escapeHtml).join(" &middot; ");
   const image = d.image
     ? `<tr>
                   <td align="center" background="${BG_CARD}" bgcolor="${C.card}" style="padding:0;${pngFill(C.card, BG_CARD)}line-height:0;font-size:0;border-radius:8px;">
-                    <a href="${escapeHtml(utm)}" style="text-decoration:none;">
+                    <a href="${escapeHtml(mediaHref)}" style="text-decoration:none;">
                       <img class="deal-img" src="${escapeHtml(d.image)}" width="544" alt="${title}" style="display:block;width:100%;max-width:100%;height:auto;max-height:240px;border:1px solid ${C.line};border-radius:8px;object-fit:contain;box-sizing:border-box;">
                     </a>
                   </td>
@@ -335,7 +350,7 @@ function visualCardHtml(d, utm) {
                   <td background="${BG_CARD}" bgcolor="${C.card}" style="padding:22px 22px 24px;${pngFill(C.card, BG_CARD)}">
                     <p class="muted" style="margin:0 0 8px;font-family:${FONT_SANS};font-size:11px;font-weight:600;letter-spacing:0.14em;text-transform:uppercase;color:${C.muted};">${meta}</p>
                     <p class="ink" style="margin:0 0 14px;font-family:${FONT_SERIF};font-size:23px;line-height:1.25;font-weight:500;color:${C.ink};">
-                      <a href="${escapeHtml(utm)}" class="ink" style="color:${C.ink};text-decoration:none;${CLEAR}">${title}</a>
+                      <a href="${escapeHtml(mediaHref)}" class="ink" style="color:${C.ink};text-decoration:none;${CLEAR}">${title}</a>
                     </p>
                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;${CLEAR}">
                       <tr>
@@ -346,7 +361,7 @@ function visualCardHtml(d, utm) {
                     <p style="margin:6px 0 0;font-family:${FONT_SANS};font-size:14px;line-height:1.5;">${[was, saving].filter(Boolean).join(" &nbsp;&middot;&nbsp; ")}</p>${bits.length ? `
                     <p class="muted" style="margin:6px 0 0;font-family:${FONT_SANS};font-size:13px;line-height:1.5;color:${C.muted};">${escapeHtml(bits.join(" \u00b7 "))}</p>` : ""}
                     <p class="muted" style="margin:8px 0 0;font-family:${FONT_SANS};font-size:12px;line-height:1.5;color:${C.muted};">${d.checkedLabel ? "Price checked " + escapeHtml(d.checkedLabel) + ", may have changed." : "Price checked recently, may have changed."}</p>
-                    ${buttonHtml(d.href, "View deal", d.affiliate)}
+                    ${buttonHtml(buttonHref, buttonLabel, showAd)}
                   </td>
                 </tr>
               </table>`;
@@ -371,8 +386,15 @@ function amazonCardHtml(d, utm) {
 }
 
 export function cardHtml(d, campaign) {
-  const utm = withUtm(d.pageUrl, campaign, d.category);
-  return d.amazon ? amazonCardHtml(d, utm) : visualCardHtml(d, utm);
+  const page = withUtm(d.pageUrl, campaign, d.category);
+  if (d.amazon) return amazonCardHtml(d, page);
+  /* eBay, until written approval: picture, title and button all open the MintFind
+     deal page. EBAY_EMAIL_DIRECT_LINKS puts the eBay affiliate URL back on all three. */
+  const media = d.directEbay ? d.href : page;
+  const button = d.mintfindLink ? page : d.href;
+  const label = d.mintfindLink ? "View deal on MintFind" : "View deal";
+  const showAd = d.mintfindLink ? false : !!d.affiliate;
+  return visualCardHtml(d, media, button, label, showAd);
 }
 
 function headingHtml(label, note) {
@@ -452,7 +474,7 @@ export function renderDigest(deals, ctx) {
       } else {
         const line = [d.price, d.was && d.was !== d.price ? d.wasLabel + " " + d.was : "", d.used ? "Save " + d.used.pct + "% vs new" : d.pct != null ? d.pct + "% off" : ""].filter(Boolean).join(" | ");
         text.push(line);
-        text.push((d.affiliate ? "View deal (Ad): " : "View deal: ") + d.href);
+        text.push(d.mintfindLink ? "View deal on MintFind: " + d.href : (d.affiliate ? "View deal (Ad): " : "View deal: ") + d.href);
       }
     }
   };

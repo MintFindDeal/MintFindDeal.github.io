@@ -4,9 +4,9 @@
    1. Expire: marks published deals whose price check (or, for used deals, the new-price
       check) is more than 7 London calendar days old. The site already hides them through
       the database rule; this records when and why.
-   2. Dead links: for retailers other than eBay and Amazon, a deal whose page answers
-      404 or 410 is unpublished. Other answers (for example 403 from a bot blocker) are
-      only noted, never acted on.
+   2. Dead links: a deal whose page answers 404 or 410 is unpublished, including eBay.
+      Amazon is still skipped (its pages block this check). Other answers (for example
+      403 from a bot blocker) are only noted, never acted on.
    3. Discount floors: unpublishes a hotel, flight or holiday deal that is no longer
       15% below its 30-day usual price, or a product deal (with a stored percentage)
       that is no longer 15% off. Amazon cards have no stored percentage and are skipped.
@@ -29,7 +29,14 @@ const EXPECT_DAILY = String(process.env.EXPECT_DAILY_DEALS || "").toLowerCase() 
 const DRY = String(process.env.DRY_RUN || "").toLowerCase() === "true";
 const MAX_AGE_DAYS = 7;
 const LINK_TIMEOUT_MS = 15000;
-const SKIP_LINK_HOSTS = /(^|\.)(ebay\.co\.uk|ebay\.com|amazon\.co\.uk|amazon\.com|amzn\.eu)$/i;
+const SKIP_LINK_HOSTS = /(^|\.)(amazon\.co\.uk|amazon\.com|amzn\.eu)$/i;
+
+/* Amazon pages block a simple fetch. eBay item pages are checked: a 404 or 410 unpublishes the deal. */
+export function shouldCheckLink(url) {
+  let host = "";
+  try { host = new URL(url).hostname; } catch { return false; }
+  return !SKIP_LINK_HOSTS.test(host);
+}
 
 const problems = [];
 const notes = [];
@@ -81,9 +88,7 @@ async function checkLinks(now) {
   const rows = await api("GET", `deals?select=id,slug,affiliate_url&published=is.true&source=neq.seed&checked_at=gte.${cutoff}&or=(expires_at.is.null,expires_at.gt.${v(now.toISOString())})&limit=500`);
   let checked = 0, gone = 0;
   for (const r of rows) {
-    let host = "";
-    try { host = new URL(r.affiliate_url).hostname; } catch { continue; }
-    if (SKIP_LINK_HOSTS.test(host)) continue;
+    if (!shouldCheckLink(r.affiliate_url)) continue;
     checked++;
     let status = 0;
     try {

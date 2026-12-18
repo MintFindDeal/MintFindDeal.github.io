@@ -50,6 +50,12 @@
    identical image URL, and eBay epid or item group when the listing has one. Only the
    cheapest stays (seller feedback breaks a tie). The others are skipped, and a published
    row that loses is hidden.
+
+   Freshness (eBay API licence): every published eBay row is re-read with Browse API
+   getItems, whether or not it was in this run's search. Price, was-price and the check
+   time are updated. A listing that has ended, is out of stock, or is no longer at least
+   15% off is unpublished. Calls are batched (20, the API maximum) with a pause between
+   batches, and HTTP 429 is retried.
 */
 import { appendFileSync } from "node:fs";
 import path from "node:path";
@@ -472,6 +478,126 @@ function makeDb(base, key, fetchImpl) {
 const chunk = (arr, n) => Array.from({ length: Math.ceil(arr.length / n) }, (_, i) => arr.slice(i * n, i * n + n));
 
 /* Published eBay rows, so a new listing can be compared with what is already on the site. */
+/* Browse getItems accepts at most 20 RESTful item ids per call. */
+export const REFRESH_BATCH = 20;
+export const REFRESH_PAUSE_MS = 300;
+
+export function itemRestId(externalId) {
+  const id = String(externalId || "").trim();
+  return /^\d{9,}$/.test(id) ? `v1|${id}|0` : "";
+}
+
+/* What to do with one Browse API item that is already published.
+   action "update" keeps it and refreshes the price. action "unpublish" takes it down. */
+export function assessRefresh(item, now = new Date()) {
+  const nowIso = now.toISOString();
+  if (!item || typeof item !== "object") return { action: "unpublish", reason: "Ended or no longer listed on eBay" };
+  const end = item.itemEndDate ? new Date(item.itemEndDate) : null;
+  if (end && Number.isFinite(end.getTime()) && end.getTime() <= now.getTime()) {
+    return { action: "unpublish", reason: "Listing ended on eBay" };
+  }
+  const avail = Array.isArray(item.estimatedAvailabilities) ? item.estimatedAvailabilities : [];
+  const states = avail.map((a) => String(a && a.estimatedAvailabilityStatus || "").toUpperCase());
+  const inStock = states.some((s) => s === "IN_STOCK" || s === "LIMITED_STOCK");
+  const outOfStock = states.includes("OUT_OF_STOCK") && !inStock;
+  const qty = avail.reduce((n, a) => n + (Number(a && a.estimatedAvailableQuantity) || 0), 0);
+  if (outOfStock || (avail.length && !inStock && qty <= 0 && states.length)) {
+    return { action: "unpublish", reason: "Out of stock on eBay" };
+  }
+  const price = item.price;
+  const mp = item.marketingPrice;
+  const sale = price ? money(price.value) : null;
+  const was = mp && mp.originalPrice ? money(mp.originalPrice.value) : null;
+  const treatment = String(mp && mp.priceTreatment || "").toUpperCase();
+  const wasGbp = !mp || !mp.originalPrice || !mp.originalPrice.currency || mp.originalPrice.currency === "GBP";
+  const saleGbp = price && price.currency === "GBP";
+  if (!saleGbp || sale == null || was == null || was <= 0 || sale >= was || !wasGbp || !ACCEPTED_TREATMENTS.has(treatment)) {
+    return { action: "unpublish", reason: "No longer at least 15% off" };
+  }
+  const exact = ((was - sale) / was) * 100;
+  if (exact < MIN_DISCOUNT || exact > MAX_DISCOUNT) {
+    return { action: "unpublish", reason: exact > MAX_DISCOUNT ? "Was-price no longer believable" : "No longer at least 15% off" };
+  }
+  return {
+    action: "update",
+    patch: {
+      sale_price: sale,
+      original_price: was,
+      discount_percent: Math.round(exact * 100) / 100,
+      checked_at: nowIso,
+      published: true,
+      expires_at: null,
+      expired_reason: null
+    }
+  };
+}
+
+export async function fetchItemsBatch(token, itemIds, fetchImpl, sleep) {
+  const query = itemIds.map((id) => encodeURIComponent(id)).join(",");
+  const res = await fetchRetry(fetchImpl, `${API}/buy/browse/v1/item?item_ids=${query}`, {
+    headers: { Authorization: `Bearer ${token}`, "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE, Accept: "application/json" }
+  }, sleep);
+  if (res.status === 404) return { items: [] };
+  if (!res.ok) throw new Error(`getItems HTTP ${res.status}: ${await snippet(res)}`);
+  const body = await res.json();
+  return { items: Array.isArray(body && body.items) ? body.items : [] };
+}
+
+/* Re-check every published eBay row. Returns the rows that are still for sale,
+   with the new prices copied onto them so de-duplication sees the fresh price. */
+export async function refreshPublished(db, token, rows, now, fetchImpl, sleep, log) {
+  const targets = (rows || []).filter((r) => r && r.id && itemRestId(r.external_id));
+  const still = [];
+  const dropped = new Set();
+  let updated = 0, unpublished = 0, failed = 0;
+  for (let i = 0; i < targets.length; i += REFRESH_BATCH) {
+    const part = targets.slice(i, i + REFRESH_BATCH);
+    const ids = part.map((r) => itemRestId(r.external_id));
+    let found;
+    try {
+      const batch = await fetchItemsBatch(token, ids, fetchImpl, sleep);
+      found = new Map();
+      for (const item of batch.items) {
+        const id = legacyId(item);
+        if (id) found.set(id, item);
+      }
+    } catch (e) {
+      failed += part.length;
+      log(`::warning::Could not re-check ${part.length} eBay listing(s): ${e.message}`);
+      for (const row of part) still.push(row);
+      if (i + REFRESH_BATCH < targets.length) await sleep(REFRESH_PAUSE_MS);
+      continue;
+    }
+    for (const row of part) {
+      const item = found.get(String(row.external_id));
+      const decision = item ? assessRefresh(item, now) : { action: "unpublish", reason: "Ended or no longer listed on eBay" };
+      try {
+        if (decision.action === "update") {
+          await db.api("PATCH", `deals?id=eq.${row.id}`, decision.patch, "return=minimal");
+          still.push({ ...row, ...decision.patch });
+          updated++;
+        } else {
+          await db.api("PATCH", `deals?id=eq.${row.id}`, {
+            published: false,
+            expires_at: now.toISOString(),
+            expired_reason: decision.reason
+          }, "return=minimal");
+          dropped.add(String(row.external_id));
+          unpublished++;
+        }
+      } catch (e) {
+        failed++;
+        still.push(row);
+        log(`::warning::Could not update eBay item ${row.external_id}: ${e.message}`);
+      }
+    }
+    if (i + REFRESH_BATCH < targets.length) await sleep(REFRESH_PAUSE_MS);
+  }
+  const untouched = (rows || []).filter((r) => r && !itemRestId(r.external_id) && !dropped.has(String(r.external_id)));
+  log(`Re-checked ${targets.length} published eBay listing(s) with getItems: ${updated} updated, ${unpublished} unpublished, ${failed} not reached.`);
+  return { rows: still.concat(untouched), updated, unpublished, failed };
+}
+
 export async function fetchPublishedEbay(db) {
   const rows = [];
   const page = 500;
@@ -616,6 +742,10 @@ export async function run({ env = process.env, fetchImpl = globalThis.fetch, now
     db = makeDb(base, key, fetchImpl);
     try {
       published = await fetchPublishedEbay(db);
+      if (published.length) {
+        const refreshed = await refreshPublished(db, token, published, now, fetchImpl, sleep, log);
+        published = refreshed.rows;
+      }
     } catch (e) {
       log(`::error::Could not save to Supabase: ${e.message}`);
       return { code: 1, summary: "failed (could not read published deals)" };
