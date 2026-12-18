@@ -287,7 +287,7 @@ a:hover { color: var(--gold-hi); }
   color: #f3efe6; cursor: pointer; z-index: 4; filter: none;
   -webkit-tap-highlight-color: transparent;
 }
-/* Gold icon only. The button is a 44px invisible pad; the glyph sits in the corner. */
+/* Gold icon in a thin gold ring. The button stays a 44px invisible pad. */
 .deal-card > .share-btn, .deal-card > .heart,
 .top-deals-thumb > .share-btn, .top-deals-thumb > .heart,
 .deal-detail-media > .share-btn, .deal-detail-media > .heart {
@@ -295,16 +295,28 @@ a:hover { color: var(--gold-hi); }
   border: 0; border-radius: 0; background: transparent;
   -webkit-backdrop-filter: none; backdrop-filter: none;
   color: #C4A574;
-  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .7));
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .45));
+}
+.deal-card > .share-btn::before, .deal-card > .heart::before,
+.top-deals-thumb > .share-btn::before, .top-deals-thumb > .heart::before,
+.deal-detail-media > .share-btn::before, .deal-detail-media > .heart::before {
+  content: ""; position: absolute; border-radius: 50%; pointer-events: none;
+  border: 1.5px solid #C4A574;
+  background: rgba(0, 0, 0, .25);
+  box-sizing: border-box;
 }
 .deal-card > .share-btn, .top-deals-thumb > .share-btn,
 .deal-detail-media > .share-btn { top: 0; left: 0; right: auto; }
 .deal-card > .heart, .top-deals-thumb > .heart,
 .deal-detail-media > .heart { top: 0; right: 0; }
-.deal-card > .share-btn svg, .top-deals-thumb > .share-btn svg { position: absolute; top: 8px; left: 8px; width: 16px; height: 16px; }
-.deal-card > .heart svg, .top-deals-thumb > .heart svg { position: absolute; top: 8px; right: 8px; width: 16px; height: 16px; }
-.deal-detail-media > .share-btn svg { position: absolute; top: 8px; left: 8px; width: 20px; height: 20px; }
-.deal-detail-media > .heart svg { position: absolute; top: 8px; right: 8px; width: 20px; height: 20px; }
+.deal-card > .share-btn::before, .top-deals-thumb > .share-btn::before { top: 6px; left: 6px; width: 28px; height: 28px; }
+.deal-card > .heart::before, .top-deals-thumb > .heart::before { top: 6px; right: 6px; width: 28px; height: 28px; }
+.deal-card > .share-btn svg, .top-deals-thumb > .share-btn svg { position: absolute; top: 12px; left: 12px; width: 16px; height: 16px; }
+.deal-card > .heart svg, .top-deals-thumb > .heart svg { position: absolute; top: 12px; right: 12px; width: 16px; height: 16px; }
+.deal-detail-media > .share-btn::before { top: 8px; left: 8px; width: 34px; height: 34px; }
+.deal-detail-media > .heart::before { top: 8px; right: 8px; width: 34px; height: 34px; }
+.deal-detail-media > .share-btn svg { position: absolute; top: 15px; left: 15px; width: 20px; height: 20px; }
+.deal-detail-media > .heart svg { position: absolute; top: 15px; right: 15px; width: 20px; height: 20px; }
 .heart svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; }
 .heart[aria-pressed="true"] { color: #C4A574; }
 .heart[aria-pressed="true"] svg { fill: #C4A574; stroke: #C4A574; }
