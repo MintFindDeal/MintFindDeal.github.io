@@ -36,7 +36,7 @@ test("every page follows the device theme unless a choice is already stored", ()
     assert.match(s, /matchMedia\("\(prefers-color-scheme: dark\)"\)/, p);
     assert.match(s, /localStorage\.getItem\("mf-theme-choice"\)/, p);
     assert.match(s, /localStorage\.removeItem\("mintfind\.theme"\)/, p);
-    assert.match(s, /dedupe\.js\?v=20261218e/, p);
+    assert.match(s, /dedupe\.js\?v=20261218g/, p);
     const dedupeAt = s.indexOf("/js/dedupe.js");
     const liveAt = s.indexOf("/js/live-deals.js");
     assert.ok(dedupeAt > 0 && dedupeAt < liveAt, p);
@@ -58,6 +58,10 @@ test("category bar is a compact swipeable row of round tiles with a short label"
     assert.match(s, /<span class="cat-label">Clothing<\/span>/, p);
     assert.match(s, /class="cat-thumb"/, p);
     assert.equal((s.match(/data-cat="/g) || []).length, 10, p);
+    const order = [...s.matchAll(/data-cat="([^"]+)"/g)].map((m) => m[1]);
+    assert.deepEqual(order, ["all", "clothing", "beauty", "jewellery", "home", "electricals", "sports", "outdoor", "travel", "office"], p);
+    assert.match(s, /data-cat="sports"[^>]*href="\/deals\/\?category=sports"/, p);
+    assert.match(s, /<span class="cat-label">Sport<\/span>/, p);
   }
 });
 

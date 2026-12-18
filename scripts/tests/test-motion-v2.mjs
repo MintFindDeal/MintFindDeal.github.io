@@ -102,7 +102,16 @@ test("header polish: scrolled after a few pixels only", () => {
 });
 
 test("reduced motion plan: nothing animates", () => {
-  assert.deepEqual(M.motionPlan(true), { reveal: false, stagger: false, underlineAnimates: false, burst: false, shimmer: false, sheetSpring: false });
+  assert.deepEqual(M.motionPlan(true), { reveal: false, stagger: false, underlineAnimates: false, burst: false, shimmer: false, sheetSpring: false, catDrift: false });
+  assert.equal(M.CAT_DRIFT_PX_PER_S, 20);
+  assert.ok(M.CAT_DRIFT_PX_PER_S >= 15 && M.CAT_DRIFT_PX_PER_S <= 25);
+  assert.equal(M.catDriftStep(0, 400, 1, 1).scrollLeft, 20);
+  assert.equal(M.catDriftStep(390, 400, 1, 1).dir, -1);
+  assert.equal(M.catDriftStep(390, 400, 1, 1).scrollLeft, 400);
+  assert.equal(M.catDriftStep(10, 400, -1, 1).dir, 1);
+  const motion = readFileSync(new URL("../../js/motion.js", import.meta.url), "utf8");
+  assert.match(motion, /prefers-reduced-motion: reduce/);
+  assert.match(motion, /revealActive\(bar\)/);
   Object.values(M.motionPlan(false)).forEach((on) => assert.equal(on, true));
 });
 

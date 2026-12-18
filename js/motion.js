@@ -21,6 +21,20 @@
   var BURST_MS = 320;
   var SPARKS = 6;
   var SCROLLED_AT = 8;
+  var CAT_DRIFT_PX_PER_S = 20;
+  var CAT_DRIFT_RESUME_MS = 3000;
+
+  /* One tick of the category-row drift. Ping-pongs at the ends. Speed is pixels per second. */
+  function catDriftStep(scrollLeft, max, dir, dt, speed) {
+    speed = speed == null ? CAT_DRIFT_PX_PER_S : speed;
+    var d = dir === -1 ? -1 : 1;
+    var left = scrollLeft || 0;
+    if (!(max > 0) || !(dt > 0)) return { scrollLeft: left, dir: d };
+    var next = left + d * speed * dt;
+    if (next >= max) { next = max; d = -1; }
+    else if (next <= 0) { next = 0; d = 1; }
+    return { scrollLeft: next, dir: d };
+  }
 
   function staggerDelay(index, reduced) {
     if (reduced || !isFinite(index) || index < 0 || index >= STAGGER_CAP) return 0;
@@ -75,12 +89,13 @@
 
   /* What runs for a given reduced-motion setting. */
   function motionPlan(reduced) {
-    return { reveal: !reduced, stagger: !reduced, underlineAnimates: !reduced, burst: !reduced, shimmer: !reduced, sheetSpring: !reduced };
+    return { reveal: !reduced, stagger: !reduced, underlineAnimates: !reduced, burst: !reduced, shimmer: !reduced, sheetSpring: !reduced, catDrift: !reduced };
   }
 
   var api = {
     STAGGER_STEP_MS: STAGGER_STEP_MS, STAGGER_CAP: STAGGER_CAP, SELECTOR: SELECTOR, TAB_BARS: TAB_BARS,
     UNDERLINE_BASE: UNDERLINE_BASE, BURST_MS: BURST_MS, SPARKS: SPARKS, SCROLLED_AT: SCROLLED_AT,
+    CAT_DRIFT_PX_PER_S: CAT_DRIFT_PX_PER_S, CAT_DRIFT_RESUME_MS: CAT_DRIFT_RESUME_MS, catDriftStep: catDriftStep,
     staggerDelay: staggerDelay, inViewport: inViewport, underlineGeometry: underlineGeometry,
     underlineTransform: underlineTransform, sparkVectors: sparkVectors, shouldBurst: shouldBurst,
     isScrolled: isScrolled, motionPlan: motionPlan
@@ -185,8 +200,23 @@
   function revealActive(bar) {
     var current = activeTab(bar);
     if (!current || !bar.offsetParent || bar.scrollWidth <= bar.clientWidth) return;
-    var b = bar.getBoundingClientRect(), t = current.getBoundingClientRect();
-    if (t.left < b.left || t.right > b.right) bar.scrollLeft += (t.left + t.width / 2) - (b.left + b.width / 2);
+    var li = current.closest ? current.closest("li") : current.parentElement;
+    var b = bar.getBoundingClientRect();
+    var t = (li || current).getBoundingClientRect();
+    var pad = 8;
+    var liLeft = (t.left - b.left) + bar.scrollLeft;
+    var liRight = liLeft + t.width;
+    var view = bar.clientWidth;
+    var target = bar.scrollLeft;
+    if (liLeft < target + pad) target = liLeft - pad;
+    else if (liRight > target + view - pad) target = liRight - view + pad;
+    var max = Math.max(0, bar.scrollWidth - view);
+    target = Math.max(0, Math.min(target, max));
+    if (Math.abs(target - bar.scrollLeft) < 1) return;
+    /* Mandatory snap swallows a short nudge and then pulls back, so it stays off until a finger takes over. */
+    bar.classList.add("is-placing");
+    bar.scrollLeft = target;
+    if (bar._mfSyncDrift) bar._mfSyncDrift();
   }
 
   function setupUnderline(bar) {
@@ -213,6 +243,56 @@
     }
     revealActive(bar);
     placeUnderline(rec, null, false);
+    if (bar.classList.contains("cats")) startCatDrift(bar);
+    requestAnimationFrame(function () { revealActive(bar); });
+  }
+
+  /* The circle row drifts slowly so the rest of the categories are discoverable.
+     It pauses while a finger, pointer or hover is on it, then starts again a few seconds later. */
+  function startCatDrift(bar) {
+    if (!bar || bar._mfDrift) return;
+    bar._mfDrift = true;
+    var reduceQ = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+    var dir = 1;
+    var holding = false;
+    var paused = false;
+    var resumeAt = performance.now() + 700;
+    var last = 0;
+    var primed = false;
+    var pos = bar.scrollLeft;
+    var coasting = false;
+    function maxScroll() { return Math.max(0, bar.scrollWidth - bar.clientWidth); }
+    function pause() { paused = true; bar.classList.remove("is-drifting"); }
+    bar._mfSyncDrift = function () { coasting = false; };
+    function arm() { paused = false; resumeAt = performance.now() + api.CAT_DRIFT_RESUME_MS; }
+    function reducedNow() { return !!(reduceQ && reduceQ.matches); }
+    function tick(now) {
+      requestAnimationFrame(tick);
+      if (reducedNow()) { pause(); return; }
+      if (!last) last = now;
+      var dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      if (holding || paused || now < resumeAt) { coasting = false; return; }
+      var max = maxScroll();
+      if (max < 12) return;
+      /* The browser rounds scrollLeft, so a 20px/s step is smaller than a pixel and would be lost. */
+      if (!coasting) { pos = bar.scrollLeft; coasting = true; if (!primed) { primed = true; dir = pos > max / 2 ? -1 : 1; } }
+      var step = api.catDriftStep(pos, max, dir, dt, api.CAT_DRIFT_PX_PER_S);
+      dir = step.dir;
+      pos = step.scrollLeft;
+      bar.classList.add("is-drifting");
+      bar.scrollLeft = pos;
+    }
+    bar.addEventListener("pointerdown", function () { holding = true; pause(); bar.classList.remove("is-placing"); });
+    bar.addEventListener("pointerup", function () { holding = false; arm(); });
+    bar.addEventListener("pointercancel", function () { holding = false; arm(); });
+    bar.addEventListener("pointerenter", function (e) { if (!e.pointerType || e.pointerType === "mouse") pause(); });
+    bar.addEventListener("pointerleave", function (e) { if ((!e.pointerType || e.pointerType === "mouse") && !holding) arm(); });
+    bar.addEventListener("wheel", function () { pause(); arm(); }, { passive: true });
+    bar.addEventListener("focusin", pause);
+    bar.addEventListener("focusout", function () { if (!holding) arm(); });
+    if (reduceQ && reduceQ.addEventListener) reduceQ.addEventListener("change", function () { if (reducedNow()) pause(); });
+    if (!reducedNow()) requestAnimationFrame(tick);
   }
 
   function startUnderlines() {
@@ -223,8 +303,8 @@
       cancelAnimationFrame(resizeFrame);
       resizeFrame = requestAnimationFrame(function () { placeAll(false); });
     });
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { placeAll(false); });
-    window.addEventListener("load", function () { placeAll(false); });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { placeAll(false); for (var i = 0; i < bars.length; i++) revealActive(bars[i].bar); });
+    window.addEventListener("load", function () { placeAll(false); for (var i = 0; i < bars.length; i++) revealActive(bars[i].bar); });
   }
 
   /* ---------- 3. Heart pop with gold ring and sparks, only when saving ---------- */
