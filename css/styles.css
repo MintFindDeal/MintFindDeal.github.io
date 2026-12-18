@@ -294,15 +294,15 @@ a:hover { color: var(--gold-hi); }
   width: 44px; height: 44px; min-width: 44px; min-height: 44px;
   border: 0; border-radius: 0; background: transparent;
   -webkit-backdrop-filter: none; backdrop-filter: none;
-  color: #C4A574;
-  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .45));
+  color: #D9BC86;
+  filter: none;
 }
 .deal-card > .share-btn::before, .deal-card > .heart::before,
 .top-deals-thumb > .share-btn::before, .top-deals-thumb > .heart::before,
 .deal-detail-media > .share-btn::before, .deal-detail-media > .heart::before {
   content: ""; position: absolute; border-radius: 50%; pointer-events: none;
   border: 1.5px solid #C4A574;
-  background: rgba(0, 0, 0, .25);
+  background: rgba(12, 11, 9, .62);
   box-sizing: border-box;
 }
 .deal-card > .share-btn, .top-deals-thumb > .share-btn,
@@ -318,8 +318,8 @@ a:hover { color: var(--gold-hi); }
 .deal-detail-media > .share-btn svg { position: absolute; top: 15px; left: 15px; width: 20px; height: 20px; }
 .deal-detail-media > .heart svg { position: absolute; top: 15px; right: 15px; width: 20px; height: 20px; }
 .heart svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; }
-.heart[aria-pressed="true"] { color: #C4A574; }
-.heart[aria-pressed="true"] svg { fill: #C4A574; stroke: #C4A574; }
+.heart[aria-pressed="true"] { color: #D9BC86; }
+.heart[aria-pressed="true"] svg { fill: #D9BC86; stroke: #D9BC86; }
 .heart:hover, .share-btn:hover { color: #e4d2a8; }
 .heart:focus-visible, .share-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .deal-copy { padding: 12px 2px 0; display: flex; flex-direction: column; gap: 2px; flex: 1; }
