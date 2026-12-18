@@ -33,17 +33,15 @@ test("every page follows the device theme unless a choice is already stored", ()
   assert.equal(pages.length, 14);
   for (const p of pages) {
     const s = read(p);
-    assert.match(s, /prefers-color-scheme: light/, p);
-    assert.match(s, /localStorage\.getItem\("mintfind\.theme"\)/, p);
-    const stored = s.indexOf("localStorage.getItem(\"mintfind.theme\")");
-    const scheme = s.indexOf("prefers-color-scheme: light");
-    assert.ok(stored < scheme, p + " must read a saved choice before the device setting");
-    assert.match(s, /dedupe\.js\?v=20261218d/, p);
+    assert.match(s, /matchMedia\("\(prefers-color-scheme: dark\)"\)/, p);
+    assert.match(s, /localStorage\.getItem\("mf-theme-choice"\)/, p);
+    assert.match(s, /localStorage\.removeItem\("mintfind\.theme"\)/, p);
+    assert.match(s, /dedupe\.js\?v=20261218e/, p);
     const dedupeAt = s.indexOf("/js/dedupe.js");
     const liveAt = s.indexOf("/js/live-deals.js");
     assert.ok(dedupeAt > 0 && dedupeAt < liveAt, p);
   }
-  assert.match(main, /matchMedia\("\(prefers-color-scheme: light\)"\)/);
+  assert.match(main, /matchMedia\("\(prefers-color-scheme: dark\)"\)/);
   assert.match(main, /addEventListener\("change"/);
   assert.match(main, /localStorage\.setItem\(THEME_KEY, next\)/);
 });

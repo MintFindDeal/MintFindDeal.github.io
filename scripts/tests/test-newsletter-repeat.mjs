@@ -51,7 +51,7 @@ async function open(status, theme = "dark") {
     posts.push(route.request().postData());
     route.fulfill({ status, contentType: "application/json", body: status === 409 ? '{"code":"23505","message":"duplicate key"}' : "" });
   });
-  await page.addInitScript((t) => { try { localStorage.setItem("mintfind.theme", t); } catch (e) { /* ignore */ } }, theme);
+  await page.addInitScript((t) => { try { localStorage.setItem("mf-theme-choice", t); } catch (e) { /* ignore */ } }, theme);
   await page.goto(base + "/", { waitUntil: "domcontentloaded" });
   await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
   await page.waitForSelector("#newsletter-form");
