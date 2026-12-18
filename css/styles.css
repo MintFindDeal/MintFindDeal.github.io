@@ -274,13 +274,25 @@ a:hover { color: var(--gold-hi); }
 .deal-media { position: relative; aspect-ratio: 1 / 1; background: #fff; overflow: hidden; }
 .deal-media img { width: 100%; height: 100%; object-fit: contain; display: block; position: relative; z-index: 1; }
 .deal-fallback { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--serif); font-size: 3.2rem; color: var(--muted); }
-.deal-badge { position: absolute; top: 10px; left: 10px; z-index: 2; padding: 4px 8px; background: var(--badge-bg); color: var(--badge-ink); border: 1px solid rgba(244,241,234,.8); font-size: .75rem; font-weight: 500; letter-spacing: .04em; white-space: nowrap; }
-.deal-cond { position: absolute; left: 10px; bottom: 10px; padding: 3px 8px; background: var(--badge-bg); color: var(--badge-ink); font-size: .68rem; letter-spacing: .14em; text-transform: uppercase; }
-.heart { position: absolute; top: 6px; right: 6px; width: 40px; height: 40px; display: grid; place-items: center; background: transparent; border: 0; color: #f4f1ea; cursor: pointer; filter: drop-shadow(0 1px 3px rgba(0,0,0,.7)); }
-.heart svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.deal-badge { position: absolute; top: 10px; left: 10px; z-index: 3; padding: 4px 8px; background: var(--badge-bg); color: var(--badge-ink); border: 1px solid rgba(244,241,234,.8); font-size: .75rem; font-weight: 500; letter-spacing: .04em; white-space: nowrap; }
+.deal-cond { position: absolute; top: 10px; left: 10px; bottom: auto; z-index: 3; padding: 3px 8px; background: var(--badge-bg); color: var(--badge-ink); font-size: .68rem; letter-spacing: .14em; text-transform: uppercase; }
+.deal-flags { position: absolute; bottom: 10px; left: 10px; top: auto; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: calc(100% - 20px); }
+.deal-flags .deal-badge, .deal-flags .deal-cond { position: static; top: auto; left: auto; bottom: auto; }
+.share-btn, .heart {
+  width: 40px; height: 40px; min-width: 40px; min-height: 40px;
+  display: grid; place-items: center; padding: 0; border-radius: 50%;
+  border: 1px solid rgba(196, 165, 116, .75);
+  background: rgba(14, 14, 12, .6);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  color: #f3efe6; cursor: pointer; z-index: 4; filter: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.heart { position: absolute; top: 8px; right: 8px; }
+.heart svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.heart[aria-pressed="true"] { color: #c4a574; }
 .heart[aria-pressed="true"] svg { fill: #c4a574; stroke: #c4a574; }
-.heart:hover { color: #e4d2a8; }
-.heart:focus-visible { outline-color: #fff; outline-offset: -2px; }
+.heart:hover, .share-btn:hover { color: #e4d2a8; border-color: #e4d2a8; }
+.heart:focus-visible, .share-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .deal-copy { padding: 12px 2px 0; display: flex; flex-direction: column; gap: 2px; flex: 1; }
 .deal-brand { font-size: .72rem; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .deal-title { font-family: var(--serif); font-size: 1.3rem; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -629,6 +641,7 @@ a.view-deal.view-deal-primary.view-deal-wide {
 .deal-extras { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
 .deal-copy-under { padding-top: 0; }
 .deal-cond { max-width: calc(100% - 20px); line-height: 1.25; }
+.deal-flags .deal-cond { max-width: 100%; }
 
 /* ---------- Quick filters: price and who it's for ---------- */
 .quick { display: grid; gap: 14px; margin: 0 0 22px; }
@@ -670,11 +683,9 @@ a.view-deal.view-deal-primary.view-deal-wide {
 @media (max-width: 720px) { .search input { font-size: 16px; } }
 
 /* ---------- Share ---------- */
-.share-btn { position: absolute; top: 6px; right: 6px; z-index: 2; width: 40px; height: 40px; display: grid; place-items: center; padding: 0; border-radius: 50%; border: 1px solid rgba(196, 165, 116, .55); background: rgba(12, 11, 9, .55); color: #c4a574; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.share-btn-with-heart { right: 48px; }
+.share-btn { position: absolute; top: 8px; left: 8px; right: auto; }
+.share-btn-with-heart { left: 8px; right: auto; }
 .share-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.share-btn:hover { color: #e4d2a8; border-color: #e4d2a8; }
-.share-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .share-deal { display: inline-flex; align-items: center; justify-content: center; gap: 12px; width: 100%; max-width: 28rem; min-height: 52px; margin-top: 12px; padding: 0 22px; border: 1px solid var(--gold); background: transparent; color: var(--gold); font: 500 .8rem/1 var(--sans); letter-spacing: .22em; text-transform: uppercase; cursor: pointer; }
 .share-deal svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .share-deal:hover { color: var(--gold-hi); border-color: var(--gold-hi); }
@@ -888,6 +899,7 @@ a.view-deal.view-deal-primary.view-deal-wide {
   min-width: 0;
 }
 .deal-rail::-webkit-scrollbar { display: none; width: 0; height: 0; }
+.deal-rail.is-autoscrolling { scroll-snap-type: none; }
 .deal-rail > .top-deals-item,
 .deal-rail > .top-deals-item + .top-deals-item {
   flex: 0 0 calc((100% - (var(--rail-visible) - 1) * var(--rail-gap)) / var(--rail-visible));

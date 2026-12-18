@@ -134,9 +134,33 @@
       img.addEventListener("error", function () { img.remove(); });
       media.appendChild(img);
     }
-    if (badge) media.appendChild(badgeEl(badge));
-    if (d.example) media.appendChild(h("span", { class: "deal-cond deal-example", text: travel ? travel.COPY.exampleBadge : "Example" }));
-    else if (showCond) media.appendChild(h("span", { class: "deal-cond", text: aff.conditionLabel(d) }));
+    var flags = h("div", { class: "deal-flags" });
+    if (badge) flags.appendChild(badgeEl(badge));
+    if (d.example) flags.appendChild(h("span", { class: "deal-cond deal-example", text: travel ? travel.COPY.exampleBadge : "Example" }));
+    else if (showCond) flags.appendChild(h("span", { class: "deal-cond", text: aff.conditionLabel(d) }));
+    if (flags.childNodes.length) media.appendChild(flags);
+    if (window.MintFindShare) media.appendChild(window.MintFindShare.iconButton(d, false));
+    var favs = window.MintFindFavs;
+    if (favs && d.id) {
+      var saved = favs.has(d.id);
+      var heart = h("button", { class: "heart", type: "button", "aria-pressed": saved ? "true" : "false", "aria-label": (saved ? "Remove from saved: " : "Save: ") + title }, [
+        (function () {
+          var s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+          s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); s.setAttribute("focusable", "false");
+          var p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          p.setAttribute("d", "M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z");
+          s.appendChild(p);
+          return s;
+        })()
+      ]);
+      heart.addEventListener("click", function (e) {
+        e.preventDefault();
+        var now = favs.toggle(d.id);
+        heart.setAttribute("aria-pressed", now ? "true" : "false");
+        heart.setAttribute("aria-label", (now ? "Remove from saved: " : "Save: ") + title);
+      });
+      media.appendChild(heart);
+    }
 
     var refLabel = d.ref_label || (rrp ? "RRP" : "Was");
     var previously = String(refLabel).toLowerCase() === "previously";
@@ -252,8 +276,7 @@
       })(),
       retailer ? h("p", { class: "deal-detail-meta", text: retailer }) : null,
       d.sizes && d.sizes.length ? h("p", { class: "deal-detail-meta", text: d.sizes.join(" · ") }) : null,
-      note,
-      window.MintFindShare ? window.MintFindShare.pageButton(d) : null
+      note
     ]);
     setShareMeta(d, { title: title, amazon: amazon, sale: sale, retailer: retailer, uc: uc, image: image, badge: badge });
 

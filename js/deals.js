@@ -184,6 +184,21 @@
     s.appendChild(p);
     return s;
   }
+  function saveButton(deal, onSaveChange) {
+    var title = deal.title || "Deal";
+    var saved = favs && favs.has(deal.id);
+    var heart = h("button", { class: "heart", type: "button", "aria-pressed": saved ? "true" : "false", "aria-label": (saved ? "Remove from saved: " : "Save: ") + title }, [heartSvg()]);
+    heart.addEventListener("click", function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!favs) return;
+      var now = favs.toggle(deal.id);
+      heart.setAttribute("aria-pressed", now ? "true" : "false");
+      heart.setAttribute("aria-label", (now ? "Remove from saved: " : "Save: ") + title);
+      if (onSaveChange) onSaveChange(deal.id, now);
+    });
+    return heart;
+  }
   function chevronSvg(left) {
     var s = document.createElementNS(SVG, "svg");
     s.setAttribute("viewBox", "0 0 24 24");
@@ -205,6 +220,14 @@
   function prefersReducedMotion() {
     return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   }
+  /* Next resting place for an auto-slide. A rail that only overflows a little still moves; one that does not stays put. */
+  function nextRailOffset(left, max, stride) {
+    if (!(max > 8)) return left || 0;
+    var at = left || 0;
+    if (at >= max - 4) return 0;
+    var step = stride > 0 ? stride : max;
+    return Math.min(max, at + step);
+  }
   /* Prev/next sit on the rail for a mouse. Touch just swipes. Hidden when there is nothing more to scroll.
      Auto-advance is a gentle slide, and it stops the moment a person touches, hovers, focuses or wheels. */
   function bindRail(list, noun, startOffset) {
@@ -214,7 +237,9 @@
     next.appendChild(chevronSvg(false));
     var hovering = false, focused = false, pointing = false, inView = false;
     var coolUntil = 0, timer = null, programmed = false, progTimer = null, usedFirst = false, lastLeft = 0;
+    var lastPointer = "mouse", slideRaf = 0, slideToken = 0;
     var firstDelay = RAIL_AUTO_MS + (startOffset || 0);
+    var canHover = !!(window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches);
     function stride() {
       var card = list.querySelector(".top-deals-item");
       var styles = window.getComputedStyle(list);
@@ -224,8 +249,9 @@
     }
     function overflows() { return list.scrollWidth > list.clientWidth + 2; }
     function step(dir) {
-      markProgrammed();
-      list.scrollBy({ left: dir * stride(), behavior: prefersReducedMotion() ? "auto" : "smooth" });
+      var max = Math.max(0, list.scrollWidth - list.clientWidth);
+      var target = dir < 0 ? Math.max(0, list.scrollLeft - stride()) : nextRailOffset(list.scrollLeft, max, stride());
+      slideTo(target);
     }
     function sync() {
       var max = list.scrollWidth - list.clientWidth;
@@ -238,11 +264,45 @@
       clearTimeout(progTimer);
       progTimer = setTimeout(function () { programmed = false; }, 900);
     }
+    /* Move the rail ourselves. A browser smooth scroll on a snap row is dropped on Android Chrome
+       while the category circles are also scrolling, so scrollLeft never changes. */
+    function slideTo(target) {
+      var from = list.scrollLeft;
+      var dist = target - from;
+      markProgrammed();
+      slideToken += 1;
+      var token = slideToken;
+      cancelAnimationFrame(slideRaf);
+      if (Math.abs(dist) < 1 || prefersReducedMotion()) {
+        list.scrollLeft = target;
+        list.classList.remove("is-autoscrolling");
+        return;
+      }
+      list.classList.add("is-autoscrolling");
+      var t0 = 0;
+      var dur = 700;
+      function frame(now) {
+        if (token !== slideToken || !list.isConnected) {
+          list.classList.remove("is-autoscrolling");
+          return;
+        }
+        if (!t0) t0 = now;
+        var p = Math.min(1, (now - t0) / dur);
+        var e = 1 - Math.pow(1 - p, 3);
+        list.scrollLeft = from + dist * e;
+        if (p < 1) slideRaf = requestAnimationFrame(frame);
+        else list.classList.remove("is-autoscrolling");
+      }
+      slideRaf = requestAnimationFrame(frame);
+    }
     /* Freeze an in-flight auto slide where it is, so a thumb swipe is not dragged along. */
     function cancelMotion() {
-      if (!programmed) return;
+      if (!programmed && !list.classList.contains("is-autoscrolling")) return;
+      slideToken += 1;
+      cancelAnimationFrame(slideRaf);
       var x = list.scrollLeft;
       list.scrollLeft = x;
+      list.classList.remove("is-autoscrolling");
       clearTimeout(progTimer);
       progTimer = setTimeout(function () { programmed = false; }, 80);
     }
@@ -259,13 +319,11 @@
     function ensure() { if (!timer) arm(); }
     function advance() {
       timer = null;
-      if (prefersReducedMotion() || hovering || focused || pointing || document.hidden || !inView) return;
+      if (prefersReducedMotion() || hovering || focused || pointing || document.hidden || !inView || !list.isConnected) return;
       if (Date.now() < coolUntil || !overflows()) { arm(); return; }
       usedFirst = true;
-      markProgrammed();
       var max = list.scrollWidth - list.clientWidth;
-      if (list.scrollLeft >= max - 4) list.scrollTo({ left: 0, behavior: "smooth" });
-      else list.scrollBy({ left: stride(), behavior: "smooth" });
+      slideTo(nextRailOffset(list.scrollLeft, max, stride()));
       arm();
     }
     function pauseForPerson() {
@@ -299,29 +357,47 @@
       arm();
     });
     var frame = h("div", { class: "deal-rail-frame" }, [prev, list, next]);
-    frame.addEventListener("pointerdown", function () { pointing = true; pauseForPerson(); hold(); });
-    frame.addEventListener("touchstart", function () { pointing = true; pauseForPerson(); hold(); }, { passive: true });
-    frame.addEventListener("mouseenter", function () { hovering = true; pauseForPerson(); });
-    frame.addEventListener("mouseleave", function () { hovering = false; arm(); });
-    frame.addEventListener("focusin", function () { focused = true; pauseForPerson(); });
+    function beginPoint(e) {
+      lastPointer = (e && e.pointerType) || "touch";
+      pointing = true;
+      pauseForPerson();
+      hold();
+    }
+    function endPoint() {
+      if (!pointing) return;
+      pointing = false;
+      hold();
+      arm();
+    }
+    frame.addEventListener("pointerdown", beginPoint);
+    frame.addEventListener("touchstart", beginPoint, { passive: true });
+    if (canHover) {
+      frame.addEventListener("pointerenter", function (e) {
+        if (e.pointerType && e.pointerType !== "mouse") return;
+        hovering = true;
+        pauseForPerson();
+      });
+      frame.addEventListener("pointerleave", function (e) {
+        if (e.pointerType && e.pointerType !== "mouse") return;
+        hovering = false;
+        arm();
+      });
+    }
+    frame.addEventListener("focusin", function () {
+      if (pointing || lastPointer === "touch") return;
+      focused = true;
+      pauseForPerson();
+    });
     frame.addEventListener("focusout", function (e) {
       if (e.relatedTarget && frame.contains(e.relatedTarget)) return;
       focused = false;
       arm();
     });
     frame.addEventListener("wheel", function () { pauseForPerson(); hold(); arm(); }, { passive: true });
-    window.addEventListener("pointerup", function () {
-      if (!pointing) return;
-      pointing = false;
-      hold();
-      arm();
-    });
-    window.addEventListener("pointercancel", function () {
-      if (!pointing) return;
-      pointing = false;
-      hold();
-      arm();
-    });
+    window.addEventListener("pointerup", endPoint);
+    window.addEventListener("pointercancel", endPoint);
+    window.addEventListener("touchend", endPoint, { passive: true });
+    window.addEventListener("touchcancel", endPoint, { passive: true });
     document.addEventListener("visibilitychange", function () {
       if (document.hidden) pauseForPerson();
       else arm();
@@ -539,18 +615,13 @@
       img.addEventListener("error", function () { img.remove(); });
       media.appendChild(img);
     }
-    if (badge) media.appendChild(badgeEl(badge));
-    if (deal.example) media.appendChild(h("span", { class: "deal-cond deal-example", text: travel ? travel.COPY.exampleBadge : "Example" }));
-    else if (!tv && (deal.condition === "new" || deal.condition === "used")) media.appendChild(h("span", { class: "deal-cond", text: aff && aff.conditionLabel(deal) ? aff.conditionLabel(deal) : (deal.condition === "new" ? "New" : "Used") }));
+    var cardFlags = h("div", { class: "deal-flags" });
+    if (badge) cardFlags.appendChild(badgeEl(badge));
+    if (deal.example) cardFlags.appendChild(h("span", { class: "deal-cond deal-example", text: travel ? travel.COPY.exampleBadge : "Example" }));
+    else if (!tv && (deal.condition === "new" || deal.condition === "used")) cardFlags.appendChild(h("span", { class: "deal-cond", text: aff && aff.conditionLabel(deal) ? aff.conditionLabel(deal) : (deal.condition === "new" ? "New" : "Used") }));
+    if (cardFlags.childNodes.length) media.appendChild(cardFlags);
 
-    var saved = favs.has(deal.id);
-    var heart = h("button", { class: "heart", type: "button", "aria-pressed": saved ? "true" : "false", "aria-label": (saved ? "Remove from saved: " : "Save: ") + deal.title }, [heartSvg()]);
-    heart.addEventListener("click", function () {
-      var now = favs.toggle(deal.id);
-      heart.setAttribute("aria-pressed", now ? "true" : "false");
-      heart.setAttribute("aria-label", (now ? "Remove from saved: " : "Save: ") + deal.title);
-      if (onSaveChange) onSaveChange(deal.id, now);
-    });
+    var heart = saveButton(deal, onSaveChange);
 
     var metaBits = [];
     if (retailer && !tv) metaBits.push(retailer);
@@ -606,7 +677,7 @@
           ebayCheckedLine(deal)
         ])]);
 
-    var shareBtn = window.MintFindShare ? window.MintFindShare.iconButton(deal, true) : null;
+    var shareBtn = window.MintFindShare ? window.MintFindShare.iconButton(deal, false) : null;
     return h("li", { class: "deal-card" + (tv ? " deal-card-travel" : "") + (deal.example ? " deal-card-example" : "") }, [
       hit, heart, shareBtn,
       (uc || tv) ? details : null,
@@ -682,9 +753,11 @@
       img.addEventListener("error", function () { img.remove(); });
       media.appendChild(img);
     }
-    if (badge) media.appendChild(badgeEl(badge));
-    if (d.example) media.appendChild(h("span", { class: "deal-cond deal-example", text: travel ? travel.COPY.exampleBadge : "Example" }));
-    else if (showCond) media.appendChild(h("span", { class: "deal-cond", text: aff.conditionLabel(d) }));
+    var listFlags = h("div", { class: "deal-flags" });
+    if (badge) listFlags.appendChild(badgeEl(badge));
+    if (d.example) listFlags.appendChild(h("span", { class: "deal-cond deal-example", text: travel ? travel.COPY.exampleBadge : "Example" }));
+    else if (showCond) listFlags.appendChild(h("span", { class: "deal-cond", text: aff.conditionLabel(d) }));
+    if (listFlags.childNodes.length) media.appendChild(listFlags);
 
     var amazonBits = amazon ? amazonNotes(d, retailer) : null;
     var priceEl = amazon
@@ -747,6 +820,7 @@
     return h("li", { class: "deal-card" + (tv ? " deal-card-travel" : "") + (d.example ? " deal-card-example" : "") }, [
       h("a", { class: "deal-hit", href: d.slug ? "/deal/?s=" + encodeURIComponent(d.slug) : "/deal/?id=" + encodeURIComponent(d.id) }, hitKids),
       shareBtn,
+      saveButton(d),
       (uc || tv) ? details : null,
       h("div", { class: "deal-cta" }, [
         cta,
@@ -775,8 +849,8 @@
         var thumb, metaKids = [], badge = null;
         if (amazon) {
           /* Gold monogram tile instead of a product photo. */
-          thumb = h("span", { class: "top-deals-thumb top-deals-thumb-amazon", "aria-hidden": "true" }, [
-            h("img", { src: "/assets/mark.svg", alt: "", width: "40", height: "40", loading: "lazy", decoding: "async" })
+          thumb = h("span", { class: "top-deals-thumb top-deals-thumb-amazon" }, [
+            h("img", { src: "/assets/mark.svg", alt: "", width: "40", height: "40", loading: "lazy", decoding: "async", "aria-hidden": "true" })
           ]);
           metaKids.push(h("span", { class: "top-deals-amazon-cta", text: aff && aff.ctaLabel ? aff.ctaLabel(d) : "See today's price on Amazon" }));
           badge = h("span", { class: "top-deals-shop" }, [
@@ -789,11 +863,20 @@
           var src = aff && aff.imageUrl ? aff.imageUrl(d) : d.image;
           var img = src ? h("img", { src: src, alt: "", width: "72", height: "72", loading: "lazy", decoding: "async" }) : null;
           thumb = h("span", { class: "top-deals-thumb" + (img ? "" : " is-empty") }, [img]);
+          var railFlags = h("div", { class: "deal-flags" });
+          if (pct != null && !(aff && aff.isAmazonDeal && aff.isAmazonDeal(d))) railFlags.appendChild(h("span", { class: "deal-badge", text: "\u2212" + Math.round(pct) + "%" }));
+          if (aff && (d.condition === "new" || d.condition === "used") && aff.conditionLabel) railFlags.appendChild(h("span", { class: "deal-cond", text: aff.conditionLabel(d) }));
+          if (railFlags.childNodes.length) thumb.appendChild(railFlags);
           if (now) metaKids.push(h("span", { class: "top-deals-price", text: now }));
           if (pct != null) metaKids.push(h("span", { class: "top-deals-save", text: "−" + Math.round(pct) + "%" }));
           var checked = window.MintFindLive && window.MintFindLive.ebayCheckedLabel ? window.MintFindLive.ebayCheckedLabel(d) : "";
           if (checked) metaKids.push(h("span", { class: "top-deals-checked", text: checked }));
         }
+        if (amazon && aff && aff.conditionLabel && (d.condition === "new" || d.condition === "used")) {
+          thumb.appendChild(h("div", { class: "deal-flags" }, [h("span", { class: "deal-cond", text: aff.conditionLabel(d) })]));
+        }
+        if (window.MintFindShare) thumb.appendChild(window.MintFindShare.iconButton(d, false));
+        thumb.appendChild(saveButton(d));
         return h("li", { class: "top-deals-item" + (amazon ? " top-deals-item-amazon" : "") }, [
           h("a", { class: "top-deals-hit", href: href }, [
             thumb,
