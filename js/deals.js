@@ -755,14 +755,6 @@
     ]);
   }
 
-  function countPhrase(n) {
-    var words = ["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen", "Twenty"];
-    var tens = ["", "", "Twenty", "Thirty", "Forty", "Fifty"];
-    var w = n < words.length ? words[n]
-      : (n < 60 ? tens[Math.floor(n / 10)] + (n % 10 ? "-" + words[n % 10].toLowerCase() : "") : String(n));
-    return w + (n === 1 ? " deal" : " deals") + " " + atLeast30() + ".";
-  }
-
   /* Top deals: three fresh deals across all retailers, in a compact gold panel.
      Selection lives in js/live-deals.js (topDeals): newest deals, one per category,
      with one slot kept for the strongest priced deal of £15 or more.
@@ -871,8 +863,6 @@
   function renderShortlist() {
     var grid = document.querySelector(".shortlist-grid");
     if (!grid || !window.MintFindLive) return;
-    var heading = document.getElementById("shortlist-heading");
-    var note = document.querySelector("#shortlist .price-check-note");
     /* While live deals load, the no-JavaScript cards step aside for shimmer skeletons. */
     var fallbackCards = Array.prototype.slice.call(grid.children);
     fallbackCards.forEach(function (c) { c.hidden = true; });
@@ -893,14 +883,10 @@
           body: "Every deal here has its price checked within the last 7 days. Nothing has passed that check just now, and we do not invent deals to fill a gap.",
           actions: [{ label: "How we price", href: "/how-we-price/", ghost: true }]
         }));
-        if (heading) heading.textContent = "Deals " + atLeast30() + ".";
-        if (note) note.textContent = "Checked within the last 7 days, or not shown.";
         return;
       }
       r.rows.forEach(function (d) { grid.appendChild(shortlistCard(d)); });
       if (window.MintFindNewsletter && window.MintFindNewsletter.placeInfeed) window.MintFindNewsletter.placeInfeed(grid);
-      if (heading) heading.textContent = countPhrase(r.rows.length);
-      if (note) note.textContent = window.MintFindLive.checkedRangeText(r.rows) || note.textContent;
     }, function () { restoreFallback(); /* show the cards written in the HTML again */ });
   }
   renderShortlist();

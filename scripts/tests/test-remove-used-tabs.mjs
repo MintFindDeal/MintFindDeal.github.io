@@ -42,6 +42,10 @@ test("home page keeps only Filters & sort in the deals bar", () => {
   assert.equal((bar.match(/<a /g) || []).length, 1);
   assert.match(bar, /Filters &amp; sort/);
   assert.doesNotMatch(home, /Browse All, New or Used/);
+  const head = home.match(/<div class="section-head home-deals-head">[\s\S]*?<\/div>/)[0];
+  assert.doesNotMatch(head, /price-check-note|Prices checked|deals starting at 15% off/i);
+  assert.match(head, /id="shortlist-heading" class="visually-hidden">Deals</);
+  assert.doesNotMatch(read("js/deals.js"), /countPhrase|price-check-note|checkedRangeText/);
 });
 
 test("deals.js has no condition tab or condition filter left", () => {
@@ -75,13 +79,13 @@ test("discount codes page stays: 15% floor, active and expiry checks", () => {
   assert.match(read("index.html"), /href="\/codes\/"/);
 });
 
-test("cache busting: every page loads CSS and JS with ?v=20261218b and nothing older", () => {
+test("cache busting: every page loads CSS and JS with ?v=20261218c and nothing older", () => {
   let n = 0;
   for (const p of pages) {
     const s = read(p);
     const refs = [...s.matchAll(/(?:href|src)="\/(?:css|js)\/[a-z-]+\.(?:css|js)(\?[^"]*)?"/g)];
     assert.ok(refs.length > 0, p);
-    for (const m of refs) { assert.equal(m[1], "?v=20261218b", p + " " + m[0]); n++; }
+    for (const m of refs) { assert.equal(m[1], "?v=20261218c", p + " " + m[0]); n++; }
   }
   assert.ok(n >= 14 * 7);
 });
