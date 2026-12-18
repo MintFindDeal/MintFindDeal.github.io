@@ -134,33 +134,4 @@
     });
   }
 
-  /* Category circles: a real deal photo when we have one, otherwise the gold line icon stays. */
-  function paintCategoryThumbs() {
-    var live = window.MintFindLive;
-    var links = document.querySelectorAll(".cats a[data-cat]");
-    if (!live || !live.loadAll || !links.length) return;
-    live.loadAll().then(function (rows) {
-      var seen = {};
-      (rows || []).forEach(function (d) {
-        var key = d && (d.category_key || "");
-        if (!key || seen[key] || d.hide_price) return;
-        var src = d.image || d.image_url || "";
-        if (!src) return;
-        seen[key] = src;
-      });
-      links.forEach(function (a) {
-        var src = seen[a.getAttribute("data-cat")];
-        var thumb = a.querySelector(".cat-thumb");
-        if (!src || !thumb || thumb.querySelector("img")) return;
-        var img = document.createElement("img");
-        img.alt = "";
-        img.decoding = "async";
-        img.loading = "lazy";
-        img.src = src;
-        img.addEventListener("error", function () { img.remove(); });
-        thumb.appendChild(img);
-      });
-    }, function () { /* the line icon is enough */ });
-  }
-  paintCategoryThumbs();
 })();

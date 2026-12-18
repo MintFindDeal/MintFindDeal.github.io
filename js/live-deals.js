@@ -433,6 +433,10 @@
     opts = opts || {};
     var limit = opts.limit || 3;
     var now = opts.now;
+    var only = opts.category ? String(opts.category) : "";
+    if (only) {
+      rows = (rows || []).filter(function (d) { return categoryKeyOf(d) === only; });
+    }
     if (opts.rank) {
       var rank = opts.rank;
       var scored = [];
@@ -485,7 +489,10 @@
       });
     }
     picked.sort(byAppeal);
-    return picked.map(function (x) { return x.deal; });
+    var out = picked.map(function (x) { return x.deal; });
+    /* A category rail is hidden rather than filled from other shelves. */
+    if (only && out.length < (opts.min || 3)) return [];
+    return out;
   }
   /* "Prices checked 5 Dec 2026" or "Prices checked between 3 Dec and 5 Dec 2026". */
   function checkedRangeText(rows) {

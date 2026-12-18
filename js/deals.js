@@ -806,42 +806,49 @@
         ]);
   }
   window.MintFindDealsUI = { compactDealItem: compactDealItem };
-  function renderTopDeals() {
+  function renderTopDeals(category) {
     var el = document.getElementById("top-deals");
     if (!el || !window.MintFindLive) return;
+    var cat = category || "";
     window.MintFindLive.loadAll().then(function (rows) {
-      var top = window.MintFindLive.topDeals(rows, { limit: 3 });
+      var top = window.MintFindLive.topDeals(rows, cat ? { limit: 8, category: cat, min: 3 } : { limit: 3 });
       clear(el);
-      if (!top.length) { el.hidden = true; return; }
+      if (!top.length) { el.hidden = true; renderSeasonalPicks(rows, [], cat); return; }
       el.hidden = false;
-      el.className = "top-deals";
+      el.className = "top-deals" + (cat ? " is-compact" : "");
       el.appendChild(h("div", { class: "top-deals-head" }, [
         h("p", { class: "top-deals-eyebrow", id: "top-deals-title" }, [h("span", { class: "gold-pill mf-sheen", text: "Top deals" })]),
-        h("a", { class: "top-deals-more", href: "/deals/?sort=discount" }, ["See more"])
+        h("a", { class: "top-deals-more", href: cat ? "/deals/?category=" + encodeURIComponent(cat) + "&sort=discount" : "/deals/?sort=discount" }, ["See more"])
       ]));
       el.setAttribute("role", "region");
       el.setAttribute("aria-labelledby", "top-deals-title");
       var list = h("ol", { class: "top-deals-list deal-rail", tabindex: "0", "aria-label": "Top deals" });
       top.forEach(function (d) { list.appendChild(compactDealItem(d)); });
       el.appendChild(bindRail(list, "deals", 1500));
-      renderSeasonalPicks(rows, top);
+      renderSeasonalPicks(rows, top, cat);
     }, function () { el.hidden = true; });
   }
 
   /* Seasonal Picks (js/seasonal.js): the UK retail season for today's London date, curated from the same
      real live deals as Top deals, preferring deals not already shown there. Hidden when there is nothing to show. */
-  function renderSeasonalPicks(rows, top) {
+  function renderSeasonalPicks(rows, top, category) {
     var el = document.getElementById("seasonal-picks");
     var S = window.MintFindSeasonal;
     if (!el || !S || !window.MintFindLive) return;
+    el.classList.toggle("is-compact", !!category);
     var aff = window.MintFindAffiliate;
     var season = S.seasonFor(new Date());
-    var picks = S.curate(rows, season, {
+    var pool = rows || [];
+    if (category) {
+      pool = pool.filter(function (d) { return window.MintFindLive.categoryKeyOf(d) === category; });
+    }
+    var picks = S.curate(pool, season, {
       limit: 6,
       excludeIds: (top || []).map(function (d) { return d.id; }),
       isAmazon: function (d) { return !!(aff && aff.isAmazonDeal(d)); },
       savingPercent: function (d) { return window.MintFindLive.savingPercent(d); }
     });
+    if (category && picks.length < 3) picks = [];
     clear(el);
     if (!picks.length) { el.hidden = true; return; }
     el.hidden = false;
@@ -855,7 +862,10 @@
     picks.forEach(function (d) { list.appendChild(compactDealItem(d)); });
     el.appendChild(bindRail(list, "picks", 0));
   }
-  renderTopDeals();
+  renderTopDeals((function () {
+    if (!document.getElementById("browse")) return "";
+    try { return new URLSearchParams(location.search).get("category") || ""; } catch (e) { return ""; }
+  })());
 
   /* The home shortlist comes from the live deals list (js/live-deals.js), or from
      items.json if the deals service cannot be reached. The cards written in the HTML
@@ -985,14 +995,14 @@
     }
     clear(els.crumb);
     els.crumb.appendChild(h("li", null, [h("a", { href: "/" }, ["Home"])]));
-    if (d || state.saved || state.q) els.crumb.appendChild(h("li", null, [h("a", { href: "/deals/" }, ["All deals"])]));
     if (sec && d) {
       els.crumb.appendChild(h("li", null, [h("a", { href: "/deals/?category=" + d.key }, [d.label])]));
     }
     els.crumb.appendChild(h("li", { "aria-current": "page" }, [name]));
     document.title = name + " — MintFind";
     document.querySelectorAll(".cats a").forEach(function (a) {
-      a.setAttribute("aria-current", d && a.getAttribute("data-cat") === d.key ? "true" : (!d && !state.saved && a.getAttribute("data-cat") === "all" ? "true" : "false"));
+      var on = !!(d && a.getAttribute("data-cat") === d.key);
+      a.setAttribute("aria-current", on ? "true" : "false");
     });
   }
 
@@ -1197,6 +1207,7 @@
       if (configured) fetchOptions(state.category || null).then(function (o) { if ((state.category || "*") === key) { options = o; drawFilters(); } });
     }
     if (reload) load(false);
+    renderTopDeals(state.category || "");
   }
 
   /* Sort control */
@@ -1215,9 +1226,11 @@
   document.querySelectorAll(".cats a[data-cat]").forEach(function (a) {
     a.addEventListener("click", function (e) {
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
-      e.preventDefault();
       var key = a.getAttribute("data-cat");
-      go({ category: key === "all" ? null : key, saved: null });
+      /* All is a real link to the homepage, so Back returns to the category. */
+      if (key === "all") return;
+      e.preventDefault();
+      go({ category: key, saved: null });
       window.scrollTo({ top: 0 });
     });
   });

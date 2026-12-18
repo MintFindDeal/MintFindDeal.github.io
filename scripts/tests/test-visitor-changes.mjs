@@ -38,7 +38,7 @@ test("every page follows the device theme unless a choice is already stored", ()
     const stored = s.indexOf("localStorage.getItem(\"mintfind.theme\")");
     const scheme = s.indexOf("prefers-color-scheme: light");
     assert.ok(stored < scheme, p + " must read a saved choice before the device setting");
-    assert.match(s, /dedupe\.js\?v=20261218c/, p);
+    assert.match(s, /dedupe\.js\?v=20261218d/, p);
     const dedupeAt = s.indexOf("/js/dedupe.js");
     const liveAt = s.indexOf("/js/live-deals.js");
     assert.ok(dedupeAt > 0 && dedupeAt < liveAt, p);
