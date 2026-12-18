@@ -36,7 +36,7 @@ test("every page follows the device theme unless a choice is already stored", ()
     assert.match(s, /matchMedia\("\(prefers-color-scheme: dark\)"\)/, p);
     assert.match(s, /localStorage\.getItem\("mf-theme-choice"\)/, p);
     assert.match(s, /localStorage\.removeItem\("mintfind\.theme"\)/, p);
-    assert.match(s, /dedupe\.js\?v=20261218i/, p);
+    assert.match(s, /dedupe\.js\?v=20261218k/, p);
     const dedupeAt = s.indexOf("/js/dedupe.js");
     const liveAt = s.indexOf("/js/live-deals.js");
     assert.ok(dedupeAt > 0 && dedupeAt < liveAt, p);
@@ -80,7 +80,12 @@ test("Amazon and eBay deal pages use a solid gold primary button above the expla
   assert.match(css, /\.deal-flags \{[^}]*bottom: 10px;[^}]*left: 10px;[^}]*z-index: 3/);
   assert.match(css, /\.share-btn \{[^}]*left: 8px/);
   assert.match(css, /\.heart \{[^}]*right: 8px/);
-  assert.match(css, /background: rgba\(14, 14, 12, \.6\)/);
+  assert.match(css, /\.deal-card > \.share-btn, \.deal-card > \.heart,\s*\.top-deals-thumb > \.share-btn[\s\S]*background: transparent/);
+  assert.match(css, /\.deal-card > \.share-btn svg, \.top-deals-thumb > \.share-btn svg \{[^}]*width: 16px; height: 16px/);
+  assert.match(css, /\.deal-detail-media > \.share-btn svg \{[^}]*width: 20px; height: 20px/);
+  assert.match(css, /color: #C4A574/);
+  assert.match(css, /drop-shadow\(0 1px 1\.5px rgba\(0, 0, 0, \.7\)\)/);
+  assert.match(css, /min-width: 44px; min-height: 44px/);
   assert.match(css, /\.deal-flags \.deal-badge, \.deal-flags \.deal-cond \{[^}]*position: static/);
 });
 

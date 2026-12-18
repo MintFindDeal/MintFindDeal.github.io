@@ -287,11 +287,28 @@ a:hover { color: var(--gold-hi); }
   color: #f3efe6; cursor: pointer; z-index: 4; filter: none;
   -webkit-tap-highlight-color: transparent;
 }
-.heart { position: absolute; top: 8px; right: 8px; }
+/* Gold icon only. The button is a 44px invisible pad; the glyph sits in the corner. */
+.deal-card > .share-btn, .deal-card > .heart,
+.top-deals-thumb > .share-btn, .top-deals-thumb > .heart,
+.deal-detail-media > .share-btn, .deal-detail-media > .heart {
+  width: 44px; height: 44px; min-width: 44px; min-height: 44px;
+  border: 0; border-radius: 0; background: transparent;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  color: #C4A574;
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .7));
+}
+.deal-card > .share-btn, .top-deals-thumb > .share-btn,
+.deal-detail-media > .share-btn { top: 0; left: 0; right: auto; }
+.deal-card > .heart, .top-deals-thumb > .heart,
+.deal-detail-media > .heart { top: 0; right: 0; }
+.deal-card > .share-btn svg, .top-deals-thumb > .share-btn svg { position: absolute; top: 8px; left: 8px; width: 16px; height: 16px; }
+.deal-card > .heart svg, .top-deals-thumb > .heart svg { position: absolute; top: 8px; right: 8px; width: 16px; height: 16px; }
+.deal-detail-media > .share-btn svg { position: absolute; top: 8px; left: 8px; width: 20px; height: 20px; }
+.deal-detail-media > .heart svg { position: absolute; top: 8px; right: 8px; width: 20px; height: 20px; }
 .heart svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; }
-.heart[aria-pressed="true"] { color: #c4a574; }
-.heart[aria-pressed="true"] svg { fill: #c4a574; stroke: #c4a574; }
-.heart:hover, .share-btn:hover { color: #e4d2a8; border-color: #e4d2a8; }
+.heart[aria-pressed="true"] { color: #C4A574; }
+.heart[aria-pressed="true"] svg { fill: #C4A574; stroke: #C4A574; }
+.heart:hover, .share-btn:hover { color: #e4d2a8; }
 .heart:focus-visible, .share-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .deal-copy { padding: 12px 2px 0; display: flex; flex-direction: column; gap: 2px; flex: 1; }
 .deal-brand { font-size: .72rem; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -684,6 +701,7 @@ a.view-deal.view-deal-primary.view-deal-wide {
 
 /* ---------- Share ---------- */
 .share-btn { position: absolute; top: 8px; left: 8px; right: auto; }
+.heart { position: absolute; top: 8px; right: 8px; }
 .share-btn-with-heart { left: 8px; right: auto; }
 .share-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .share-deal { display: inline-flex; align-items: center; justify-content: center; gap: 12px; width: 100%; max-width: 28rem; min-height: 52px; margin-top: 12px; padding: 0 22px; border: 1px solid var(--gold); background: transparent; color: var(--gold); font: 500 .8rem/1 var(--sans); letter-spacing: .22em; text-transform: uppercase; cursor: pointer; }
