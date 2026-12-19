@@ -155,4 +155,35 @@
     });
   }
 
+  /* Header logo: one intro per session, then a slow gold sweep. Reduced motion stays still. */
+  (function () {
+    var root = document.documentElement;
+    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)");
+    function reduced() { return !!(reduce && reduce.matches); }
+    function startSweep() {
+      if (reduced()) return;
+      root.classList.remove("mf-logo-play");
+      root.classList.add("mf-logo-sweep");
+    }
+    if (reduced()) {
+      root.classList.remove("mf-logo-play");
+    } else if (root.classList.contains("mf-logo-play")) {
+      try { sessionStorage.setItem("mf-logo-intro", "1"); } catch (e) { /* private mode: play once for this load */ }
+      window.setTimeout(startSweep, 1580);
+    } else {
+      startSweep();
+    }
+    document.addEventListener("visibilitychange", function () {
+      root.classList.toggle("mf-logo-paused", document.hidden);
+    });
+    if (reduce && reduce.addEventListener) {
+      reduce.addEventListener("change", function () {
+        if (reduced()) {
+          root.classList.remove("mf-logo-play");
+          root.classList.remove("mf-logo-sweep");
+        }
+      });
+    }
+  })();
+
 })();

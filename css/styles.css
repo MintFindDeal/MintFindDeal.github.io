@@ -126,6 +126,55 @@ a:hover { color: var(--gold-hi); }
 .brand { display: inline-flex; align-items: center; gap: 12px; text-decoration: none; flex: none; }
 .brand-mark { width: 40px; height: 40px; display: block; }
 .wordmark { font-family: var(--serif); font-weight: 500; font-size: 1.7rem; letter-spacing: 0.3em; text-transform: uppercase; color: var(--gold); line-height: 1; padding-left: 0.1em; }
+.wordmark span { display: inline-block; }
+.brand { position: relative; }
+.brand-ring { stroke-dasharray: 2073.5; stroke-dashoffset: 0; }
+.brand-m { transform-box: fill-box; transform-origin: center; }
+html.mf-logo-play .brand-ring { stroke-dashoffset: 2073.5; animation: mf-ring-draw 700ms ease-out forwards; }
+html.mf-logo-play .brand-m { opacity: 0; animation: mf-m-pop 450ms cubic-bezier(.2, 1.15, .3, 1) 650ms forwards; }
+html.mf-logo-play .wordmark span { opacity: 0; animation: mf-letter-rise 300ms ease-out forwards; }
+html.mf-logo-play .wordmark span:nth-child(1) { animation-delay: 1000ms; }
+html.mf-logo-play .wordmark span:nth-child(2) { animation-delay: 1040ms; }
+html.mf-logo-play .wordmark span:nth-child(3) { animation-delay: 1080ms; }
+html.mf-logo-play .wordmark span:nth-child(4) { animation-delay: 1120ms; }
+html.mf-logo-play .wordmark span:nth-child(5) { animation-delay: 1160ms; }
+html.mf-logo-play .wordmark span:nth-child(6) { animation-delay: 1200ms; }
+html.mf-logo-play .wordmark span:nth-child(7) { animation-delay: 1240ms; }
+html.mf-logo-play .wordmark span:nth-child(8) { animation-delay: 1280ms; }
+@keyframes mf-ring-draw { to { stroke-dashoffset: 0; } }
+@keyframes mf-m-pop {
+  0% { opacity: 0; transform: scale(.6); }
+  70% { opacity: 1; transform: scale(1.08); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes mf-letter-rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.brand::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 36%, #C4A574 46%, #F3EFE6 50%, transparent 60%);
+  background-size: 220% 100%;
+  background-repeat: no-repeat;
+  opacity: 0;
+}
+html.mf-logo-sweep .brand::after { opacity: .7; animation: mf-logo-sweep 8s linear infinite; }
+html.mf-logo-paused .brand::after { animation-play-state: paused; }
+@keyframes mf-logo-sweep {
+  0% { background-position: 130% 0; }
+  11.25% { background-position: -30% 0; }
+  100% { background-position: -30% 0; }
+}
+:root[data-theme="light"] .brand::after { opacity: .55; }
+@media (prefers-reduced-motion: reduce) {
+  html.mf-logo-play .brand-ring,
+  html.mf-logo-play .brand-m,
+  html.mf-logo-play .wordmark span { animation: none; opacity: 1; stroke-dashoffset: 0; transform: none; }
+  .brand::after { display: none; animation: none; }
+}
 .search { position: relative; flex: 1 1 auto; max-width: 560px; margin-inline: auto; }
 .search svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--muted); pointer-events: none; }
 .search input { width: 100%; height: 44px; padding: 0 16px 0 42px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--ink); font: 400 0.95rem/1 var(--sans); }

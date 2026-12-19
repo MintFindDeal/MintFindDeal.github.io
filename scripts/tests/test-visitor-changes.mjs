@@ -36,7 +36,7 @@ test("every page follows the device theme unless a choice is already stored", ()
     assert.match(s, /matchMedia\("\(prefers-color-scheme: dark\)"\)/, p);
     assert.match(s, /localStorage\.getItem\("mf-theme-choice"\)/, p);
     assert.match(s, /localStorage\.removeItem\("mintfind\.theme"\)/, p);
-    assert.match(s, /dedupe\.js\?v=20261219a/, p);
+    assert.match(s, /dedupe\.js\?v=20261219b/, p);
     const dedupeAt = s.indexOf("/js/dedupe.js");
     const liveAt = s.indexOf("/js/live-deals.js");
     assert.ok(dedupeAt > 0 && dedupeAt < liveAt, p);

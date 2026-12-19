@@ -33,13 +33,14 @@
   <link rel="manifest" href="/site.webmanifest">
   <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml">
   <script>(function(){var choice="";try{localStorage.removeItem("mintfind.theme");var s=localStorage.getItem("mf-theme-choice");if(s==="light"||s==="dark")choice=s;}catch(e){}var dark=false;if(!choice){try{dark=window.matchMedia("(prefers-color-scheme: dark)").matches;}catch(e){}}var t=choice||(dark?"dark":"light");document.documentElement.setAttribute("data-theme",t);if(choice){var metas=document.querySelectorAll('meta[name="theme-color"]');for(var i=0;i<metas.length;i++){metas[i].setAttribute("content",t==="light"?"#FAF8F4":"#0E0E0C");metas[i].removeAttribute("media");}}})();</script>
-  <link rel="stylesheet" href="/css/styles.css?v=20261219a">
+  <script>(function(){try{if(!sessionStorage.getItem("mf-logo-intro")&&!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches))document.documentElement.classList.add("mf-logo-play");}catch(e){}})();</script>
+  <link rel="stylesheet" href="/css/styles.css?v=20261219b">
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header">
   <div class="wrap bar">
-    <a class="brand" href="/" aria-label="MintFind home"><img class="brand-mark" src="/assets/mark.svg" alt="" width="40" height="40"><span class="wordmark">MINTFIND</span></a>
+    <a class="brand" href="/" aria-label="MintFind"><svg class="brand-mark" viewBox="0 0 1024 1024" width="40" height="40" aria-hidden="true" focusable="false"><defs><linearGradient id="mf-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F6E3A8"/><stop offset=".28" stop-color="#D9B866"/><stop offset=".5" stop-color="#C9A45C"/><stop offset=".72" stop-color="#8E6B2C"/><stop offset="1" stop-color="#E2C47E"/></linearGradient><linearGradient id="mf-g2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F6E3A8"/><stop offset=".5" stop-color="#C9A45C"/><stop offset="1" stop-color="#8A6A2E"/></linearGradient></defs><g transform="translate(512 512) translate(-512 -512)"><circle class="brand-ring" cx="512" cy="512" r="330" fill="none" stroke="url(#mf-g)" stroke-width="10"/><circle cx="512" cy="512" r="308" fill="none" stroke="#C9A45C" stroke-opacity=".35" stroke-width="3"/><g class="brand-m"><path d="M366 650V374L512 560L658 374V650" fill="none" stroke="url(#mf-g2)" stroke-width="46" stroke-linejoin="miter" stroke-miterlimit="10"/></g></g></svg><span class="wordmark" aria-hidden="true"><span>M</span><span>I</span><span>N</span><span>T</span><span>F</span><span>I</span><span>N</span><span>D</span></span></a>
     <form class="search" role="search" action="/deals/" method="get">
       <label class="visually-hidden" for="site-search">Search deals</label>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.500-3.500"/></svg>
@@ -107,14 +108,14 @@
     </div>
   </div>
 </footer>
-<script src="/js/config.js?v=20261219a" defer></script>
-<script src="/js/affiliate.js?v=20261219a" defer></script>
-<script src="/js/dedupe.js?v=20261219a" defer></script>
-<script src="/js/live-deals.js?v=20261219a" defer></script>
-<script src="/js/main.js?v=20261219a" defer></script>
-<script src="/js/suggest.js?v=20261219a" defer></script>
-<script src="/js/newsletter.js?v=20261219a" defer></script>
-<script src="/js/confirm.js?v=20261219a" defer></script>
-<script src="/js/deals.js?v=20261219a" defer></script>
+<script src="/js/config.js?v=20261219b" defer></script>
+<script src="/js/affiliate.js?v=20261219b" defer></script>
+<script src="/js/dedupe.js?v=20261219b" defer></script>
+<script src="/js/live-deals.js?v=20261219b" defer></script>
+<script src="/js/main.js?v=20261219b" defer></script>
+<script src="/js/suggest.js?v=20261219b" defer></script>
+<script src="/js/newsletter.js?v=20261219b" defer></script>
+<script src="/js/confirm.js?v=20261219b" defer></script>
+<script src="/js/deals.js?v=20261219b" defer></script>
 </body>
 </html>
