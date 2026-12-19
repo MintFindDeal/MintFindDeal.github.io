@@ -162,6 +162,14 @@ html.mf-logo-play .wordmark span:nth-child(8) { animation-delay: 1280ms; }
   opacity: 0;
 }
 html.mf-logo-sweep .brand::after { opacity: .7; animation: mf-logo-sweep 8s linear infinite; }
+html.mf-logo-fade .brand-mark,
+html.mf-logo-fade .wordmark { animation: mf-logo-fade 400ms ease forwards; }
+@keyframes mf-logo-fade { to { opacity: 0; } }
+html.mf-logo-paused .brand-ring,
+html.mf-logo-paused .brand-m,
+html.mf-logo-paused .wordmark,
+html.mf-logo-paused .wordmark span,
+html.mf-logo-paused .brand-mark,
 html.mf-logo-paused .brand::after { animation-play-state: paused; }
 @keyframes mf-logo-sweep {
   0% { background-position: 130% 0; }
@@ -172,7 +180,9 @@ html.mf-logo-paused .brand::after { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) {
   html.mf-logo-play .brand-ring,
   html.mf-logo-play .brand-m,
-  html.mf-logo-play .wordmark span { animation: none; opacity: 1; stroke-dashoffset: 0; transform: none; }
+  html.mf-logo-play .wordmark span,
+  html.mf-logo-fade .brand-mark,
+  html.mf-logo-fade .wordmark { animation: none; opacity: 1; stroke-dashoffset: 0; transform: none; }
   .brand::after { display: none; animation: none; }
 }
 .search { position: relative; flex: 1 1 auto; max-width: 560px; margin-inline: auto; }

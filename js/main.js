@@ -155,33 +155,95 @@
     });
   }
 
-  /* Header logo: one intro per session, then a slow gold sweep. Reduced motion stays still. */
+  /* Header logo: intro on every load and every 30s, with a gold sweep in between. */
   (function () {
     var root = document.documentElement;
     var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)");
+    var INTRO_MS = 1580;
+    var FADE_MS = 400;
+    var CYCLE_MS = 30000;
+    var introTimer = 0, replayTimer = 0, fadeTimer = 0;
+    var cycleStarted = Date.now();
+    var hiddenAt = 0;
+    var phaseFn = null, phaseEnds = 0, phaseLeft = 0;
     function reduced() { return !!(reduce && reduce.matches); }
+    function clearTimers() {
+      window.clearTimeout(introTimer);
+      window.clearTimeout(replayTimer);
+      window.clearTimeout(fadeTimer);
+      introTimer = replayTimer = fadeTimer = 0;
+    }
+    function arm(fn, ms) {
+      phaseFn = fn;
+      phaseLeft = ms;
+      phaseEnds = Date.now() + ms;
+      return window.setTimeout(fn, ms);
+    }
     function startSweep() {
-      if (reduced()) return;
+      if (reduced() || document.hidden) return;
       root.classList.remove("mf-logo-play");
+      root.classList.remove("mf-logo-fade");
       root.classList.add("mf-logo-sweep");
+    }
+    function scheduleReplay() {
+      window.clearTimeout(replayTimer);
+      var wait = Math.max(0, CYCLE_MS - (Date.now() - cycleStarted));
+      replayTimer = window.setTimeout(replay, wait);
+    }
+    function finishIntro() {
+      root.classList.remove("mf-logo-play");
+      startSweep();
+      scheduleReplay();
+    }
+    function playIntro() {
+      root.classList.remove("mf-logo-sweep");
+      root.classList.remove("mf-logo-fade");
+      root.classList.remove("mf-logo-play");
+      void root.offsetWidth;
+      root.classList.add("mf-logo-play");
+      cycleStarted = Date.now();
+      introTimer = arm(finishIntro, INTRO_MS);
+    }
+    function replay() {
+      if (reduced() || document.hidden) return;
+      root.classList.remove("mf-logo-sweep");
+      root.classList.add("mf-logo-fade");
+      fadeTimer = arm(playIntro, FADE_MS);
     }
     if (reduced()) {
       root.classList.remove("mf-logo-play");
-    } else if (root.classList.contains("mf-logo-play")) {
-      try { sessionStorage.setItem("mf-logo-intro", "1"); } catch (e) { /* private mode: play once for this load */ }
-      window.setTimeout(startSweep, 1580);
     } else {
-      startSweep();
+      cycleStarted = Date.now();
+      introTimer = arm(finishIntro, INTRO_MS);
     }
     document.addEventListener("visibilitychange", function () {
-      root.classList.toggle("mf-logo-paused", document.hidden);
+      if (document.hidden) {
+        hiddenAt = Date.now();
+        phaseLeft = Math.max(0, phaseEnds - Date.now());
+        root.classList.add("mf-logo-paused");
+        clearTimers();
+      } else {
+        if (hiddenAt) cycleStarted += Date.now() - hiddenAt;
+        hiddenAt = 0;
+        root.classList.remove("mf-logo-paused");
+        if (reduced()) return;
+        if (phaseFn && (root.classList.contains("mf-logo-fade") || root.classList.contains("mf-logo-play"))) {
+          phaseEnds = Date.now() + phaseLeft;
+          if (root.classList.contains("mf-logo-fade")) fadeTimer = window.setTimeout(phaseFn, phaseLeft);
+          else introTimer = window.setTimeout(phaseFn, phaseLeft);
+        } else {
+          startSweep();
+          scheduleReplay();
+        }
+      }
     });
     if (reduce && reduce.addEventListener) {
       reduce.addEventListener("change", function () {
-        if (reduced()) {
-          root.classList.remove("mf-logo-play");
-          root.classList.remove("mf-logo-sweep");
-        }
+        if (!reduced()) return;
+        clearTimers();
+        root.classList.remove("mf-logo-play");
+        root.classList.remove("mf-logo-fade");
+        root.classList.remove("mf-logo-sweep");
       });
     }
   })();
