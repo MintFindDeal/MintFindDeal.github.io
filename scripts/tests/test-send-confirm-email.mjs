@@ -42,6 +42,10 @@ await test("sends an old pending row once and marks it", async () => {
   assert.equal(w.brevo.length, 1);
   assert.ok(w.rows[0].confirm_sent_at);
   assert.ok(w.brevo[0].body.htmlContent.includes("/confirm/?t=" + TOKEN));
+  assert.ok(w.brevo[0].body.htmlContent.includes("MintFind, 55 Lullworth Road, Salford, M30 8WP"));
+  assert.ok(w.brevo[0].body.htmlContent.includes(">Unsubscribe</a>"));
+  assert.ok(w.brevo[0].body.htmlContent.includes(">Privacy policy</a>"));
+  assert.ok(w.brevo[0].body.textContent.includes("MintFind, 55 Lullworth Road, Salford, M30 8WP"));
   const again = await run(w);
   assert.equal(w.brevo.length, 1, "no second email on the next run: " + again.out);
 });

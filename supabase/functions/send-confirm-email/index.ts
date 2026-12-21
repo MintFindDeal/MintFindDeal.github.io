@@ -67,6 +67,7 @@ function fill(template: string, row: { confirm_token: string; unsubscribe_token:
     unsubUrl,
     "",
     "MintFind · hello@mintfind.co.uk",
+    "MintFind, 55 Lullworth Road, Salford, M30 8WP",
     "Privacy: " + vars.privacy_url
   ].join("\n");
   return { html, text };

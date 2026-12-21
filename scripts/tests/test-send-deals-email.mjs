@@ -188,6 +188,10 @@ await test("each email has the person's own unsubscribe link, List-Unsubscribe h
   for (const s of subs) {
     const mail = w.sent.find((m) => m.to[0].email === s.email);
     assert.ok(mail.htmlContent.includes("https://mintfind.co.uk/unsubscribe/?t=" + s.unsubscribe_token));
+    assert.ok(mail.htmlContent.includes("MintFind, 55 Lullworth Road, Salford, M30 8WP"));
+    assert.ok(mail.htmlContent.includes(">Unsubscribe</a>"));
+    assert.ok(mail.htmlContent.includes(">Privacy policy</a>"));
+    assert.ok(mail.textContent.includes("MintFind, 55 Lullworth Road, Salford, M30 8WP"));
     assert.ok(mail.textContent.includes("Unsubscribe: https://mintfind.co.uk/unsubscribe/?t=" + s.unsubscribe_token));
     assert.ok(mail.headers["List-Unsubscribe"].includes("?t=" + s.unsubscribe_token));
     assert.deepEqual(mail.sender, { name: "MintFind", email: "hello@mintfind.co.uk" });

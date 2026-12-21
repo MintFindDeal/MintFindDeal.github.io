@@ -485,6 +485,7 @@ export function renderDigest(deals, ctx) {
   text.push("");
   text.push("Links marked Ad are affiliate links: we may earn a commission, and you do not pay more. As an Amazon Associate I earn from qualifying purchases.");
   text.push(SENDER.name + ", " + SENDER.email);
+  text.push("MintFind, 55 Lullworth Road, Salford, M30 8WP");
   text.push("Unsubscribe: " + UNSUBSCRIBE_PLACEHOLDER);
   text.push("Privacy: " + SITE + "/privacy/#newsletter");
 
