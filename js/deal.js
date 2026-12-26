@@ -289,9 +289,10 @@
       h("div", { class: "wrap", style: "padding:64px 0" }, [
         h("h1", { text: "That deal is not here." }),
         h("p", { text: msg || "It may have been taken down, or the link may be out of date." }),
-        h("p", null, [h("a", { class: "btn", href: "/#shortlist" }, ["Back to the current shortlist"])])
+        h("p", null, [h("a", { class: "btn", href: "/" }, ["Back to the homepage"])])
       ])
     );
+    try { location.replace("/"); } catch (e) { /* the not-here markup stays if the redirect cannot run */ }
   }
 
   /* Live deals list first (js/live-deals.js). items.json is only read if the deals
