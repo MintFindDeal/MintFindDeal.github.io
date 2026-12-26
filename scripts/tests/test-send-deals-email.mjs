@@ -6,7 +6,6 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { crc32, inflateSync } from "node:zlib";
 import { run } from "../send-deals-email.mjs";
 import { eligibleDeals, selectDeals } from "../deals-digest.mjs";
 import { makeWorld, dealRow, amazonRow, ebayRow, subRow, daysAgo, NOW, ENV } from "./digest-mock.mjs";
@@ -441,10 +440,11 @@ await test("dark-mode safe: dark colour-scheme hints, Outlook overrides, brand p
   const w = makeWorld({ deals: mixedRows(), subs: [subRow(1)] });
   await go(w);
   const html = w.sent[0].htmlContent;
-  assert.ok(html.includes('<meta name="color-scheme" content="dark">') && html.includes('<meta name="supported-color-schemes" content="dark">'));
+  assert.ok(html.includes('<meta name="color-scheme" content="light dark">') && html.includes('<meta name="supported-color-schemes" content="light dark">'));
   assert.ok(html.includes("@media (prefers-color-scheme: dark)") && html.includes("[data-ogsc]") && html.includes("[data-ogsb]"));
-  assert.ok(html.includes("background-color:#0E0E0C;background-image:url('https://mintfind.co.uk/assets/email-bg-canvas.png');background-repeat:repeat") && html.includes("background-color:#161614;background-image:url('https://mintfind.co.uk/assets/email-bg-card.png');background-repeat:repeat"));
-  assert.ok(!html.includes("linear-gradient(#0E0E0C") && !html.includes("linear-gradient(#161614"), "canvas and card are PNG tiles, not gradients Outlook Android strips");
+  assert.ok(html.includes('bgcolor="#0E0E0C"') && html.includes("background-color:#0E0E0C") && html.includes('bgcolor="#161614"') && html.includes("background-color:#161614"));
+  assert.ok(!/background-image\s*:/i.test(html) && !/linear-gradient/i.test(html) && !/\sbackground="/i.test(html), "no background images or gradients for Gmail to strip");
+  assert.ok(/<table role="presentation" width="100%"[^>]*bgcolor="#0E0E0C"[^>]*style="width:100%;background-color:#0E0E0C/.test(html), "outer full-width wrapper");
   for (const hex of ["#0E0E0C", "#161614", "#2E2D28", "#F3EFE6", "#C8C2B6", "#8E887E", "#C4A574"]) assert.ok(html.includes(hex), hex);
   assert.ok(!/#fff(fff)?\b/i.test(html) && !/#000(000)?\b/i.test(html), "no pure white or black");
   assert.ok(!/background-color:#C4A574[^"]*color:#(F3EFE6|FFFFFF)/i.test(html.replace(/\s+/g, " ")), "no light text on a gold fill");
@@ -452,53 +452,10 @@ await test("dark-mode safe: dark colour-scheme hints, Outlook overrides, brand p
   assert.ok(!/@media \(prefers-color-scheme: light\)/.test(html));
 });
 
-/* Decode a tiny RGB PNG (no external deps) and return every pixel as [r, g, b]. */
-function pngPixels(buf) {
-  assert.ok(buf.length > 0, "png is non-empty");
-  assert.equal(buf.subarray(0, 8).toString("hex"), "89504e470d0a1a0a", "png signature");
-  let o = 8, width = 0, height = 0, bitDepth = 0, colorType = -1;
-  const idats = [];
-  while (o + 12 <= buf.length) {
-    const len = buf.readUInt32BE(o);
-    const typeBuf = buf.subarray(o + 4, o + 8);
-    const data = buf.subarray(o + 8, o + 8 + len);
-    assert.equal(buf.readUInt32BE(o + 8 + len), crc32(Buffer.concat([typeBuf, data])) >>> 0, "png crc");
-    const type = typeBuf.toString("latin1");
-    if (type === "IHDR") {
-      width = data.readUInt32BE(0);
-      height = data.readUInt32BE(4);
-      bitDepth = data[8];
-      colorType = data[9];
-    } else if (type === "IDAT") idats.push(data);
-    else if (type === "IEND") break;
-    o += 12 + len;
-  }
-  assert.equal(bitDepth, 8);
-  assert.equal(colorType, 2, "RGB, no alpha channel to invert");
-  assert.ok(width > 0 && height > 0);
-  const raw = inflateSync(Buffer.concat(idats));
-  const stride = width * 3;
-  const pixels = [];
-  for (let y = 0; y < height; y++) {
-    assert.equal(raw[y * (stride + 1)], 0, "row filter is None");
-    for (let x = 0; x < width; x++) {
-      const i = y * (stride + 1) + 1 + x * 3;
-      pixels.push([raw[i], raw[i + 1], raw[i + 2]]);
-    }
-  }
-  return pixels;
-}
-
-await test("outlook android: canvas and card PNG tiles are the exact hex, and product photos have no cream gutter", async () => {
-  const canvas = pngPixels(readFileSync(new URL("../../assets/email-bg-canvas.png", import.meta.url)));
-  const card = pngPixels(readFileSync(new URL("../../assets/email-bg-card.png", import.meta.url)));
-  assert.ok(canvas.length >= 1 && canvas.every((p) => p[0] === 14 && p[1] === 14 && p[2] === 12), "email-bg-canvas.png is #0E0E0C");
-  assert.ok(card.length >= 1 && card.every((p) => p[0] === 22 && p[1] === 22 && p[2] === 20), "email-bg-card.png is #161614");
+await test("gmail: canvas and cards use plain dark fills, and product photos have no cream gutter", async () => {
   const w = makeWorld({ deals: mixedRows(), subs: [subRow(1)] });
   await go(w);
   const html = w.sent[0].htmlContent;
-  assert.ok(html.includes('background="https://mintfind.co.uk/assets/email-bg-canvas.png"'));
-  assert.ok(html.includes('background="https://mintfind.co.uk/assets/email-bg-card.png"'));
   assert.ok(!/#ECE8DF/i.test(html), "no cream photo frame");
   assert.ok(!/bgcolor="#F3EFE6"/i.test(html) && !/background-color\s*:\s*#F3EFE6/i.test(html), "no #F3EFE6 cream image-gutter background");
   assert.ok(!/class="frame"/.test(html));
@@ -511,32 +468,26 @@ await test("outlook android: canvas and card PNG tiles are the exact hex, and pr
   assert.ok(!/#(?:FFF|FFFFFF)\b/i.test(photo[0]), "photo is not on a pure white plate");
   const cell = html.slice(Math.max(0, html.indexOf(photo[0]) - 600), html.indexOf(photo[0]));
   assert.ok(!/#F3EFE6|#ECE8DF/.test(cell), "photo wrapper is not a cream gutter");
-  assert.ok(cell.includes("email-bg-card.png") && /padding:0/.test(cell), "photo sits flush on the card tile");
+  assert.ok(cell.includes('bgcolor="#161614"') && cell.includes("background-color:#161614") && /padding:0/.test(cell), "photo sits flush on the card fill");
 });
 
-await test("outlook android: card text cells and amazon cells carry the card PNG, and nested layout cells are not bare dark fills", async () => {
+await test("gmail: wrapping tables and cells carry bgcolor plus background-color, and outline buttons stay transparent", async () => {
   const w = makeWorld({ deals: mixedRows(), subs: [subRow(1)] });
   await go(w);
   const html = w.sent[0].htmlContent;
-  const cardPng = "https://mintfind.co.uk/assets/email-bg-card.png";
-  const textCells = html.match(/<td background="https:\/\/mintfind.co.uk\/assets\/email-bg-card.png" bgcolor="#161614" style="padding:22px 22px 24px;[^"]*">/g) || [];
-  const amazonCells = html.match(/<td background="https:\/\/mintfind.co.uk\/assets\/email-bg-card.png" bgcolor="#161614" style="padding:20px 22px 22px;[^"]*">/g) || [];
+  const textCells = html.match(/<td bgcolor="#161614" style="padding:22px 22px 24px;background-color:#161614;">/g) || [];
+  const amazonCells = html.match(/<td bgcolor="#161614" style="padding:20px 22px 22px;background-color:#161614;">/g) || [];
   assert.ok(textCells.length >= 1, "priced card text cell");
   assert.ok(amazonCells.length >= 1, "amazon card text cell");
-  for (const cell of textCells.concat(amazonCells)) {
-    assert.ok(cell.includes("background-image:url('" + cardPng + "')") && cell.includes("background-repeat:repeat") && cell.includes("background-color:#161614"), "text cell carries the card tile: " + cell);
-  }
   const tags = html.match(/<(?:table|td|body)\b[^>]*>/gi) || [];
   for (const tag of tags) {
-    if (/background-color:\s*#161614/i.test(tag) || /bgcolor="#161614"/i.test(tag)) {
-      assert.ok(tag.includes("email-bg-card.png"), "bare #161614 without card png: " + tag.slice(0, 240));
-    }
-    if (/background-color:\s*#0E0E0C/i.test(tag) || /bgcolor="#0E0E0C"/i.test(tag)) {
-      assert.ok(tag.includes("email-bg-canvas.png"), "bare #0E0E0C without canvas png: " + tag.slice(0, 240));
+    if (/class="cta"/.test(tag) || /background-color:transparent/.test(tag)) continue;
+    if (/^<body\b/i.test(tag) || /bgcolor="#(?:0E0E0C|161614|C4A574)"/i.test(tag) || /background-color:#(?:0E0E0C|161614|C4A574)/i.test(tag)) {
+      assert.ok(/bgcolor="#(?:0E0E0C|161614|C4A574)"/i.test(tag) && /background-color:#(?:0E0E0C|161614|C4A574)/i.test(tag), "fill is both bgcolor and background-color: " + tag.slice(0, 240));
     }
   }
-  const priceTables = html.match(/<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;background-color:transparent;">/g) || [];
-  assert.ok(priceTables.length >= textCells.length, "price row tables stay transparent");
+  const priceTables = html.match(/<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#161614" style="width:100%;background-color:#161614;">/g) || [];
+  assert.ok(priceTables.length >= textCells.length, "price row tables carry the card fill");
   const buttonTables = html.match(/<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:16px 0 0;background-color:transparent;">/g) || [];
   assert.ok(buttonTables.length >= textCells.length + amazonCells.length, "CTA button tables stay transparent");
   const adRows = html.match(/<td style="padding:10px 0 0;background-color:transparent;">/g) || [];

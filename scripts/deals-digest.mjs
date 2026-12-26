@@ -282,19 +282,16 @@ export function selectDeals(deals, categories, max) {
 /* ---------- HTML and text ---------- */
 
 /* MintFind palette. Never pure white or pure black: mail apps invert those.
-   Canvas and card are PNG tiles. Outlook Android strips linear-gradient and
-   lightens #0E0E0C and #161614 to grey; it cannot invert a real PNG. */
+   Backgrounds are plain bgcolor plus background-color. Gmail can drop a style
+   that contains a quoted url() or a gradient, which left the cream text on white. */
 const C = { canvas: "#0E0E0C", card: "#161614", line: "#2E2D28", ink: "#F3EFE6", soft: "#C8C2B6", muted: "#8E887E", gold: "#C4A574" };
 const FONT_SANS = "Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif";
 const FONT_SERIF = "'Cormorant Garamond',Georgia,'Times New Roman',serif";
-const BG_CANVAS = SITE + "/assets/email-bg-canvas.png";
-const BG_CARD = SITE + "/assets/email-bg-card.png";
-const solid = (hex) => "background-color:" + hex + ";background-image:linear-gradient(" + hex + "," + hex + ");";
-const pngFill = (hex, url) => "background-color:" + hex + ";background-image:url('" + url + "');background-repeat:repeat;";
-/* Nested layout cells must not set a dark hex on their own. Outlook Android greys any td that has #0E0E0C or #161614 without a PNG tile, which would paint over the parent tile. */
+const fill = (hex) => "background-color:" + hex + ";";
+/* Outline buttons stay transparent so the card or canvas colour shows through the gold edge. */
 const CLEAR = "background-color:transparent;";
 
-/* Outline gold button: gold hairline, cream text, transparent so the card or canvas PNG shows through. */
+/* Outline gold button: gold hairline, cream text, transparent so the card or canvas colour shows through. */
 function buttonHtml(href, label, ad) {
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:16px 0 0;${CLEAR}">
                       <tr>
@@ -312,7 +309,7 @@ function buttonHtml(href, label, ad) {
 }
 
 function cardOpen() {
-  return `<table class="card" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" background="${BG_CARD}" bgcolor="${C.card}" style="width:100%;${pngFill(C.card, BG_CARD)}border:1px solid ${C.line};margin:0 0 18px;">`;
+  return `<table class="card" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.card}" style="width:100%;${fill(C.card)}border:1px solid ${C.line};margin:0 0 18px;">`;
 }
 
 /* Photo-first deal card (eBay and other retailers): picture, price, saving. */
@@ -322,7 +319,7 @@ function visualCardHtml(d, mediaHref, buttonHref, buttonLabel, showAd) {
   const meta = [d.retailer, d.used ? "Used" : "", category].filter(Boolean).map(escapeHtml).join(" &middot; ");
   const image = d.image
     ? `<tr>
-                  <td align="center" background="${BG_CARD}" bgcolor="${C.card}" style="padding:0;${pngFill(C.card, BG_CARD)}line-height:0;font-size:0;border-radius:8px;">
+                  <td align="center" bgcolor="${C.card}" style="padding:0;${fill(C.card)}line-height:0;font-size:0;border-radius:8px;">
                     <a href="${escapeHtml(mediaHref)}" style="text-decoration:none;">
                       <img class="deal-img" src="${escapeHtml(d.image)}" width="544" alt="${title}" style="display:block;width:100%;max-width:100%;height:auto;max-height:240px;border:1px solid ${C.line};border-radius:8px;object-fit:contain;box-sizing:border-box;">
                     </a>
@@ -332,7 +329,7 @@ function visualCardHtml(d, mediaHref, buttonHref, buttonLabel, showAd) {
     : "";
   const pctNow = d.used ? d.used.pct : d.pct;
   const badge = pctNow != null
-    ? `<table role="presentation" align="right" cellpadding="0" cellspacing="0" border="0" style="${CLEAR}"><tr><td class="badge" bgcolor="${C.gold}" style="${solid(C.gold)}border-radius:999px;padding:5px 12px;"><span class="badge-text" style="font-family:${FONT_SANS};font-size:13px;font-weight:600;letter-spacing:0.02em;color:${C.canvas};">\u2212${pctNow}%</span></td></tr></table>`
+    ? `<table role="presentation" align="right" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.card}" style="${fill(C.card)}"><tr><td class="badge" bgcolor="${C.gold}" style="${fill(C.gold)}border-radius:999px;padding:5px 12px;"><span class="badge-text" style="font-family:${FONT_SANS};font-size:13px;font-weight:600;letter-spacing:0.02em;color:${C.canvas};">\u2212${pctNow}%</span></td></tr></table>`
     : "";
   const was = d.was && d.was !== d.price
     ? `<span class="muted" style="font-family:${FONT_SANS};font-size:14px;color:${C.muted};${d.wasLabel === "Was" ? "text-decoration:line-through;" : ""}">${escapeHtml(d.wasLabel)} ${escapeHtml(d.was)}</span>`
@@ -347,15 +344,15 @@ function visualCardHtml(d, mediaHref, buttonHref, buttonLabel, showAd) {
   }
   return cardOpen() + `
                 ${image}<tr>
-                  <td background="${BG_CARD}" bgcolor="${C.card}" style="padding:22px 22px 24px;${pngFill(C.card, BG_CARD)}">
+                  <td bgcolor="${C.card}" style="padding:22px 22px 24px;${fill(C.card)}">
                     <p class="muted" style="margin:0 0 8px;font-family:${FONT_SANS};font-size:11px;font-weight:600;letter-spacing:0.14em;text-transform:uppercase;color:${C.muted};">${meta}</p>
                     <p class="ink" style="margin:0 0 14px;font-family:${FONT_SERIF};font-size:23px;line-height:1.25;font-weight:500;color:${C.ink};">
                       <a href="${escapeHtml(mediaHref)}" class="ink" style="color:${C.ink};text-decoration:none;${CLEAR}">${title}</a>
                     </p>
-                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;${CLEAR}">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.card}" style="width:100%;${fill(C.card)}">
                       <tr>
-                        <td valign="middle" style="padding:0;${CLEAR}"><span class="ink" style="font-family:${FONT_SANS};font-size:26px;font-weight:700;line-height:1.2;color:${C.ink};${CLEAR}">${escapeHtml(d.price || "")}</span></td>
-                        <td valign="middle" align="right" style="padding:0;${CLEAR}">${badge}</td>
+                        <td valign="middle" bgcolor="${C.card}" style="padding:0;${fill(C.card)}"><span class="ink" style="font-family:${FONT_SANS};font-size:26px;font-weight:700;line-height:1.2;color:${C.ink};">${escapeHtml(d.price || "")}</span></td>
+                        <td valign="middle" align="right" bgcolor="${C.card}" style="padding:0;${fill(C.card)}">${badge}</td>
                       </tr>
                     </table>
                     <p style="margin:6px 0 0;font-family:${FONT_SANS};font-size:14px;line-height:1.5;">${[was, saving].filter(Boolean).join(" &nbsp;&middot;&nbsp; ")}</p>${bits.length ? `
@@ -372,7 +369,7 @@ function amazonCardHtml(d, utm) {
   const meta = [d.retailer || "Amazon", CATEGORY_LABEL[d.category] || ""].filter(Boolean).map(escapeHtml).join(" &middot; ");
   return cardOpen() + `
                 <tr>
-                  <td background="${BG_CARD}" bgcolor="${C.card}" style="padding:20px 22px 22px;${pngFill(C.card, BG_CARD)}">
+                  <td bgcolor="${C.card}" style="padding:20px 22px 22px;${fill(C.card)}">
                     <p class="muted" style="margin:0 0 8px;font-family:${FONT_SANS};font-size:11px;font-weight:600;letter-spacing:0.14em;text-transform:uppercase;color:${C.muted};">${meta}</p>
                     <p class="ink" style="margin:0 0 10px;font-family:${FONT_SERIF};font-size:21px;line-height:1.25;font-weight:500;color:${C.ink};">
                       <a href="${escapeHtml(utm)}" class="ink" style="color:${C.ink};text-decoration:none;${CLEAR}">${escapeHtml(d.title)}</a>
@@ -398,9 +395,9 @@ export function cardHtml(d, campaign) {
 }
 
 function headingHtml(label, note) {
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" background="${BG_CANVAS}" bgcolor="${C.canvas}" style="width:100%;margin:6px 0 4px;${pngFill(C.canvas, BG_CANVAS)}">
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.canvas}" style="width:100%;margin:6px 0 4px;${fill(C.canvas)}">
                 <tr>
-                  <td class="hair" background="${BG_CANVAS}" bgcolor="${C.canvas}" style="padding:10px 0 14px;border-top:1px solid ${C.line};${pngFill(C.canvas, BG_CANVAS)}">
+                  <td class="hair" bgcolor="${C.canvas}" style="padding:10px 0 14px;border-top:1px solid ${C.line};${fill(C.canvas)}">
                     <p class="gold" style="margin:0;font-family:${FONT_SANS};font-size:11px;font-weight:600;letter-spacing:0.22em;text-transform:uppercase;color:${C.gold};">${escapeHtml(label)}</p>${note ? `
                     <p class="muted" style="margin:6px 0 0;font-family:${FONT_SANS};font-size:13px;line-height:1.5;color:${C.muted};">${escapeHtml(note)}</p>` : ""}
                   </td>
