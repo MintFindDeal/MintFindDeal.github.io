@@ -950,23 +950,31 @@
     try { return new URLSearchParams(location.search).get("category") || ""; } catch (e) { return ""; }
   })());
 
-  /* The home shortlist comes from the live deals list (js/live-deals.js), or from
-     items.json if the deals service cannot be reached. The cards written in the HTML
-     are only for visitors without JavaScript. */
+  /* The home shortlist comes only from the live deals list (js/live-deals.js, Supabase).
+     The HTML holds shimmer skeletons and no deal links, so nothing stale can be tapped
+     before, or without, the live list. If the live list cannot be loaded, a neutral
+     message links to the deals page instead of showing old deal cards. */
   function renderShortlist() {
     var grid = document.querySelector(".shortlist-grid");
-    if (!grid || !window.MintFindLive) return;
-    /* While live deals load, the no-JavaScript cards step aside for shimmer skeletons. */
-    var fallbackCards = Array.prototype.slice.call(grid.children);
-    fallbackCards.forEach(function (c) { c.hidden = true; });
+    if (!grid) return;
+    function showUnavailable() {
+      grid.setAttribute("data-source", "unavailable");
+      grid.removeAttribute("aria-busy");
+      clear(grid);
+      grid.appendChild(emptyState({
+        title: "Deals could not be loaded",
+        body: "Check your connection, then try again. You can also open the deals page.",
+        actions: [
+          { label: "Try again", onclick: function () { renderShortlist(); } },
+          { label: "Browse all deals", href: "/deals/", ghost: true }
+        ]
+      }));
+    }
+    if (!window.MintFindLive || !window.MintFindLive.loadHomeShortlist) { showUnavailable(); return; }
+    clear(grid);
     skeletons(6).forEach(function (sk) { grid.appendChild(sk); });
     grid.setAttribute("aria-busy", "true");
-    function restoreFallback() {
-      grid.removeAttribute("aria-busy");
-      Array.prototype.slice.call(grid.querySelectorAll(".deal-card-skeleton")).forEach(function (sk) { sk.remove(); });
-      fallbackCards.forEach(function (c) { c.hidden = false; });
-    }
-    window.MintFindLive.loadShortlist(60).then(function (r) {
+    window.MintFindLive.loadHomeShortlist(60).then(function (r) {
       grid.setAttribute("data-source", r.from);
       grid.removeAttribute("aria-busy");
       clear(grid);
@@ -980,7 +988,7 @@
       }
       r.rows.forEach(function (d) { grid.appendChild(shortlistCard(d)); });
       if (window.MintFindNewsletter && window.MintFindNewsletter.placeInfeed) window.MintFindNewsletter.placeInfeed(grid);
-    }, function () { restoreFallback(); /* show the cards written in the HTML again */ });
+    }, showUnavailable);
   }
   renderShortlist();
 

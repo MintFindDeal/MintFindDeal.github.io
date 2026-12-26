@@ -118,7 +118,7 @@ test("reduced motion plan: nothing animates", () => {
 test("skeletons: card-shaped, aria-hidden, GPU shimmer that stops under reduced motion, both themes", () => {
   assert.match(dealsJs, /class: "deal-card deal-card-skeleton", "aria-hidden": "true"/);
   assert.match(dealsJs, /skeleton skeleton-media/);
-  assert.match(dealsJs, /restoreFallback\(\)/, "home falls back to the HTML cards if loading fails");
+  assert.doesNotMatch(dealsJs, /restoreFallback/, "home never restores stale HTML deal cards");
   assert.match(css, /\.skeleton::after \{[^}]*transform: translate3d\(-100%, 0, 0\);[^}]*animation: mf-skel-sweep/);
   assert.match(css, /@keyframes mf-skel-sweep \{ to \{ transform: translate3d\(100%, 0, 0\); \} \}/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ \.skeleton::after \{ display: none; animation: none; \} \}/);

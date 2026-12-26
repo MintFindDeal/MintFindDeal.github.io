@@ -299,6 +299,18 @@
       }, function (err) { return fallback(String(err && err.message || err)); });
   }
 
+  /* Home shortlist: live deals only. Unlike loadShortlist, this never falls back to
+     items.json, and a failed request rejects so the page can show a neutral message.
+     An empty live list resolves with no rows. */
+  function loadHomeShortlist(limit) {
+    limit = limit || 12;
+    return fetchRows(liveQuery(["order=discount_percent.desc.nullslast,checked_at.desc,id.desc", "limit=60"]))
+      .then(function (rows) {
+        var ok = dedupeShowable(rows.filter(function (d) { return isShowable(d); }));
+        return { rows: ok.slice(0, limit), from: "live" };
+      });
+  }
+
   /* Every deal that can be shown right now, for the search suggestions. Live first;
      items.json if the service fails or has nothing to show. Cached for the page visit. */
   var allCache = null;
@@ -525,6 +537,7 @@
     rankBySaving: rankBySaving,
     topDeals: topDeals,
     loadShortlist: loadShortlist,
+    loadHomeShortlist: loadHomeShortlist,
     loadAll: loadAll,
     loadOne: loadOne,
     checkedRangeText: checkedRangeText
