@@ -2,34 +2,70 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://mintfind.co.uk/</loc>
-    <lastmod>2026-12-05</lastmod>
-  </url>
-  <url>
-    <loc>https://mintfind.co.uk/codes/</loc>
-    <lastmod>2026-12-06</lastmod>
+    <lastmod>2026-12-26</lastmod>
   </url>
   <url>
     <loc>https://mintfind.co.uk/deals/</loc>
-    <lastmod>2026-11-30</lastmod>
+    <lastmod>2026-12-26</lastmod>
+  </url>
+  <url>
+    <loc>https://mintfind.co.uk/deals/?category=clothing</loc>
+    <lastmod>2026-12-26</lastmod>
+  </url>
+  <url>
+    <loc>https://mintfind.co.uk/deals/?category=beauty</loc>
+    <lastmod>2026-12-26</lastmod>
+  </url>
+  <url>
+    <loc>https://mintfind.co.uk/deals/?category=jewellery</loc>
+    <lastmod>2026-12-26</lastmod>
+  </url>
+  <url>
+    <loc>https://mintfind.co.uk/deals/?category=home</loc>
+    <lastmod>2026-12-26</lastmod>
+  </url>
+  <url>
+    <loc>https://mintfind.co.uk/deals/?category=electricals</loc>
+    <lastmod>2026-12-26</lastmod>
+  </url>
+  <url>
+    <loc>https://mintfind.co.uk/deals/?category=sports</loc>
+    <lastmod>2026-12-26</lastmod>
+  </url>
+  <url>
+    <loc>https://mintfind.co.uk/deals/?category=outdoor</loc>
+    <lastmod>2026-12-26</lastmod>
+  </url>
+  <url>
+    <loc>https://mintfind.co.uk/deals/?category=travel</loc>
+    <lastmod>2026-12-26</lastmod>
+  </url>
+  <url>
+    <loc>https://mintfind.co.uk/deals/?category=office</loc>
+    <lastmod>2026-12-26</lastmod>
+  </url>
+  <url>
+    <loc>https://mintfind.co.uk/codes/</loc>
+    <lastmod>2026-12-26</lastmod>
   </url>
   <url>
     <loc>https://mintfind.co.uk/how-we-price/</loc>
-    <lastmod>2026-12-05</lastmod>
+    <lastmod>2026-12-26</lastmod>
   </url>
   <url>
     <loc>https://mintfind.co.uk/about/</loc>
-    <lastmod>2026-11-30</lastmod>
+    <lastmod>2026-12-26</lastmod>
   </url>
   <url>
     <loc>https://mintfind.co.uk/privacy/</loc>
-    <lastmod>2026-11-30</lastmod>
+    <lastmod>2026-12-26</lastmod>
   </url>
   <url>
     <loc>https://mintfind.co.uk/terms/</loc>
-    <lastmod>2026-11-30</lastmod>
+    <lastmod>2026-12-26</lastmod>
   </url>
   <url>
     <loc>https://mintfind.co.uk/affiliate-disclosure/</loc>
-    <lastmod>2026-11-30</lastmod>
+    <lastmod>2026-12-26</lastmod>
   </url>
 </urlset>

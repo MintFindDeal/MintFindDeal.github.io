@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>MintFind — All your deals in one place</title>
-  <meta name="description" content="All your UK deals in one place, starting at 15% off — new and used, across Clothing &amp; Shoes, Home &amp; Furniture, Electricals, Jewellery &amp; Watches, Outdoor &amp; Camping, Travel &amp; Holiday, Sports &amp; Fitness, Beauty &amp; Hair, and Office.">
+  <meta name="description" content="MintFind is a UK deals site. Every deal is hand-checked against price history, starting at 15% off, new and used, across nine categories.">
   <link rel="canonical" href="https://mintfind.co.uk/">
   <meta name="robots" content="index, follow">
   <meta name="theme-color" content="#FAF8F4" media="(prefers-color-scheme: light)">
@@ -14,7 +14,7 @@
   <meta name="author" content="MintFind">
   <meta name="google-site-verification" content="3zA8DQY2ZdBqQRNvNdvfPC2CoEWA3-wftDfF_xcXPec">
   <meta property="og:title" content="MintFind — All your deals in one place">
-  <meta property="og:description" content="All your UK deals in one place, starting at 15% off — new and used, across Clothing &amp; Shoes, Home &amp; Furniture, Electricals, Jewellery &amp; Watches, Outdoor &amp; Camping, Travel &amp; Holiday, Sports &amp; Fitness, Beauty &amp; Hair, and Office.">
+  <meta property="og:description" content="MintFind is a UK deals site. Every deal is hand-checked against price history, starting at 15% off, new and used, across nine categories.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://mintfind.co.uk/">
   <meta property="og:image" content="https://mintfind.co.uk/assets/og.png">
@@ -25,7 +25,7 @@
   <meta property="og:site_name" content="MintFind">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="MintFind — All your deals in one place">
-  <meta name="twitter:description" content="All your UK deals in one place, starting at 15% off — new and used, across Clothing &amp; Shoes, Home &amp; Furniture, Electricals, Jewellery &amp; Watches, Outdoor &amp; Camping, Travel &amp; Holiday, Sports &amp; Fitness, Beauty &amp; Hair, and Office.">
+  <meta name="twitter:description" content="MintFind is a UK deals site. Every deal is hand-checked against price history, starting at 15% off, new and used, across nine categories.">
   <meta name="twitter:image" content="https://mintfind.co.uk/assets/og.png">
   <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -41,17 +41,47 @@
     "@context": "https://schema.org",
     "@graph": [
       {
+        "@type": "Organization",
+        "@id": "https://mintfind.co.uk/#organization",
+        "name": "MintFind",
+        "url": "https://mintfind.co.uk",
+        "logo": "https://mintfind.co.uk/assets/logo.png",
+        "email": "hello@mintfind.co.uk",
+        "areaServed": "GB",
+        "sameAs": ["https://www.instagram.com/mintfinduk/"]
+      },
+      {
         "@type": "WebSite",
         "name": "MintFind",
-        "url": "https://mintfind.co.uk/",
+        "url": "https://mintfind.co.uk",
         "potentialAction": {"@type": "SearchAction", "target": "https://mintfind.co.uk/deals/?q={search_term_string}", "query-input": "required name=search_term_string"},
-        "description": "All your UK deals in one place, starting at 15% off — new and used, across Clothing & Shoes, Home & Furniture, Electricals, Jewellery & Watches, Outdoor & Camping, Travel & Holiday, Sports & Fitness, Beauty & Hair, and Office.",
-        "publisher": {
-          "@type": "Organization",
-          "name": "MintFind",
-          "url": "https://mintfind.co.uk/",
-          "logo": "https://mintfind.co.uk/assets/logo.png"
-        }
+        "description": "MintFind is a UK deals site. Every deal is hand-checked against price history, starting at 15% off.",
+        "publisher": {"@id": "https://mintfind.co.uk/#organization"}
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "What is MintFind?",
+            "acceptedAnswer": {"@type": "Answer", "text": "MintFind is a UK deals site and app, run by a small UK team. It lists hand-checked deals starting at 15% off."}
+          },
+          {
+            "@type": "Question",
+            "name": "How do you check a deal is real?",
+            "acceptedAnswer": {"@type": "Answer", "text": "We compare the price with the item's recent price history from the same seller, never an inflated RRP or was price. How we price: https://mintfind.co.uk/how-we-price/"}
+          },
+          {
+            "@type": "Question",
+            "name": "Do you earn from links?",
+            "acceptedAnswer": {"@type": "Answer", "text": "Yes. Some links are affiliate links, at no extra cost to you. Affiliate disclosure: https://mintfind.co.uk/affiliate-disclosure/"}
+          },
+          {
+            "@type": "Question",
+            "name": "How often are deals updated?",
+            "acceptedAnswer": {"@type": "Answer", "text": "Every day. Expired or sold-out deals are hidden."}
+          }
+        ]
       },
       {
         "@type": "SoftwareApplication",
@@ -59,7 +89,7 @@
         "applicationCategory": "ShoppingApplication",
         "operatingSystem": "iOS, Android",
         "url": "https://mintfind.co.uk/",
-        "description": "All your UK deals in one place, starting at 15% off — new and used, across Clothing & Shoes, Home & Furniture, Electricals, Jewellery & Watches, Outdoor & Camping, Travel & Holiday, Sports & Fitness, Beauty & Hair, and Office.",
+        "description": "MintFind is a UK deals site. Every deal is hand-checked against price history, starting at 15% off.",
         "offers": {
           "@type": "Offer",
           "price": "0",
@@ -997,9 +1027,25 @@
     <div class="wrap">
       <div class="section-head">
         <p class="eyebrow">FAQ</p>
-        <h2 id="faq-heading">Before you wait for launch.</h2>
+        <h2 id="faq-heading">Questions about MintFind.</h2>
       </div>
       <div class="faq">
+        <details>
+          <summary>What is MintFind?</summary>
+          <p>MintFind is a UK deals site and app, run by a small UK team. It lists hand-checked deals starting at 15% off.</p>
+        </details>
+        <details>
+          <summary>How do you check a deal is real?</summary>
+          <p>We compare the price with the item&rsquo;s recent price history from the same seller, never an inflated RRP or &ldquo;was&rdquo; price. <a href="/how-we-price/">How we price</a>.</p>
+        </details>
+        <details>
+          <summary>Do you earn from links?</summary>
+          <p>Yes. Some links are affiliate links, at no extra cost to you. <a href="/affiliate-disclosure/">Affiliate disclosure</a>.</p>
+        </details>
+        <details>
+          <summary>How often are deals updated?</summary>
+          <p>Every day. Expired or sold-out deals are hidden.</p>
+        </details>
         <details>
           <summary>When can I download it?</summary>
           <p>Not yet. MintFind is launching soon on the App Store and Google Play. There is no public build, no review score and no download total. Use the launch note if you want an email when that changes.</p>
@@ -1021,8 +1067,8 @@
           <p>We do not claim a partnership with any shop. A retailer or marketplace appearing in the list means a listing there cleared our 15% discount floor, nothing more. Some links are affiliate links, and they are labelled Ad. <a href="/affiliate-disclosure/">Affiliate disclosure</a>.</p>
         </details>
         <details>
-          <summary>How often is the list updated?</summary>
-          <p>Every six hours. Stock and prices can change at the retailer sooner than that. If a deal has gone, that is the seller's listing moving, not a reserved item.</p>
+          <summary>Can a price change after it is listed?</summary>
+          <p>Yes. Stock and prices can change at the retailer. If a deal has gone, that is the seller&rsquo;s listing moving, not a reserved item.</p>
         </details>
         <details>
           <summary>Where are favourites stored?</summary>
