@@ -82,6 +82,7 @@
     if (!x.amazon && x.image) img = x.image.charAt(0) === "/" ? window.location.origin + x.image : (safeUrl(x.image) ? x.image : "");
     setMeta('meta[name="description"]', "content", text);
     setMeta('link[rel="canonical"]', "href", pageUrl);
+    setMeta('meta[name="robots"]', "content", "index, follow");
     setMeta('meta[property="og:title"]', "content", title);
     setMeta('meta[property="og:description"]', "content", text);
     setMeta('meta[property="og:url"]', "content", pageUrl);

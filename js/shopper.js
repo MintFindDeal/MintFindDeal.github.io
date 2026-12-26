@@ -11,7 +11,7 @@
   var EMAIL = "hello@mintfind.co.uk";
   var MIN_RESULTS = 3;
   var MIN_SAVING = 15;
-  var STARTER_PROMPTS = ["Gift for my dad under £50", "Waterproof hiking boots", "Noise cancelling headphones", "Used watch under £150", "Air fryer"];
+  var STARTER_PROMPTS = ["Gift for my dad under £50", "Waterproof hiking boots", "Noise cancelling headphones", "Watch under £150", "Air fryer"];
   var BUDGET_PATTERNS = [
   { re: /\b(?:under|below|less than|cheaper than|lower than|sub)\s*£?\s*(\d+(?:\.\d{1,2})?)/i, inclusive: false },
   { re: /\b(?:max(?:imum)?|up ?to|no more than|at most|within)\s*(?:of\s*)?£?\s*(\d+(?:\.\d{1,2})?)/i, inclusive: true },

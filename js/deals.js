@@ -1060,7 +1060,7 @@
     var sec = state.section ? sectionMeta(state.section) : null;
     var name = state.saved ? "Saved" : sec ? sec.label : d ? d.label : state.q ? "Search results" : "All deals";
     els.title.textContent = name;
-    var base = "Deals " + atLeast30() + ", new and used";
+    var base = "Hand-checked UK deals " + atLeast30();
     els.lede.textContent = state.saved ? "Deals you have saved. They stay on this device, not in an account."
       : state.q ? "Showing matches for “" + state.q + "”. " + base + "."
       : sec && d ? base + ". " + d.label + ", " + sec.label + "."
