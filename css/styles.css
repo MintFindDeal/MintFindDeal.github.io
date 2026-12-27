@@ -1808,6 +1808,8 @@ html.mf-scrolled .brand-mark { transform: scale(.92); }
 /* Fixed 2-column tab grid: the same three rows whichever tab is active, so nothing moves. */
 .ts-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px 0 0; }
 .ts-tab:last-child { grid-column: 1 / -1; }
+.ts-tab:last-child:not(.is-on) { margin-bottom: 16px; border-bottom: 2px solid #8A8175; border-radius: 12px; }
+.ts-tabs:has(.ts-tab:last-child:not(.is-on)) + .ts-panel { border-radius: 16px; }
 .ts-tab { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px; padding: 8px 16px; border: 2px solid #8A8175; border-bottom: 0; border-radius: 12px 12px 0 0; background: #1C1B18; color: #F8F3E8; font: 600 18px/1.2 var(--sans); white-space: normal; text-align: center; cursor: pointer; }
 .ts-tab-icon { display: inline-flex; }
 .ts-tab-icon svg { width: 24px; height: 24px; }

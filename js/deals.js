@@ -520,7 +520,7 @@
     ["flights", "Flights"],
     ["stays", "Stays"],
     ["car_hire", "Car Hire"],
-    ["tours", "Tours & Days Out"],
+    ["tours", "Tours & Trips"],
     ["luggage", "Luggage"]
   ];
   function travelTypeOf(d) {
@@ -1115,7 +1115,7 @@
         els.note.hidden = false;
         clear(els.note);
         /* Short line only. The full travel pricing explanation stays on /how-we-price/. */
-        els.note.appendChild(document.createTextNode("Flights, stays, car hire, days out and luggage, all in one place. "));
+        els.note.appendChild(document.createTextNode("Flights, stays, car hire, trips and luggage, all in one place. "));
         els.note.appendChild(h("a", { href: "/how-we-price/", text: "How we price travel" }));
       } else {
         els.note.hidden = true;
@@ -1149,7 +1149,7 @@
     ["flights", "Flights", "M3 13.5 21 8l-5.2 9.2-2.2-4.2-4.6 1.6 1.2-2.6z"],
     ["stays", "Stays", "M3 18V8M3 14h18v4M7 14v-3h5v3M12 11h6a3 3 0 0 1 3 3"],
     ["car_hire", "Car Hire", "M4 15v-3l2-5h12l2 5v3M4 15h16M7 15v2M17 15v2M6.5 12h11"],
-    ["tours", "Tours & Days Out", "M12 21s-6-5.2-6-10a6 6 0 0 1 12 0c0 4.8-6 10-6 10zM12 11.5a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6z"],
+    ["tours", "Tours & Trips", "M12 21s-6-5.2-6-10a6 6 0 0 1 12 0c0 4.8-6 10-6 10zM12 11.5a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6z"],
     ["luggage", "Luggage", "M7 8h10v12H7zM10 8V5h4v3M10 11v6M14 11v6"]
   ];
   var STAY_KINDS = ["Hotels", "B&Bs", "Apartments", "Holiday Homes", "Hostels", "Camping & Glamping"];
@@ -1262,7 +1262,7 @@
         body.appendChild(pair(travelField("Pick-up day", ICON_CAL, "Next weekend"), travelField("Return day", ICON_CAL)));
         body.appendChild(travelField("Who's driving?", ICON_PEOPLE, "1 driver"));
       } else {
-        /* Tours & Days Out partner widget goes here once a partner is confirmed. */
+        /* Tours & Trips partner widget goes here once a partner is confirmed. */
         body.appendChild(travelField("Where are you going?", ICON_PIN));
         body.appendChild(travelField("When?", ICON_CAL, "Next weekend"));
         body.appendChild(travelField("Who's going?", ICON_PEOPLE, "2 adults"));
@@ -1331,14 +1331,14 @@
         quickEl.appendChild(quickGroup("quick-section-title", "Section", sectionChips));
       }
       /* Travel & Holiday search panel (local mockup). Five joined tabs: Flights, Stays,
-         Car Hire, Tours & Days Out, Luggage. The first four show a visual search form only.
+         Car Hire, Tours & Trips, Luggage. The first four show a visual search form only.
          Steven's rule: clear, easy to book and very simple for every age. Text is 18px or
          larger, every tap target is 48px or taller, labels are plain English, and everything
          sits in one panel with no hidden menus.
          Partner widgets go in later, once the affiliates approve us:
            Flights and Stays: Travelpayouts (not approved yet).
            Car Hire: DiscoverCars (not approved yet).
-           Tours & Days Out: partner to be confirmed.
+           Tours & Trips: partner to be confirmed.
          Once connected, pressing Search should open the partner's booking page with these
          answers filled in, so booking is one or two taps away. Until then Search only shows
          a gentle "coming soon" note. No partner links, prices or results are shown. */
