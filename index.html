@@ -35,7 +35,7 @@
   <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml">
   <script>(function(){var choice="";try{localStorage.removeItem("mintfind.theme");var s=localStorage.getItem("mf-theme-choice");if(s==="light"||s==="dark")choice=s;}catch(e){}var dark=false;if(!choice){try{dark=window.matchMedia("(prefers-color-scheme: dark)").matches;}catch(e){}}var t=choice||(dark?"dark":"light");document.documentElement.setAttribute("data-theme",t);if(choice){var metas=document.querySelectorAll('meta[name="theme-color"]');for(var i=0;i<metas.length;i++){metas[i].setAttribute("content",t==="light"?"#FAF8F4":"#0E0E0C");metas[i].removeAttribute("media");}}})();</script>
   <script>(function(){try{if(!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches))document.documentElement.classList.add("mf-logo-play");}catch(e){}})();</script>
-  <link rel="stylesheet" href="/css/styles.css?v=20261227a">
+  <link rel="stylesheet" href="/css/styles.css?v=20261227b">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -87,7 +87,7 @@
         "@type": "SoftwareApplication",
         "name": "MintFind",
         "applicationCategory": "ShoppingApplication",
-        "operatingSystem": "iOS, Android",
+        "operatingSystem": "Android",
         "url": "https://mintfind.co.uk/",
         "description": "MintFind is a UK deals site. Every deal is hand-checked against price history, starting at 15% off.",
         "offers": {
@@ -102,14 +102,13 @@
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
-<!-- App launch banner. OFF until the apps are in the stores (nothing is shown today: it stays hidden and takes no space).
-     To switch it on at launch, set appLaunch.live to true and fill in both store URLs in js/config.js
+<!-- App launch banner. OFF until the app is on Google Play (nothing is shown today: it stays hidden and takes no space).
+     To switch it on at launch, set appLaunch.live to true and fill in the Google Play URL in js/config.js
      (js/main.js then removes the hidden attribute). No store badges or links are shown before then. -->
 <div id="app-launch-banner" class="app-banner" hidden>
   <div class="wrap app-banner-inner">
     <img class="app-banner-mark" src="/assets/mark.svg" alt="" width="24" height="24">
-    <p class="app-banner-text"><strong>Get the app</strong> <span>MintFind is now on iOS and Android.</span></p>
-    <a class="app-banner-link" data-store="ios" href="#" hidden>App Store</a>
+    <p class="app-banner-text"><strong>Get the app</strong> <span>MintFind is now on Android, through Google Play.</span></p>
     <a class="app-banner-link" data-store="android" href="#" hidden>Google Play</a>
     <button class="app-banner-close" type="button" aria-label="Close app banner">&times;</button>
   </div>
@@ -266,9 +265,8 @@
         <h2 id="hero-heading">The shortlist starts at 15% off.</h2>
         <p class="lede">MintFind finds hand-checked UK deals starting at 15% off across clothing &amp; shoes, home &amp; furniture, electricals, jewellery &amp; watches, outdoor &amp; camping, travel &amp; holiday, sports &amp; fitness, beauty &amp; hair, and office. Filter by what you want, save favourites, then buy from the retailer.</p>
         <p class="hero-actions"><a class="btn" href="/deals/">All deals</a><a class="btn ghost" href="/how-we-price/">How we price</a></p>
-        <p class="coming-soon">Coming soon to the App Store and Google Play.</p>
+        <p class="coming-soon">Coming soon to Android, through Google Play.</p>
         <ul class="store-badges">
-          <li><span class="store-kicker">Coming soon</span><span class="store-name">App Store</span></li>
           <li><span class="store-kicker">Coming soon</span><span class="store-name">Google Play</span></li>
         </ul>
         <p class="micro">The app is launching soon. Check back here for download links.</p>
@@ -407,7 +405,7 @@
         </details>
         <details>
           <summary>When can I download it?</summary>
-          <p>Not yet. MintFind is launching soon on the App Store and Google Play. There is no public build, no review score and no download total. Use the launch note if you want an email when that changes.</p>
+          <p>Not yet. MintFind is launching soon on Android, through Google Play. There is no public build, no review score and no download total. Use the launch note if you want an email when that changes.</p>
         </details>
         <details>
           <summary>Is the app free?</summary>
@@ -445,20 +443,12 @@
       <div class="waitlist-copy">
         <p class="eyebrow">Launch note</p>
         <h2 id="waitlist-heading">A note when it is actually available.</h2>
-        <p>Leave an email and which phone you use. This opens a message in your email app. It does not send anything by itself, and this website does not store what you type or pass it to a mailing-list company.</p>
+        <p>Leave your email address. This opens a message in your email app. It does not send anything by itself, and this website does not store what you type or pass it to a mailing-list company.</p>
       </div>
       <form id="waitlist-form" class="waitlist-card" action="mailto:hello@mintfind.co.uk" method="post" enctype="text/plain">
         <div class="field">
           <label for="waitlist-email"><span>Your email</span></label>
           <input id="waitlist-email" name="email" type="email" autocomplete="email" inputmode="email" required>
-        </div>
-        <div class="field">
-          <label for="waitlist-platform"><span>Phone</span></label>
-          <select id="waitlist-platform" name="platform">
-            <option>Either</option>
-            <option>iOS</option>
-            <option>Android</option>
-          </select>
         </div>
         <button class="primary" type="submit">Email me the launch note</button>
         <p class="form-note">Addressed to <a href="mailto:hello@mintfind.co.uk">hello@mintfind.co.uk</a>.</p>
@@ -486,7 +476,7 @@
     <div class="footer-grid">
       <div>
         <a class="footer-brand" href="/" aria-label="MintFind home"><img class="brand-mark" src="/assets/mark.svg" alt="" width="34" height="34"><span class="wordmark">MINTFIND</span></a>
-        <p class="footer-blurb">Hand-checked UK deals starting at 15% off across nine categories. The app is launching soon for iOS and Android. Check back here for download links.</p>
+        <p class="footer-blurb">Hand-checked UK deals starting at 15% off across nine categories. The app is launching soon on Android, through Google Play. Check back here for download links.</p>
         <p class="footer-email"><a href="mailto:hello@mintfind.co.uk">hello@mintfind.co.uk</a></p>
       </div>
       <nav aria-label="Shop by category">
@@ -521,18 +511,18 @@
     <p class="footer-operator">MintFind is run by Nicola Barlow, a sole trader trading as MintFind. 55 Lullworth Road, Salford, M30 8WP. <a href="mailto:hello@mintfind.co.uk">hello@mintfind.co.uk</a></p>
   </div>
 </footer>
-<script src="/js/config.js?v=20261227a" defer></script>
-<script src="/js/travel.js?v=20261227a" defer></script>
-<script src="/js/affiliate.js?v=20261227a" defer></script>
-<script src="/js/dedupe.js?v=20261227a" defer></script>
-<script src="/js/live-deals.js?v=20261227a" defer></script>
-<script src="/js/seasonal.js?v=20261227a" defer></script>
-<script src="/js/motion.js?v=20261227a" defer></script>
-<script src="/js/main.js?v=20261227a" defer></script>
-<script src="/js/share.js?v=20261227a" defer></script>
-<script src="/js/suggest.js?v=20261227a" defer></script>
-<script src="/js/newsletter.js?v=20261227a" defer></script>
-<script src="/js/deals.js?v=20261227a" defer></script>
-<script src="/js/shopper.js?v=20261227a" defer></script>
+<script src="/js/config.js?v=20261227b" defer></script>
+<script src="/js/travel.js?v=20261227b" defer></script>
+<script src="/js/affiliate.js?v=20261227b" defer></script>
+<script src="/js/dedupe.js?v=20261227b" defer></script>
+<script src="/js/live-deals.js?v=20261227b" defer></script>
+<script src="/js/seasonal.js?v=20261227b" defer></script>
+<script src="/js/motion.js?v=20261227b" defer></script>
+<script src="/js/main.js?v=20261227b" defer></script>
+<script src="/js/share.js?v=20261227b" defer></script>
+<script src="/js/suggest.js?v=20261227b" defer></script>
+<script src="/js/newsletter.js?v=20261227b" defer></script>
+<script src="/js/deals.js?v=20261227b" defer></script>
+<script src="/js/shopper.js?v=20261227b" defer></script>
 </body>
 </html>

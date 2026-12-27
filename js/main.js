@@ -15,9 +15,7 @@
         return;
       }
       var from = document.getElementById("waitlist-email").value.trim();
-      var platformField = document.getElementById("waitlist-platform");
-      var platform = platformField ? platformField.value : "Not specified";
-      var body = ["Please tell me when MintFind is available.", "", "Email: " + from, "Phone: " + platform].join("\n");
+      var body = ["Please tell me when MintFind is available.", "", "Email: " + from, "Phone: Android"].join("\n");
       window.location.href =
         "mailto:" + CONTACT_ADDRESS + "?subject=" + encodeURIComponent("MintFind launch note") + "&body=" + encodeURIComponent(body);
       if (status) {
@@ -136,13 +134,12 @@
   if (appBanner) {
     var launch = (window.MINTFIND_CONFIG && window.MINTFIND_CONFIG.appLaunch) || {};
     var storeOk = function (u, hosts) { return typeof u === "string" && hosts.some(function (h) { return u.indexOf("https://" + h + "/") === 0; }); };
-    var iosOk = storeOk(launch.iosUrl, ["apps.apple.com", "itunes.apple.com"]);
     var androidOk = storeOk(launch.androidUrl, ["play.google.com"]);
     var BANNER_KEY = THEME_KEY.replace(/theme$/, "appbanner-closed");
     var bannerClosed = false;
     try { bannerClosed = localStorage.getItem(BANNER_KEY) === "1"; } catch (e) { /* ignore */ }
-    if (launch.live === true && (iosOk || androidOk) && !bannerClosed) {
-      [["ios", iosOk, launch.iosUrl], ["android", androidOk, launch.androidUrl]].forEach(function (s) {
+    if (launch.live === true && androidOk && !bannerClosed) {
+      [["android", androidOk, launch.androidUrl]].forEach(function (s) {
         var link = appBanner.querySelector('[data-store="' + s[0] + '"]');
         if (link && s[1]) { link.setAttribute("href", s[2]); link.setAttribute("rel", "noopener"); link.hidden = false; }
       });
