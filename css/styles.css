@@ -1786,3 +1786,12 @@ html.mf-scrolled .brand-mark { transform: scale(.92); }
   .filters[open] .filters-body { animation: none; }
   .filters-toggle:active, html.mf-scrolled .brand-mark { transform: none; }
 }
+
+/* Travel & Holiday sub-type chips: one row, scrolls sideways on phones, 44px tap targets. */
+.travel-chips { margin: 0 0 16px; }
+.quick-travel { position: relative; }
+.quick-travel .quick-row { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 4px; }
+.quick-travel .quick-row::-webkit-scrollbar { display: none; }
+.quick-travel .quick-chip { white-space: nowrap; min-height: 44px; font-size: .9rem; }
+.quick-travel .quick-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 760px) { .quick-travel.quick-group { grid-template-columns: 1fr; } }

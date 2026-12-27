@@ -485,7 +485,7 @@
   function fetchPage(s, page) {
     /* Price and section filters are applied here, not in the database query: the total
        you pay is not stored, and the section column is only added after Publish. */
-    if (s.under || s.section) {
+    if (s.under || s.section || s.travel) {
       return fetchView(s).then(function (rows) {
         var all = applyQuick(rows, s), slice = all.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
         return { rows: slice, total: all.length, raw: slice.length };
@@ -513,16 +513,35 @@
     var live = window.MintFindLive;
     return live && live.SECTIONS && live.SECTIONS[key] ? live.SECTIONS[key] : null;
   }
+  /* Travel & Holiday sub-type chips. One nullable tag per deal, deals.travel_subtype
+     (flights, stays, car_hire, tours, luggage). Kept separate from deals.travel_type, which
+     marks travel bookings. Anything else, or blank, is untagged and shows under All only. */
+  var TRAVEL_TYPES = [
+    ["flights", "Flights"],
+    ["stays", "Hotels & Stays"],
+    ["car_hire", "Car Hire"],
+    ["tours", "Tours & Days Out"],
+    ["luggage", "Luggage"]
+  ];
+  function travelTypeOf(d) {
+    var t = String(d && d.travel_subtype || "").trim().toLowerCase();
+    return TRAVEL_TYPES.some(function (x) { return x[0] === t; }) ? t : "";
+  }
+  function travelTypeLabel(key) {
+    var hit = TRAVEL_TYPES.filter(function (x) { return x[0] === key; })[0];
+    return hit ? hit[1] : key;
+  }
   function applyQuick(rows, s, skip) {
     return rows.filter(function (d) {
       if (s.for && skip !== "for" && !audienceMatch(d, s.for)) return false;
       if (s.under && skip !== "under" && !underMatch(d, Number(s.under))) return false;
       if (s.section && skip !== "section" && sectionOf(d) !== s.section) return false;
+      if (s.travel && skip !== "travel" && travelTypeOf(d) !== s.travel) return false;
       return true;
     });
   }
   function quickCounts(rows, s) {
-    var c = { all: 0, audience: {}, under: {}, section: {} };
+    var c = { all: 0, audience: {}, under: {}, section: {}, travel: {}, travelAll: 0 };
     AUDIENCE.forEach(function (a) { c.audience[a[0]] = 0; });
     UNDER.forEach(function (n) { c.under[n] = 0; });
     var forAudience = applyQuick(rows, s, "for");
@@ -532,6 +551,12 @@
     applyQuick(rows, s, "section").forEach(function (d) {
       var sec = sectionOf(d);
       if (sec) c.section[sec] = (c.section[sec] || 0) + 1;
+    });
+    var forTravel = applyQuick(rows, s, "travel");
+    c.travelAll = forTravel.length;
+    forTravel.forEach(function (d) {
+      var tt = travelTypeOf(d);
+      if (tt) c.travel[tt] = (c.travel[tt] || 0) + 1;
     });
     return c;
   }
@@ -1014,7 +1039,7 @@
   };
 
   var state = {}, page = 0, generation = 0, options = { brands: [], retailers: [], sizes: [] };
-  var KEYS = ["category", "q", "sort", "subcategory", "section", "brand", "retailer", "size", "for", "under", "metal", "type", "discount", "saved"];
+  var KEYS = ["category", "q", "sort", "subcategory", "section", "travel", "brand", "retailer", "size", "for", "under", "metal", "type", "discount", "saved"];
 
   function readUrl() {
     var p = new URLSearchParams(location.search), s = {};
@@ -1028,6 +1053,8 @@
       else if (!s.category) s.category = sec.category;
       else if (s.category !== sec.category) delete s.section;
     }
+    /* ?travel=luggage only applies inside Travel & Holiday. */
+    if (s.travel && (s.category !== "travel" || !TRAVEL_TYPES.some(function (x) { return x[0] === s.travel; }))) delete s.travel;
     if (s.saved && s.saved !== "1") delete s.saved;
     if (s.saved) s.saved = "1";
     var legacy = p.get("gender"); /* older ?gender= links */
@@ -1055,7 +1082,7 @@
     Object.keys(patch).forEach(function (k) { if (patch[k] === null || patch[k] === "") delete next[k]; else next[k] = patch[k]; });
     if (patch.category !== undefined || patch.subcategory !== undefined) {
       /* Filters that only make sense inside one department or shelf reset when it changes. */
-      var dropped = patch.category !== undefined ? ["subcategory", "section", "brand", "size", "for", "metal", "type", "retailer"] : ["size", "type"];
+      var dropped = patch.category !== undefined ? ["subcategory", "section", "travel", "brand", "size", "for", "metal", "type", "retailer"] : ["size", "type"];
       dropped.forEach(function (k) { if (patch[k] === undefined) delete next[k]; });
     }
     state = next;
@@ -1102,6 +1129,7 @@
      deals are left out, and a group with none is left out; a chip chosen through a shared
      link stays visible so it can be switched off. */
   var quickEl = document.getElementById("quick-filters");
+  var travelEl = document.getElementById("travel-chips");
   var quickToken = 0;
   function quickGroup(id, title, chips, note) {
     var row = h("div", { class: "quick-row" });
@@ -1120,11 +1148,12 @@
   function drawQuick() {
     if (!quickEl) return;
     var token = ++quickToken;
-    if (!configured || state.saved && !favs.all().length) { quickEl.hidden = true; return; }
+    if (!configured || state.saved && !favs.all().length) { quickEl.hidden = true; if (travelEl) { clear(travelEl); travelEl.hidden = true; } return; }
     fetchView(state).then(function (rows) {
       if (token !== quickToken) return;
       var c = quickCounts(rows, state);
       clear(quickEl);
+      if (travelEl) { clear(travelEl); travelEl.hidden = true; }
       var under = UNDER.filter(function (n) { return c.under[n] > 0 || Number(state.under) === n; });
       var forceWho = !!(state.category && ALWAYS_FOR[state.category]);
       var who = forceWho ? AUDIENCE.slice() : AUDIENCE.filter(function (a) { return c.audience[a[0]] > 0 || state.for === a[0]; });
@@ -1140,6 +1169,25 @@
           sectionChips.push({ label: sec.label, n: n, on: on, empty: n === 0, aria: sec.label + ", " + plural(n), click: function () { go({ section: on ? null : sec.key }); } });
         });
         quickEl.appendChild(quickGroup("quick-section-title", "Section", sectionChips));
+      }
+      /* Travel chips: All plus each sub-type that has at least one live deal in this view.
+         If no sub-type has a live deal, the whole row is left out. A chip chosen through a
+         shared link that has since emptied falls back to All. */
+      if (state.category === "travel" && !state.saved) {
+        var liveTypes = TRAVEL_TYPES.filter(function (t) { return (c.travel[t[0]] || 0) > 0; });
+        if (state.travel && !(c.travel[state.travel] > 0)) { delete state.travel; history.replaceState(null, "", urlFor(state)); load(false); }
+        if (liveTypes.length) {
+          var travelChips = [{ label: "All", n: null, on: !state.travel, empty: false, aria: "All travel deals, " + plural(c.travelAll), click: function () { go({ travel: null }); } }];
+          liveTypes.forEach(function (t) {
+            var on = state.travel === t[0];
+            var n = c.travel[t[0]] || 0;
+            travelChips.push({ label: t[1], n: null, on: on, empty: false, aria: t[1] + ", " + plural(n), click: function () { go({ travel: on ? null : t[0] }); } });
+          });
+          var tg = quickGroup("quick-travel-title", "Show", travelChips);
+          tg.classList.add("quick-travel");
+          tg.querySelector(".quick-row").setAttribute("role", "group");
+          if (travelEl) { travelEl.appendChild(tg); travelEl.hidden = false; }
+        }
       }
       if (under.length) {
         quickEl.appendChild(quickGroup("quick-under-title", "Price", under.map(function (n) {
@@ -1157,7 +1205,7 @@
         quickEl.appendChild(quickGroup("quick-for-title", "Shop for", chips));
       }
       quickEl.hidden = !quickEl.firstChild;
-    }, function () { if (token === quickToken) quickEl.hidden = true; });
+    }, function () { if (token === quickToken) { quickEl.hidden = true; if (travelEl) travelEl.hidden = true; } });
   }
 
   function chipRow(title, items, selected, onPick) {
@@ -1206,6 +1254,7 @@
       var sm = sectionMeta(state.section);
       items.push(["section", "Section: " + (sm ? sm.label : state.section)]);
     }
+    if (state.travel) items.push(["travel", "Travel: " + travelTypeLabel(state.travel)]);
     if (state.for) items.push(["for", "For: " + audienceLabel(state.for)]);
     if (state.under) items.push(["under", "Under £" + state.under + " in total"]);
     if (state.discount) items.push(["discount", state.discount + "%+ off"]);
@@ -1216,10 +1265,10 @@
       els.active.appendChild(b);
     });
     if (items.length > 1) {
-      els.active.appendChild(h("button", { class: "clear-link", type: "button", onclick: function () { go({ subcategory: null, section: null, brand: null, retailer: null, size: null, for: null, under: null, metal: null, type: null, discount: null, q: null }); } }, ["Clear all"]));
+      els.active.appendChild(h("button", { class: "clear-link", type: "button", onclick: function () { go({ subcategory: null, section: null, travel: null, brand: null, retailer: null, size: null, for: null, under: null, metal: null, type: null, discount: null, q: null }); } }, ["Clear all"]));
     }
   }
-  function hasFilters() { return ["subcategory", "section", "brand", "retailer", "size", "for", "under", "metal", "type", "discount", "q"].some(function (k) { return state[k]; }); }
+  function hasFilters() { return ["subcategory", "section", "travel", "brand", "retailer", "size", "for", "under", "metal", "type", "discount", "q"].some(function (k) { return state[k]; }); }
 
   function announce(msg) { if (els.live) els.live.textContent = msg; }
 
@@ -1241,7 +1290,7 @@
       if (state.saved && !favs.all().length) {
         empty = emptyState({ title: "Nothing saved", body: "Tap the heart on a deal to keep it here. Saved deals stay on this device.", actions: [{ label: "Browse all deals", href: "/deals/" }] });
       } else if (hasFilters()) {
-        empty = emptyState({ title: "No matches", body: "Nothing fits those filters. Try loosening them.", actions: [{ label: "Clear filters", onclick: function () { go({ subcategory: null, section: null, brand: null, retailer: null, size: null, for: null, under: null, metal: null, type: null, discount: null, q: null }); } }] });
+        empty = emptyState({ title: "No matches", body: "Nothing fits those filters. Try loosening them.", actions: [{ label: "Clear filters", onclick: function () { go({ subcategory: null, section: null, travel: null, brand: null, retailer: null, size: null, for: null, under: null, metal: null, type: null, discount: null, q: null }); } }] });
       } else {
         empty = emptyState({ title: "Shortlist coming soon", body: (d ? d.label + " has no live deals yet. " : "") + "We only list items " + atLeast30() + ", and we do not invent deals to fill a gap. See the current shortlist on the home page.", actions: [{ label: "Current shortlist", href: "/#shortlist" }, { label: "How we price", href: "/how-we-price/", ghost: true }] });
       }
