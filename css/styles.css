@@ -545,6 +545,9 @@ a.view-deal:hover { border-color: var(--gold); color: var(--gold); }
 .footer-base { display: flex; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; margin-top: 36px; padding-top: 18px; border-top: 1px solid var(--hair); color: var(--muted); font-size: .9rem; }
 .footer-base p { margin: 0; }
 .footer-base a { color: var(--ink-soft); text-decoration: underline; }
+.footer-operator { margin: 12px 0 0; color: var(--muted); font-size: .8125rem; line-height: 1.6; overflow-wrap: anywhere; }
+.site-footer .footer-operator a { color: var(--ink-soft); text-decoration: underline; }
+.site-footer .footer-operator a:hover { color: var(--ink); }
 
 /* ---------- Responsive ---------- */
 @media (max-width: 1180px) {
