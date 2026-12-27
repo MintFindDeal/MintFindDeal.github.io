@@ -1787,15 +1787,6 @@ html.mf-scrolled .brand-mark { transform: scale(.92); }
   .filters-toggle:active, html.mf-scrolled .brand-mark { transform: none; }
 }
 
-/* Travel & Holiday sub-type chips: one row, scrolls sideways on phones, 44px tap targets. */
-.travel-chips { margin: 0 0 16px; }
-.quick-travel { position: relative; }
-.quick-travel .quick-row { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 4px; }
-.quick-travel .quick-row::-webkit-scrollbar { display: none; }
-.quick-travel .quick-chip { white-space: nowrap; min-height: 44px; font-size: .9rem; }
-.quick-travel .quick-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-@media (max-width: 760px) { .quick-travel.quick-group { grid-template-columns: 1fr; } }
-
 /* DiscoverCars partner link card: a plain affiliate link, labelled Ad. */
 .partner-card-wrap { margin-top: 24px; }
 .partner-card { margin: 0 0 20px; }
@@ -1807,3 +1798,55 @@ html.mf-scrolled .brand-mark { transform: scale(.92); }
 .partner-card-text { font-family: var(--serif); font-size: 1.35rem; line-height: 1.35; color: var(--ink); }
 .partner-card-arrow { color: var(--gold); }
 @media (min-width: 720px) { .partner-card { max-width: 640px; } }
+
+/* Travel & Holiday search panel (local mockup): joined tabs over one dark panel with a gold edge.
+   Always dark, in both themes, so it reads as one black-and-gold block. Text is 18px or larger
+   and every tap target is at least 48px. Steven's rule: simple for every age. */
+.travel-search { margin: 22px 0 0; }
+.travel-search[hidden] { display: none; }
+.ts { color: #F8F3E8; font-size: 18px; }
+/* Fixed 2-column tab grid: the same three rows whichever tab is active, so nothing moves. */
+.ts-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px 0 0; }
+.ts-tab:last-child { grid-column: 1 / -1; }
+.ts-tab { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px; padding: 8px 16px; border: 2px solid #8A8175; border-bottom: 0; border-radius: 12px 12px 0 0; background: #1C1B18; color: #F8F3E8; font: 600 18px/1.2 var(--sans); white-space: normal; text-align: center; cursor: pointer; }
+.ts-tab-icon { display: inline-flex; }
+.ts-tab-icon svg { width: 24px; height: 24px; }
+.ts-accent-flights .ts-tab-icon { color: #8FB0DC; }
+.ts-accent-stays .ts-tab-icon { color: #7FC4BE; }
+.ts-accent-car_hire .ts-tab-icon { color: #8FC49E; }
+.ts-accent-tours .ts-tab-icon { color: #CDA3CB; }
+.ts-accent-luggage .ts-tab-icon { color: #D2A878; }
+.ts-tab.is-on { background: #12110F; border-color: #C4A574; border-width: 2px 2px 0; position: relative; z-index: 1; }
+.ts-tab.is-on .ts-tab-label { text-decoration: underline; text-decoration-color: #C4A574; text-decoration-thickness: 2px; text-underline-offset: 6px; }
+.ts-panel { background: #12110F; border: 2px solid #C4A574; border-radius: 0 0 16px 16px; padding: 20px 16px; }
+/* Fixed minimum height fits the tallest tab (Stays), so the panel and Search button stay put when tabs change. */
+.ts-panel { min-height: 760px; display: flex; flex-direction: column; }
+.ts-panel > .ts-form { flex: 1; display: flex; flex-direction: column; gap: 16px; }
+.ts-body { display: grid; gap: 16px; align-content: start; }
+.ts-foot { margin-top: auto; display: grid; gap: 12px; }
+.ts-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
+.ts-pair .ts-field { display: flex; flex-direction: column; justify-content: flex-end; }
+.ts-pair .ts-label { margin-bottom: 6px; }
+.ts-pair .ts-label { flex-wrap: wrap; }
+@media (max-width: 359px) { .ts-pair { grid-template-columns: minmax(0, 1fr); } }
+.ts-foot .ts-status { min-height: 1.4em; }
+.ts-form { display: grid; gap: 16px; margin: 0; }
+.ts-field { display: grid; gap: 6px; }
+.ts-label { display: flex; align-items: center; gap: 8px; color: #F8F3E8; font: 600 18px/1.3 var(--sans); margin: 0; }
+.ts-label svg { width: 22px; height: 22px; color: #C4A574; flex: none; }
+.ts-input { width: 100%; min-height: 56px; padding: 10px 14px; border: 2px solid #8A8175; border-radius: 10px; background: #FFFFFF; color: #14120E; font: 400 18px/1.3 var(--sans); }
+.browse-head .ts-partner, .ts-partner { margin: 0; color: #E4D2A8; font-size: 18px; line-height: 1.4; }
+.browse-head .ts-lead, .ts-lead { margin: 0 0 16px; color: #F8F3E8; font-size: 18px; line-height: 1.4; }
+.ts-search { display: block; width: 100%; min-height: 60px; margin-top: 4px; border: 2px solid #C4A574; border-radius: 10px; background: #C4A574; color: #14120E; font: 700 20px/1.2 var(--sans); cursor: pointer; }
+.ts-search:hover { background: #E4D2A8; border-color: #E4D2A8; }
+.browse-head .ts-status, .ts-status { margin: 0; color: #F8F3E8; font-size: 18px; line-height: 1.4; }
+.ts-status[hidden] { display: none; }
+.ts-kinds { display: grid; gap: 8px; }
+.ts-kind-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.ts-kind { min-height: 48px; padding: 8px 16px; border: 2px solid #C4A574; border-radius: 999px; background: #1C1B18; color: #F8F3E8; font: 600 18px/1.2 var(--sans); cursor: pointer; }
+.ts-kind[aria-pressed="true"] { background: #C4A574; color: #14120E; }
+.ts :focus-visible { outline: 3px solid #E4D2A8; outline-offset: 3px; }
+.ts-input:focus-visible { outline-color: #C4A574; }
+/* One full-width field per row, stacked, on every screen size. */
+.ts-form { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 760px) { .ts { max-width: 640px; } }

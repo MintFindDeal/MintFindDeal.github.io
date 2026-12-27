@@ -518,7 +518,7 @@
      marks travel bookings. Anything else, or blank, is untagged and shows under All only. */
   var TRAVEL_TYPES = [
     ["flights", "Flights"],
-    ["stays", "Hotels & Stays"],
+    ["stays", "Stays"],
     ["car_hire", "Car Hire"],
     ["tours", "Tours & Days Out"],
     ["luggage", "Luggage"]
@@ -1062,6 +1062,7 @@
     }
     /* ?travel=luggage only applies inside Travel & Holiday. */
     if (s.travel && (s.category !== "travel" || !TRAVEL_TYPES.some(function (x) { return x[0] === s.travel; }))) delete s.travel;
+    if (s.category === "travel") { delete s.subcategory; delete s.retailer; }
     if (s.saved && s.saved !== "1") delete s.saved;
     if (s.saved) s.saved = "1";
     var legacy = p.get("gender"); /* older ?gender= links */
@@ -1112,7 +1113,10 @@
       var travel = travelApi();
       if (d && d.key === "travel" && travel) {
         els.note.hidden = false;
-        els.note.textContent = travel.COPY.pageNote;
+        clear(els.note);
+        /* Short line only. The full travel pricing explanation stays on /how-we-price/. */
+        els.note.appendChild(document.createTextNode("Flights, stays, car hire, days out and luggage, all in one place. "));
+        els.note.appendChild(h("a", { href: "/how-we-price/", text: "How we price travel" }));
       } else {
         els.note.hidden = true;
         els.note.textContent = "";
@@ -1138,6 +1142,154 @@
   var quickEl = document.getElementById("quick-filters");
   var travelEl = document.getElementById("travel-chips");
   var quickToken = 0;
+
+  var travelTab = "flights";
+  var stayKind = "Hotels";
+  var TRAVEL_TABS = [
+    ["flights", "Flights", "M3 13.5 21 8l-5.2 9.2-2.2-4.2-4.6 1.6 1.2-2.6z"],
+    ["stays", "Stays", "M3 18V8M3 14h18v4M7 14v-3h5v3M12 11h6a3 3 0 0 1 3 3"],
+    ["car_hire", "Car Hire", "M4 15v-3l2-5h12l2 5v3M4 15h16M7 15v2M17 15v2M6.5 12h11"],
+    ["tours", "Tours & Days Out", "M12 21s-6-5.2-6-10a6 6 0 0 1 12 0c0 4.8-6 10-6 10zM12 11.5a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6z"],
+    ["luggage", "Luggage", "M7 8h10v12H7zM10 8V5h4v3M10 11v6M14 11v6"]
+  ];
+  var STAY_KINDS = ["Hotels", "B&Bs", "Apartments", "Holiday Homes", "Hostels", "Camping & Glamping"];
+  function travelIcon(d) {
+    var svg = document.createElementNS(SVG, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("aria-hidden", "true"); svg.setAttribute("focusable", "false");
+    svg.setAttribute("fill", "none"); svg.setAttribute("stroke", "currentColor"); svg.setAttribute("stroke-width", "1.7");
+    svg.setAttribute("stroke-linecap", "round"); svg.setAttribute("stroke-linejoin", "round");
+    var path = document.createElementNS(SVG, "path");
+    path.setAttribute("d", d);
+    svg.appendChild(path);
+    return svg;
+  }
+  var travelFieldSeq = 0;
+  function travelField(label, icon, value) {
+    var id = "ts-field-" + (++travelFieldSeq);
+    /* Label sits above its field. Sensible defaults are filled in so most people only change what they need. */
+    return h("div", { class: "ts-field" }, [
+      h("label", { class: "ts-label", for: id }, [travelIcon(icon), h("span", { text: label })]),
+      h("input", { class: "ts-input", id: id, type: "text", autocomplete: "off", value: value || null })
+    ]);
+  }
+  var ICON_PIN = "M12 21s-6-5.2-6-10a6 6 0 0 1 12 0c0 4.8-6 10-6 10zM12 11.5a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6z";
+  var ICON_CAL = "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4";
+  var ICON_PEOPLE = "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3.5 20c0-3.3 2.5-5.5 5.5-5.5s5.5 2.2 5.5 5.5M16 11a2.5 2.5 0 1 0 0-5M17 14.8c2.1.5 3.5 2.4 3.5 5.2";
+  var ICON_PLANE = "M3 13.5 21 8l-5.2 9.2-2.2-4.2-4.6 1.6 1.2-2.6z";
+  var ICON_CAR = "M4 15v-3l2-5h12l2 5v3M4 15h16M7 15v2M17 15v2";
+  function travelPanel(c) {
+    var wrap = h("div", { class: "ts" });
+    var tabs = h("div", { class: "ts-tabs", role: "tablist", "aria-label": "Travel search" });
+    TRAVEL_TABS.forEach(function (t) {
+      var on = travelTab === t[0];
+      var b = h("button", { class: "ts-tab ts-accent-" + t[0] + (on ? " is-on" : ""), type: "button", role: "tab", id: "ts-tab-" + t[0],
+        "aria-selected": on ? "true" : "false", "aria-controls": "ts-panel", tabindex: on ? "0" : "-1" }, [
+        h("span", { class: "ts-tab-icon" }, [travelIcon(t[2])]),
+        h("span", { class: "ts-tab-label", text: t[1] })
+      ]);
+      b.addEventListener("click", function () { travelTab = t[0]; redrawTravel(t[0]); });
+      b.addEventListener("keydown", function (e) {
+        var i = TRAVEL_TABS.map(function (x) { return x[0]; }).indexOf(travelTab), n = TRAVEL_TABS.length, next = null;
+        if (e.key === "ArrowRight") next = (i + 1) % n;
+        else if (e.key === "ArrowLeft") next = (i + n - 1) % n;
+        else if (e.key === "Home") next = 0;
+        else if (e.key === "End") next = n - 1;
+        if (next === null) return;
+        e.preventDefault();
+        travelTab = TRAVEL_TABS[next][0];
+        redrawTravel(travelTab);
+      });
+      tabs.appendChild(b);
+    });
+    wrap.appendChild(tabs);
+    /* ONE shared panel for every tab, Luggage included: same size, same field shapes, and the
+       Search button pinned to the bottom in the same place, so switching tabs never jumps.
+       Only the questions change. Two-column rows are used where they make sense and stack
+       when they cannot fit at 412px. */
+    var panel = h("div", { class: "ts-panel", role: "tabpanel", id: "ts-panel", "aria-labelledby": "ts-tab-" + travelTab });
+    var form = h("form", { class: "ts-form", novalidate: true });
+    form.addEventListener("submit", function (e) { e.preventDefault(); });
+    var body = h("div", { class: "ts-body" });
+    var foot = h("div", { class: "ts-foot" });
+    function pair(x, y) { return h("div", { class: "ts-pair" }, [x, y]); }
+    if (travelTab === "luggage") {
+      /* Luggage is our own deals, filtered on the device by deals.travel_subtype = 'luggage'. */
+      var n = c.travel.luggage || 0;
+      body.appendChild(h("p", { class: "ts-lead", text: "Suitcases, cabin bags and holdalls, all at least 15% off." }));
+      if (state.travel === "luggage") {
+        body.appendChild(h("p", { class: "ts-status", role: "status", text: "Showing " + plural(n) + " for luggage." }));
+        var back = h("button", { class: "ts-search", type: "button", text: "Show all travel deals" });
+        back.addEventListener("click", function () { go({ travel: null }); });
+        foot.appendChild(h("p", { class: "ts-partner", "aria-hidden": "true", text: "\u00a0" }));
+        foot.appendChild(back);
+      } else {
+        var show = h("button", { class: "ts-search", type: "button", text: n ? "Show luggage deals (" + n + ")" : "Show luggage deals" });
+        show.addEventListener("click", function () { go({ travel: "luggage" }); });
+        foot.appendChild(h("p", { class: "ts-partner", "aria-hidden": "true", text: "\u00a0" }));
+        foot.appendChild(show);
+      }
+      foot.appendChild(h("p", { class: "ts-status", "aria-hidden": "true" }));
+    } else {
+      if (travelTab === "stays") {
+        /* Stays type quick picks: visual mockup only, one at a time. Later passed to the Travelpayouts stays widget. */
+        var kinds = h("div", { class: "ts-kinds", role: "group", "aria-labelledby": "ts-kinds-label" }, [h("p", { class: "ts-label", id: "ts-kinds-label", text: "What kind of place?" })]);
+        var krow = h("div", { class: "ts-kind-row" });
+        STAY_KINDS.forEach(function (k) {
+          var kb = h("button", { class: "ts-kind", type: "button", "aria-pressed": stayKind === k ? "true" : "false", text: k });
+          kb.addEventListener("click", function () {
+            stayKind = k;
+            Array.prototype.forEach.call(krow.children, function (x) { x.setAttribute("aria-pressed", x.textContent === k ? "true" : "false"); });
+          });
+          krow.appendChild(kb);
+        });
+        kinds.appendChild(krow);
+        body.appendChild(kinds);
+      }
+      if (travelTab === "flights") {
+        /* Travelpayouts flights widget goes here once approved. Search should then open the partner booking page with these answers, one or two taps away. */
+        body.appendChild(travelField("Where from?", ICON_PLANE));
+        body.appendChild(travelField("Where are you going?", ICON_PIN));
+        body.appendChild(pair(travelField("Out", ICON_CAL, "Next weekend"), travelField("Back", ICON_CAL)));
+        body.appendChild(travelField("Who's going?", ICON_PEOPLE, "2 adults"));
+      } else if (travelTab === "stays") {
+        /* Travelpayouts stays widget goes here once approved. Search should then open the partner booking page with these answers, one or two taps away. */
+        body.appendChild(travelField("Where are you going?", ICON_PIN));
+        body.appendChild(pair(travelField("When?", ICON_CAL, "Next weekend"), travelField("How many nights?", ICON_CAL, "2 nights")));
+        body.appendChild(travelField("Who's going?", ICON_PEOPLE, "2 adults, 1 room"));
+      } else if (travelTab === "car_hire") {
+        /* DiscoverCars widget goes here once approved. Search should then open the partner booking page with these answers, one or two taps away. */
+        body.appendChild(travelField("Where will you pick up the car?", ICON_CAR));
+        body.appendChild(pair(travelField("Pick-up day", ICON_CAL, "Next weekend"), travelField("Return day", ICON_CAL)));
+        body.appendChild(travelField("Who's driving?", ICON_PEOPLE, "1 driver"));
+      } else {
+        /* Tours & Days Out partner widget goes here once a partner is confirmed. */
+        body.appendChild(travelField("Where are you going?", ICON_PIN));
+        body.appendChild(travelField("When?", ICON_CAL, "Next weekend"));
+        body.appendChild(travelField("Who's going?", ICON_PEOPLE, "2 adults"));
+      }
+      foot.appendChild(h("p", { class: "ts-partner", text: "Search with our travel partners, coming soon." }));
+      var btn = h("button", { class: "ts-search", type: "submit", text: "Search" });
+      var note = h("p", { class: "ts-status", role: "status", "aria-live": "polite" });
+      btn.addEventListener("click", function () { note.textContent = "Partner search is coming soon. Our travel deals are below."; });
+      foot.appendChild(btn);
+      foot.appendChild(note);
+    }
+    form.appendChild(body);
+    form.appendChild(foot);
+    panel.appendChild(form);
+    wrap.appendChild(panel);
+    return wrap;
+  }
+  var travelCounts = null;
+  function redrawTravel(focusKey) {
+    if (!travelEl || !travelCounts) return;
+    clear(travelEl);
+    travelEl.appendChild(travelPanel(travelCounts));
+    travelEl.hidden = false;
+    var t = focusKey && document.getElementById("ts-tab-" + focusKey);
+    if (t) { t.focus(); if (t.scrollIntoView) t.scrollIntoView({ block: "nearest", inline: "nearest" }); }
+  }
+
   function quickGroup(id, title, chips, note) {
     var row = h("div", { class: "quick-row" });
     chips.forEach(function (c) {
@@ -1159,6 +1311,7 @@
     fetchView(state).then(function (rows) {
       if (token !== quickToken) return;
       var c = quickCounts(rows, state);
+      travelCounts = c;
       clear(quickEl);
       if (travelEl) { clear(travelEl); travelEl.hidden = true; }
       var under = UNDER.filter(function (n) { return c.under[n] > 0 || Number(state.under) === n; });
@@ -1177,24 +1330,23 @@
         });
         quickEl.appendChild(quickGroup("quick-section-title", "Section", sectionChips));
       }
-      /* Travel chips: All plus each sub-type that has at least one live deal in this view.
-         If no sub-type has a live deal, the whole row is left out. A chip chosen through a
-         shared link that has since emptied falls back to All. */
+      /* Travel & Holiday search panel (local mockup). Five joined tabs: Flights, Stays,
+         Car Hire, Tours & Days Out, Luggage. The first four show a visual search form only.
+         Steven's rule: clear, easy to book and very simple for every age. Text is 18px or
+         larger, every tap target is 48px or taller, labels are plain English, and everything
+         sits in one panel with no hidden menus.
+         Partner widgets go in later, once the affiliates approve us:
+           Flights and Stays: Travelpayouts (not approved yet).
+           Car Hire: DiscoverCars (not approved yet).
+           Tours & Days Out: partner to be confirmed.
+         Once connected, pressing Search should open the partner's booking page with these
+         answers filled in, so booking is one or two taps away. Until then Search only shows
+         a gentle "coming soon" note. No partner links, prices or results are shown. */
       if (state.category === "travel" && !state.saved) {
-        var liveTypes = TRAVEL_TYPES.filter(function (t) { return (c.travel[t[0]] || 0) > 0; });
-        if (state.travel && !(c.travel[state.travel] > 0)) { delete state.travel; history.replaceState(null, "", urlFor(state)); load(false); }
-        if (liveTypes.length) {
-          var travelChips = [{ label: "All", n: null, on: !state.travel, empty: false, aria: "All travel deals, " + plural(c.travelAll), click: function () { go({ travel: null }); } }];
-          liveTypes.forEach(function (t) {
-            var on = state.travel === t[0];
-            var n = c.travel[t[0]] || 0;
-            travelChips.push({ label: t[1], n: null, on: on, empty: false, aria: t[1] + ", " + plural(n), click: function () { go({ travel: on ? null : t[0] }); } });
-          });
-          var tg = quickGroup("quick-travel-title", "Show", travelChips);
-          tg.classList.add("quick-travel");
-          tg.querySelector(".quick-row").setAttribute("role", "group");
-          if (travelEl) { travelEl.appendChild(tg); travelEl.hidden = false; }
-        }
+        if (state.travel && state.travel !== "luggage") { delete state.travel; history.replaceState(null, "", urlFor(state)); }
+        if (state.travel === "luggage" && !(c.travel.luggage > 0)) { delete state.travel; history.replaceState(null, "", urlFor(state)); load(false); }
+        if (state.travel === "luggage") travelTab = "luggage";
+        if (travelEl) { travelEl.appendChild(travelPanel(c)); travelEl.hidden = false; }
       }
       if (under.length) {
         quickEl.appendChild(quickGroup("quick-under-title", "Price", under.map(function (n) {
@@ -1237,12 +1389,12 @@
   function drawFilters() {
     clear(els.filters);
     var cat = state.category || null, sub = state.subcategory || null, d = cat ? dept(cat) : null;
-    if (d && d.subs.length) {
+    if (d && d.subs.length && cat !== "travel") {
       els.filters.appendChild(chipRow("Shelf", [["", "All"]].concat(d.subs.map(function (s) { return [s, s]; })), sub || "", function (v) { go({ subcategory: v || null }); }));
     }
     els.filters.appendChild(chipRow("Minimum discount", [["", "All"]].concat(DISCOUNTS.map(function (n) { return [String(n), n + "%"]; })), state.discount || "", function (v) { go({ discount: v || null }); }));
     if (options.brands.length) els.filters.appendChild(selectRow("Brand", "f-brand", options.brands, state.brand, "Any brand", function (v) { go({ brand: v }); }));
-    if (options.retailers.length) els.filters.appendChild(selectRow("Retailer", "f-retailer", options.retailers, state.retailer, "Any retailer", function (v) { go({ retailer: v }); }));
+    if (options.retailers.length && cat !== "travel") els.filters.appendChild(selectRow("Retailer", "f-retailer", options.retailers, state.retailer, "Any retailer", function (v) { go({ retailer: v }); }));
     var mode = sizeMode(cat, sub);
     if (mode) {
       var sizes = mode === "luggage" ? ["Cabin", "Medium", "Large"] : options.sizes;
