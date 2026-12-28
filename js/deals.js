@@ -1341,6 +1341,9 @@
     drawActive();
     drawFilters();
     drawQuick();
+    /* DiscoverCars partner card: only on the Travel & Holiday category view. */
+    var partnerCard = document.getElementById("partner-car-hire");
+    if (partnerCard && partnerCard.classList.contains("partner-card-travel")) partnerCard.hidden = !(state.category === "travel" && !state.saved);
     var key = state.category || "*";
     if (key !== lastOptionsKey) {
       lastOptionsKey = key;

@@ -1795,3 +1795,15 @@ html.mf-scrolled .brand-mark { transform: scale(.92); }
 .quick-travel .quick-chip { white-space: nowrap; min-height: 44px; font-size: .9rem; }
 .quick-travel .quick-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 @media (max-width: 760px) { .quick-travel.quick-group { grid-template-columns: 1fr; } }
+
+/* DiscoverCars partner link card: a plain affiliate link, labelled Ad. */
+.partner-card-wrap { margin-top: 24px; }
+.partner-card { margin: 0 0 20px; }
+.partner-card[hidden] { display: none; }
+.partner-card-link { display: flex; flex-direction: column; justify-content: center; gap: 6px; min-height: 48px; padding: 16px 20px; background: var(--surface); border: 1px solid var(--hair); border-left: 2px solid var(--gold); color: var(--ink); text-decoration: none; }
+.partner-card-link:hover { border-color: var(--gold); color: var(--ink); }
+.partner-card-top { display: flex; align-items: center; gap: 10px; }
+.partner-card-kicker { font-size: 0.8rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+.partner-card-text { font-family: var(--serif); font-size: 1.35rem; line-height: 1.35; color: var(--ink); }
+.partner-card-arrow { color: var(--gold); }
+@media (min-width: 720px) { .partner-card { max-width: 640px; } }
