@@ -917,6 +917,13 @@
   function renderTopDeals(category) {
     var el = document.getElementById("top-deals");
     if (!el || !window.MintFindLive) return;
+    /* Saved deals view: show only the visitor's saved items, no Top deals or Seasonal picks above them. */
+    if (/(^|[?&])saved=1(&|$)/.test(window.location.search)) {
+      el.hidden = true;
+      var sp = document.getElementById("seasonal-picks");
+      if (sp) sp.hidden = true;
+      return;
+    }
     var cat = category || "";
     window.MintFindLive.loadAll().then(function (rows) {
       var top = window.MintFindLive.topDeals(rows, cat ? { limit: 8, category: cat, min: 3 } : { limit: 3 });
