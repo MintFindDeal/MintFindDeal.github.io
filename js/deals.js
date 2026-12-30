@@ -1115,7 +1115,7 @@
         els.note.hidden = false;
         clear(els.note);
         /* Short line only. The full travel pricing explanation stays on /how-we-price/. */
-        els.note.appendChild(document.createTextNode("Flights, stays, car hire, trips and luggage, all in one place. "));
+        els.note.appendChild(document.createTextNode("Flights, car hire, trips, travel extras and luggage, all in one place. "));
         els.note.appendChild(h("a", { href: "/how-we-price/", text: "How we price travel" }));
       } else {
         els.note.hidden = true;
@@ -1144,6 +1144,7 @@
   var quickToken = 0;
 
   var travelTab = "flights";
+  var travelExtra = "transfers";
   var TRAVEL_TABS = [
     ["flights", "Flights", "M3 13.5 21 8l-5.2 9.2-2.2-4.2-4.6 1.6 1.2-2.6z"],
     ["car_hire", "Car Hire", "M4 15v-3l2-5h12l2 5v3M4 15h16M7 15v2M17 15v2M6.5 12h11"],
@@ -1151,28 +1152,140 @@
     ["extras", "Travel extras", "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"],
     ["luggage", "Luggage", "M7 8h10v12H7zM10 8V5h4v3M10 11v6M14 11v6"]
   ];
-  /* Website-only travel partners. No prices or commission rates are shown here. */
-  var TRAVEL_PARTNERS = {
-    discovercars: { href: "https://www.discovercars.com/?a_aid=Mintfind", cta: "Search on DiscoverCars" },
-    // TODO: Steven to generate Travelpayouts link, partner 832656 (Economybookings)
-    economybookings: { href: "#tp-placeholder-economybookings", cta: "Search on Economybookings" },
-    // TODO: Steven to generate Travelpayouts link, partner 832656 (GetRentacar)
-    getrentacar: { href: "#tp-placeholder-getrentacar", cta: "Search on GetRentacar" },
-    // TODO: Steven to generate Travelpayouts link, partner 832656 (Kiwi.com)
-    kiwi: { href: "#tp-placeholder-kiwi", cta: "Search on Kiwi.com" },
-    // TODO: Steven to generate Travelpayouts link, partner 832656 (AirHelp)
-    airhelp: { href: "#tp-placeholder-airhelp", cta: "Go to AirHelp" },
-    // TODO: Steven to generate Travelpayouts link, partner 832656 (Kiwitaxi)
-    kiwitaxi: { href: "#tp-placeholder-kiwitaxi", cta: "Search on Kiwitaxi" },
-    // TODO: Steven to generate Travelpayouts link, partner 832656 (Tiqets)
-    tiqets: { href: "#tp-placeholder-tiqets", cta: "Search on Tiqets" },
-    // TODO: Steven to generate Travelpayouts link, partner 832656 (Klook)
-    klook: { href: "#tp-placeholder-klook", cta: "Search on Klook" },
-    // TODO: Steven to generate Travelpayouts link, partner 832656 (Yesim)
-    yesim: { href: "#tp-placeholder-yesim", cta: "Search on Yesim" },
-    // TODO: Steven to generate Travelpayouts link, partner 832656 (Airalo)
-    airalo: { href: "#tp-placeholder-airalo", cta: "Search on Airalo" }
+  var TRAVEL_PARTNER_NAMES = {
+    kiwi: "Kiwi.com", discovercars: "DiscoverCars", economybookings: "Economybookings", getrentacar: "GetRentacar",
+    tiqets: "Tiqets", klook: "Klook", kiwitaxi: "Kiwitaxi", airhelp: "AirHelp", yesim: "Yesim", airalo: "Airalo"
   };
+  var TRAVEL_CHOICES = {
+    car_hire: ["discovercars", "economybookings", "getrentacar"],
+    tours: ["tiqets", "klook"],
+    esims: ["yesim", "airalo"]
+  };
+  var travelPartnerChoice = { car_hire: "discovercars", tours: "tiqets", esims: "yesim" };
+  var TRAVEL_EXTRAS = [["transfers", "Transfers"], ["esims", "eSIMs"], ["claims", "Delay claims"]];
+
+  /* What the visitor typed. Kept while they move between tabs. */
+  var travelValues = { from: "", to: "", out: "", back: "", pickup: "", pickupDay: "", returnDay: "", destination: "", transferFrom: "", transferTo: "", country: "" };
+  var travelDefaultsSet = false;
+  function travelIso(d) {
+    return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+  }
+  function travelDefaults() {
+    if (travelDefaultsSet) return;
+    travelDefaultsSet = true;
+    /* Next Saturday, and the Saturday after, so most people only change what they need. */
+    var today = new Date();
+    var out = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    out.setDate(out.getDate() + (((6 - out.getDay()) + 7) % 7 || 7));
+    var back = new Date(out.getFullYear(), out.getMonth(), out.getDate() + 7);
+    travelValues.out = travelIso(out);
+    travelValues.back = travelIso(back);
+    travelValues.pickupDay = travelIso(out);
+    travelValues.returnDay = travelIso(back);
+  }
+
+  /* ---- Partner search URLs (website only) ----
+     Kiwi.com: documented by Travelpayouts, https://www.kiwi.com/deep?from=IATA&to=IATA&departure=YYYY-MM-DD&return=YYYY-MM-DD
+     Economybookings: documented by Travelpayouts, https://www.economybookings.com/en?idpick=CITY (or idpickval=IATA for an airport). No date parameter is documented.
+     Tiqets: the homepage search form submits GET /en/search?q=... (checked 30 Dec 2026).
+     Yesim and Airalo: country pages https://yesim.app/country/{country}/ and https://www.airalo.com/{country}-esim (checked 30 Dec 2026).
+     DiscoverCars, GetRentacar, Klook, Kiwitaxi and AirHelp: no reliable public search URL, so a plain partner link. */
+  var KIWI_AIRPORTS = {
+    "heathrow": "LHR", "london heathrow": "LHR", "gatwick": "LGW", "london gatwick": "LGW", "stansted": "STN", "london stansted": "STN",
+    "luton": "LTN", "london luton": "LTN", "london city": "LCY", "southend": "SEN", "manchester": "MAN", "birmingham": "BHX",
+    "edinburgh": "EDI", "glasgow": "GLA", "glasgow prestwick": "PIK", "prestwick": "PIK", "bristol": "BRS", "newcastle": "NCL",
+    "leeds bradford": "LBA", "leeds": "LBA", "liverpool": "LPL", "east midlands": "EMA", "belfast": "BFS", "belfast international": "BFS",
+    "belfast city": "BHD", "aberdeen": "ABZ", "inverness": "INV", "cardiff": "CWL", "southampton": "SOU", "exeter": "EXT",
+    "norwich": "NWI", "bournemouth": "BOH", "dublin": "DUB", "cork": "ORK",
+    "paris": "PAR", "paris charles de gaulle": "CDG", "amsterdam": "AMS", "brussels": "BRU", "madrid": "MAD", "barcelona": "BCN",
+    "malaga": "AGP", "alicante": "ALC", "palma": "PMI", "palma de mallorca": "PMI", "ibiza": "IBZ", "tenerife": "TCI", "lanzarote": "ACE",
+    "faro": "FAO", "lisbon": "LIS", "porto": "OPO", "rome": "ROM", "milan": "MIL", "venice": "VCE", "naples": "NAP", "berlin": "BER",
+    "munich": "MUC", "frankfurt": "FRA", "geneva": "GVA", "zurich": "ZRH", "vienna": "VIE", "prague": "PRG", "budapest": "BUD",
+    "athens": "ATH", "crete": "HER", "rhodes": "RHO", "corfu": "CFU", "dubai": "DXB", "new york": "NYC", "toronto": "YYZ",
+    "anywhere": "anywhere"
+  };
+  function kiwiPlace(value) {
+    var v = String(value || "").trim();
+    if (!v) return "";
+    if (/^[A-Za-z]{3}$/.test(v)) return v.toLowerCase() === "anywhere" ? "anywhere" : v.toUpperCase();
+    var key = v.toLowerCase().replace(/\s*\([^)]*\)\s*/g, " ").replace(/[^a-z ]+/g, " ").replace(/\s+/g, " ").trim();
+    key = key.replace(/ airport$/, "").replace(/^london /, function (m) { return KIWI_AIRPORTS[key] ? m : ""; });
+    return KIWI_AIRPORTS[key] || KIWI_AIRPORTS[v.toLowerCase().trim()] || "";
+  }
+  function travelDate(value) {
+    return /^\d{4}-\d{2}-\d{2}$/.test(String(value || "")) ? value : "";
+  }
+  function kiwiDeepUrl(v) {
+    var from = kiwiPlace(v.from), to = kiwiPlace(v.to);
+    if (!from || !to) return "https://www.kiwi.com/en/";
+    var q = ["from=" + from, "to=" + to];
+    var dep = travelDate(v.out), ret = travelDate(v.back);
+    if (dep) q.push("departure=" + dep);
+    if (dep && ret && ret >= dep) q.push("return=" + ret);
+    return "https://www.kiwi.com/deep?" + q.join("&");
+  }
+  function economybookingsUrl(v) {
+    var place = String(v.pickup || "").trim();
+    if (!place) return "https://www.economybookings.com/en";
+    if (/^[A-Za-z]{3}$/.test(place)) return "https://www.economybookings.com/en?idpickval=" + place.toLowerCase();
+    return "https://www.economybookings.com/en?idpick=" + encodeURIComponent(place);
+  }
+  function tiqetsUrl(v) {
+    var q = String(v.destination || "").trim();
+    return q ? "https://www.tiqets.com/en/search?q=" + encodeURIComponent(q) : "https://www.tiqets.com/en/";
+  }
+  var COUNTRY_ALIASES = {
+    "uk": "united kingdom", "great britain": "united kingdom", "britain": "united kingdom", "england": "united kingdom",
+    "scotland": "united kingdom", "wales": "united kingdom", "northern ireland": "united kingdom",
+    "usa": "united states", "us": "united states", "america": "united states", "united states of america": "united states",
+    "uae": "united arab emirates", "holland": "netherlands", "czechia": "czech republic"
+  };
+  function countrySlug(value) {
+    var v = String(value || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/&/g, " and ").trim();
+    v = v.replace(/[^a-z ]+/g, " ").replace(/\s+/g, " ").trim();
+    if (COUNTRY_ALIASES[v]) v = COUNTRY_ALIASES[v];
+    return v.replace(/ /g, "-");
+  }
+  function yesimUrl(v) {
+    var slug = countrySlug(v.country);
+    return slug ? "https://yesim.app/country/" + slug + "/" : "https://yesim.app/";
+  }
+  function airaloUrl(v) {
+    var slug = countrySlug(v.country);
+    return slug ? "https://www.airalo.com/" + slug + "-esim" : "https://www.airalo.com/";
+  }
+  var TRAVEL_PLAIN_URLS = {
+    discovercars: "https://www.discovercars.com/?a_aid=Mintfind",
+    getrentacar: "https://getrentacar.com/",
+    klook: "https://www.klook.com/en-GB/",
+    kiwitaxi: "https://kiwitaxi.com/en",
+    airhelp: "https://www.airhelp.com/en/"
+  };
+  function travelPartnerUrl(partner, v) {
+    v = v || travelValues;
+    if (partner === "kiwi") return kiwiDeepUrl(v);
+    if (partner === "economybookings") return economybookingsUrl(v);
+    if (partner === "tiqets") return tiqetsUrl(v);
+    if (partner === "yesim") return yesimUrl(v);
+    if (partner === "airalo") return airaloUrl(v);
+    return TRAVEL_PLAIN_URLS[partner];
+  }
+  /* Travelpayouts tracking wrapper, partner 832656.
+     Kiwi.com: the manual format from Travelpayouts' "Kiwi.com affiliate links" article. The Links API does not support Kiwi.com.
+     Airalo: documented as https://tp.media/r?marker=832656&trs=PROJECT_ID&p=8310&u=LINK&campaign_id=541, but the Project ID is not known here.
+     Other brands: Travelpayouts generates tracked links in the account or through the Links API, which needs a secret token,
+     so a changing search URL cannot be wrapped in the browser yet.
+     TODO: Steven to supply the Travelpayouts Project ID and tracked links, partner 832656. Until then these open the partner page directly. */
+  function tpWrap(partner, url) {
+    if (partner === "kiwi") {
+      return "https://c111.travelpayouts.com/click?shmarker=832656&promo_id=3791&source_type=customlink&type=click&custom_url=" + encodeURIComponent(url);
+    }
+    return url;
+  }
+  function travelSearchHref(partner) {
+    return tpWrap(partner, travelPartnerUrl(partner, travelValues));
+  }
+
   function travelIcon(d) {
     var svg = document.createElementNS(SVG, "svg");
     svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("aria-hidden", "true"); svg.setAttribute("focusable", "false");
@@ -1183,15 +1296,101 @@
     svg.appendChild(path);
     return svg;
   }
-  function travelPartnerLink(key) {
-    var partner = TRAVEL_PARTNERS[key];
-    return h("a", { class: "ts-link", href: partner.href, "data-partner": key, target: "_blank", rel: "sponsored noopener" }, [
-      h("span", { class: "ts-link-text", text: partner.cta }),
-      h("span", { class: "ts-ad", text: "Ad" }),
+  var travelFieldSeq = 0;
+  var ICON_PIN = "M12 21s-6-5.2-6-10a6 6 0 0 1 12 0c0 4.8-6 10-6 10zM12 11.5a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6z";
+  var ICON_CAL = "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4";
+  var ICON_PLANE = "M3 13.5 21 8l-5.2 9.2-2.2-4.2-4.6 1.6 1.2-2.6z";
+  var ICON_CAR = "M4 15v-3l2-5h12l2 5v3M4 15h16M7 15v2M17 15v2";
+  var ICON_GLOBE = "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z";
+  function travelField(label, icon, key, opts) {
+    opts = opts || {};
+    var id = "ts-field-" + (++travelFieldSeq);
+    var input = h("input", { class: "ts-input", id: id, type: opts.type || "text", autocomplete: "off",
+      value: travelValues[key] || null, placeholder: opts.placeholder || null, min: opts.min || null, list: opts.list || null });
+    input.value = travelValues[key] || "";
+    function save() { travelValues[key] = input.value; travelRefreshLinks(); }
+    input.addEventListener("input", save);
+    input.addEventListener("change", save);
+    return h("div", { class: "ts-field" }, [
+      h("label", { class: "ts-label", for: id }, [travelIcon(icon), h("span", { text: label })]),
+      input
+    ]);
+  }
+  function travelPair(a, b) { return h("div", { class: "ts-pair" }, [a, b]); }
+  function travelAirportList() {
+    var names = ["London Heathrow", "London Gatwick", "London Stansted", "London Luton", "London City", "Manchester", "Birmingham",
+      "Edinburgh", "Glasgow", "Bristol", "Newcastle", "Leeds Bradford", "Liverpool", "East Midlands", "Belfast", "Aberdeen", "Cardiff",
+      "Dublin", "Paris", "Amsterdam", "Madrid", "Barcelona", "Malaga", "Alicante", "Palma", "Faro", "Lisbon", "Rome", "Milan",
+      "Berlin", "Geneva", "Athens", "Dubai", "New York", "Anywhere"];
+    return h("datalist", { id: "ts-airports" }, names.map(function (n) { return h("option", { value: n }); }));
+  }
+  /* Small "Search with" choice: radio pills, the first partner preselected. */
+  function travelChoice(group, label) {
+    var keys = TRAVEL_CHOICES[group];
+    var row = h("div", { class: "ts-pills" + (keys.length === 3 ? " ts-pills-stack" : ""), role: "radiogroup", "aria-labelledby": "ts-choice-" + group });
+    keys.forEach(function (key) {
+      var on = travelPartnerChoice[group] === key;
+      var b = h("button", { class: "ts-pill", type: "button", role: "radio", id: "ts-pick-" + key, "aria-checked": on ? "true" : "false",
+        tabindex: on ? "0" : "-1", "data-choice": key }, [h("span", { text: TRAVEL_PARTNER_NAMES[key] })]);
+      function pick() { travelPartnerChoice[group] = key; redrawTravel(null, "ts-pick-" + key); }
+      b.addEventListener("click", pick);
+      b.addEventListener("keydown", function (e) {
+        var i = keys.indexOf(travelPartnerChoice[group]), next = null;
+        if (e.key === "ArrowRight" || e.key === "ArrowDown") next = (i + 1) % keys.length;
+        else if (e.key === "ArrowLeft" || e.key === "ArrowUp") next = (i + keys.length - 1) % keys.length;
+        if (next === null) return;
+        e.preventDefault();
+        travelPartnerChoice[group] = keys[next];
+        redrawTravel(null, "ts-pick-" + keys[next]);
+      });
+      row.appendChild(b);
+    });
+    return h("div", { class: "ts-choice" }, [
+      h("p", { class: "ts-choice-label", id: "ts-choice-" + group, text: label }),
+      row
+    ]);
+  }
+  function travelExtrasChoice() {
+    var row = h("div", { class: "ts-pills ts-pills-extras", role: "radiogroup", "aria-label": "Travel extras" });
+    TRAVEL_EXTRAS.forEach(function (x) {
+      var on = travelExtra === x[0];
+      var b = h("button", { class: "ts-pill", type: "button", role: "radio", id: "ts-extra-" + x[0], "aria-checked": on ? "true" : "false", tabindex: on ? "0" : "-1" }, [h("span", { text: x[1] })]);
+      b.addEventListener("click", function () { travelExtra = x[0]; redrawTravel(null, "ts-extra-" + x[0]); });
+      b.addEventListener("keydown", function (e) {
+        var keys = TRAVEL_EXTRAS.map(function (y) { return y[0]; }), i = keys.indexOf(travelExtra), next = null;
+        if (e.key === "ArrowRight" || e.key === "ArrowDown") next = (i + 1) % keys.length;
+        else if (e.key === "ArrowLeft" || e.key === "ArrowUp") next = (i + keys.length - 1) % keys.length;
+        if (next === null) return;
+        e.preventDefault();
+        travelExtra = keys[next];
+        redrawTravel(null, "ts-extra-" + keys[next]);
+      });
+      row.appendChild(b);
+    });
+    return row;
+  }
+  /* The one gold Search link for the chosen partner, with its Ad label when there is no "Search with" choice. */
+  function travelSearchLink(partner, opts) {
+    opts = opts || {};
+    var name = TRAVEL_PARTNER_NAMES[partner];
+    var text = opts.text || ("Search on " + name);
+    return h("a", { class: "ts-search", href: travelSearchHref(partner), "data-partner": partner, target: "_blank", rel: "sponsored noopener" }, [
+      h("span", { class: "ts-search-text", text: text }),
+      opts.ad === false ? null : h("span", { class: "ts-ad ts-ad-on-gold", text: "Ad" }),
       h("span", { class: "visually-hidden", text: " (opens in a new tab)" })
     ]);
   }
+  function travelRefreshLinks() {
+    if (!travelEl || !travelEl.querySelectorAll) return;
+    Array.prototype.forEach.call(travelEl.querySelectorAll("a.ts-search[data-partner]"), function (a) {
+      a.setAttribute("href", travelSearchHref(a.getAttribute("data-partner")));
+    });
+  }
+  function travelHint(text) { return h("p", { class: "ts-hint", text: text }); }
+
   function travelPanel(c) {
+    travelDefaults();
+    travelFieldSeq = 0;
     var wrap = h("div", { class: "ts" });
     var tabs = h("div", { class: "ts-tabs", role: "tablist", "aria-label": "Travel search" });
     TRAVEL_TABS.forEach(function (t) {
@@ -1221,18 +1420,12 @@
     var content = h("div", { class: "ts-form" });
     var body = h("div", { class: "ts-body" });
     var foot = h("div", { class: "ts-foot" });
-    function group(title, lead, keys) {
-      var kids = [
-        h("h2", { class: "ts-heading", text: title }),
-        lead ? h("p", { class: "ts-lead", text: lead }) : null
-      ];
-      keys.forEach(function (key) { kids.push(travelPartnerLink(key)); });
-      return h("div", { class: "ts-group" }, kids);
-    }
+    var today = travelIso(new Date());
     if (travelTab === "luggage") {
       /* Luggage is our own deals, filtered on the device by deals.travel_subtype = 'luggage'. */
       var n = c.travel.luggage || 0;
-      body.appendChild(group("Luggage", "Suitcases, cabin bags and holdalls, all at least 15% off.", []));
+      body.appendChild(h("h2", { class: "ts-heading", text: "Luggage" }));
+      body.appendChild(h("p", { class: "ts-lead", text: "Suitcases, cabin bags and holdalls, all at least 15% off." }));
       if (state.travel === "luggage") {
         body.appendChild(h("p", { class: "ts-status", role: "status", text: "Showing " + plural(n) + " for luggage." }));
         var back = h("button", { class: "ts-search", type: "button", text: "Show all travel deals" });
@@ -1244,17 +1437,55 @@
         body.appendChild(show);
       }
     } else {
+      var partner, hint;
       if (travelTab === "flights") {
-        body.appendChild(group("Flights", "Search for flights on our partner's website.", ["kiwi"]));
+        body.appendChild(h("h2", { class: "ts-heading", text: "Flights" }));
+        body.appendChild(travelField("Where from?", ICON_PLANE, "from", { placeholder: "City or airport", list: "ts-airports" }));
+        body.appendChild(travelField("Where are you going?", ICON_PIN, "to", { placeholder: "City or airport, or Anywhere", list: "ts-airports" }));
+        body.appendChild(travelPair(
+          travelField("Out", ICON_CAL, "out", { type: "date", min: today }),
+          travelField("Back", ICON_CAL, "back", { type: "date", min: today })
+        ));
+        body.appendChild(travelAirportList());
+        partner = "kiwi";
       } else if (travelTab === "car_hire") {
-        body.appendChild(group("Car Hire", "Choose a partner to search for car hire.", ["discovercars", "economybookings", "getrentacar"]));
+        body.appendChild(h("h2", { class: "ts-heading", text: "Car Hire" }));
+        body.appendChild(travelField("Pick-up location", ICON_CAR, "pickup", { placeholder: "Town, city or airport" }));
+        body.appendChild(travelPair(
+          travelField("Pick-up day", ICON_CAL, "pickupDay", { type: "date", min: today }),
+          travelField("Return day", ICON_CAL, "returnDay", { type: "date", min: today })
+        ));
+        body.appendChild(travelChoice("car_hire", "Search with"));
+        partner = travelPartnerChoice.car_hire;
       } else if (travelTab === "tours") {
-        body.appendChild(group("Tours & Trips", "Choose a partner to search for tours, trips and attraction tickets.", ["tiqets", "klook"]));
-      } else if (travelTab === "extras") {
-        body.appendChild(group("Airport transfers", null, ["kiwitaxi"]));
-        body.appendChild(group("Flight delay claims", null, ["airhelp"]));
-        body.appendChild(group("Travel eSIMs (mobile data)", null, ["yesim", "airalo"]));
+        body.appendChild(h("h2", { class: "ts-heading", text: "Tours & Trips" }));
+        body.appendChild(travelField("Where are you going?", ICON_PIN, "destination", { placeholder: "City, attraction or country" }));
+        body.appendChild(travelChoice("tours", "Search with"));
+        partner = travelPartnerChoice.tours;
+      } else {
+        body.appendChild(h("h2", { class: "ts-heading", text: "Travel extras" }));
+        body.appendChild(travelExtrasChoice());
+        if (travelExtra === "transfers") {
+          body.appendChild(travelField("Pick-up point", ICON_PIN, "transferFrom", { placeholder: "Airport, station or address" }));
+          body.appendChild(travelField("Drop-off point", ICON_PIN, "transferTo", { placeholder: "Hotel, airport or address" }));
+          partner = "kiwitaxi";
+        } else if (travelExtra === "esims") {
+          body.appendChild(travelField("Which country are you visiting?", ICON_GLOBE, "country", { placeholder: "Country" }));
+          body.appendChild(travelChoice("esims", "Search with"));
+          partner = travelPartnerChoice.esims;
+        } else {
+          partner = "airhelp";
+        }
       }
+      if (partner === "discovercars" || partner === "getrentacar") hint = "Opens " + TRAVEL_PARTNER_NAMES[partner] + ", where you enter your pick-up location and dates.";
+      else if (partner === "economybookings") hint = "Your pick-up location is filled in on Economybookings. Choose your dates there.";
+      else if (partner === "klook") hint = "Opens Klook, where you enter your destination.";
+      else if (partner === "kiwitaxi") hint = "Opens Kiwitaxi, where you enter your pick-up and drop-off points.";
+      else if (partner === "kiwi") hint = "Use a UK airport or city name, or a 3-letter airport code.";
+      body.appendChild(travelSearchLink(partner, {
+        text: partner === "airhelp" ? "Check your flight on AirHelp" : null
+      }));
+      if (hint) body.appendChild(travelHint(hint));
       var disclosure = travelTab === "extras"
         ? "You go directly to the partner. MintFind may earn a commission."
         : "You book directly with the partner. MintFind may earn a commission.";
@@ -1267,12 +1498,12 @@
     return wrap;
   }
   var travelCounts = null;
-  function redrawTravel(focusKey) {
+  function redrawTravel(focusKey, focusId) {
     if (!travelEl || !travelCounts) return;
     clear(travelEl);
     travelEl.appendChild(travelPanel(travelCounts));
     travelEl.hidden = false;
-    var t = focusKey && document.getElementById("ts-tab-" + focusKey);
+    var t = focusId ? document.getElementById(focusId) : focusKey && document.getElementById("ts-tab-" + focusKey);
     if (t) { t.focus(); if (t.scrollIntoView) t.scrollIntoView({ block: "nearest", inline: "nearest" }); }
   }
 
