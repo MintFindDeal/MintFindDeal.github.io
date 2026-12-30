@@ -245,7 +245,7 @@ test("every travel tab shows only fields that carry through to the selected part
     if (tab === "car_hire") assert.equal(inputs.filter(e => e.attrs.type === "date").length, 0);
     if (choice === "discovercars") {
       assert.equal(links[0].attrs.href, "https://www.discovercars.com/?a_aid=Mintfind");
-      assert.match(panel.textContent, /Your pick-up place is filled in on DiscoverCars\. Choose your dates there\./);
+      assert.match(panel.textContent, /Opens DiscoverCars\. Search there\./);
     }
   }
 });
@@ -311,7 +311,7 @@ test("DiscoverCars suggestions, selection and fallback note update the labelled 
   const list = find(panel, e => e.attrs.id === "ts-discovercars-suggestions");
   const note = find(panel, e => e.attrs.id === "ts-note-discovercars");
   const link = find(panel, e => e.tag === "a");
-  context.travelEl = { querySelectorAll: () => [link] };
+  context.travelEl = { querySelectorAll: selector => selector === "a.ts-search[data-partner]" ? [link] : all(panel).filter(e => e.className === "ts-hint") };
   const type = value => { input.value = value; input.listeners.input(); };
   assert.equal(input.attrs.role, "combobox");
   assert.equal(input.attrs["aria-controls"], list.attrs.id);
@@ -359,7 +359,7 @@ test("DiscoverCars suggestions, selection and fallback note update the labelled 
   assert.equal(note.hidden, true);
   assert.equal(link.attrs.href, dcFallback);
   assert.equal(all(panel).filter(e => e.tag === "input" && e.attrs.type === "date").length, 0);
-  assert.match(panel.textContent, /Your pick-up place is filled in on DiscoverCars\. Choose your dates there\./);
+  assert.match(panel.textContent, /Opens DiscoverCars\. Search there\./);
 });
 
 test("every DiscoverCars URL keeps a_aid=Mintfind", () => {
@@ -385,4 +385,132 @@ test("every DiscoverCars URL keeps a_aid=Mintfind", () => {
     assert.equal(url.protocol, "https:", href);
     assert.deepEqual(url.searchParams.getAll("a_aid"), ["Mintfind"], href);
   }
+});
+
+function wordingView(tab, partner, extra) {
+  const { context } = renderer();
+  vm.runInContext("this.api = { travelValues, travelPartnerUrl, travelHelperText, TRAVEL_PARTNER_NAMES };", context);
+  if (tab === "car_hire") vm.runInContext("travelPartnerChoice.car_hire = " + JSON.stringify(partner), context);
+  if (tab === "tours") vm.runInContext("travelPartnerChoice.tours = " + JSON.stringify(partner), context);
+  if (partner === "yesim" || partner === "airalo") vm.runInContext("travelPartnerChoice.esims = " + JSON.stringify(partner), context);
+  if (extra) vm.runInContext("travelExtra = " + JSON.stringify(extra), context);
+  const panel = context.renderTab(tab);
+  const elements = all(panel);
+  const link = elements.find(e => e.tag === "a");
+  const helper = elements.find(e => e.className === "ts-hint");
+  context.travelEl = {
+    querySelectorAll(selector) {
+      if (selector === "a.ts-search[data-partner]") return link ? [link] : [];
+      if (selector === ".ts-hint[data-helper]") return helper ? [helper] : [];
+      return [];
+    }
+  };
+  const set = values => {
+    Object.assign(context.api.travelValues, values);
+    vm.runInContext("travelRefreshLinks()", context);
+    for (const el of elements.filter(e => e.tag === "input")) {
+      const label = elements.find(e => e.tag === "label" && e.attrs.for === el.attrs.id);
+      const text = label ? label.textContent : "";
+      const key = {
+        "Where from?": "from", "Pick-up location": "pickup", "Which country are you visiting?": "country",
+        "Out": "out", "Back": "back", "Where are you going?": tab === "flights" ? "to" : "destination"
+      }[text];
+      if (key) {
+        el.value = context.api.travelValues[key];
+        el.listeners.input();
+      }
+    }
+  };
+  return { context, panel, elements, link, helper, set, api: context.api };
+}
+const wordingViews = [
+  ["flights", "kiwi"],
+  ["car_hire", "discovercars"], ["car_hire", "economybookings"], ["car_hire", "getrentacar"],
+  ["tours", "tiqets"], ["tours", "klook"],
+  ["extras", "kiwitaxi", "transfers"], ["extras", "yesim", "esims"], ["extras", "airalo", "esims"],
+  ["extras", "airhelp", "claims"]
+];
+
+test("every partner helper describes only what its current URL opens", () => {
+  const expected = {
+    kiwi: "Opens Kiwi.com with your airports and dates filled in.",
+    discovercars: "Opens DiscoverCars car hire for Malaga Airport. Choose your dates there.",
+    economybookings: "Opens Economybookings car hire for AGP. Choose your dates there.",
+    getrentacar: "Opens GetRentacar. Search there.",
+    tiqets: "Opens Tiqets search results for Rome.",
+    klook: "Opens Klook. Search there.",
+    kiwitaxi: "Opens Kiwitaxi. Search there.",
+    yesim: "Opens Yesim's eSIMs for United Kingdom.",
+    airalo: "Opens Airalo's eSIMs for United Kingdom.",
+    airhelp: "Opens AirHelp. Search there."
+  };
+  const plain = { getrentacar: 1, klook: 1, kiwitaxi: 1, airhelp: 1 };
+  for (const [tab, partner, extra] of wordingViews) {
+    const view = wordingView(tab, partner, extra);
+    const { api, helper, link, panel } = view;
+    assert.ok(helper, partner);
+    assert.equal(link.attrs["aria-describedby"], helper.attrs.id);
+    const name = api.TRAVEL_PARTNER_NAMES[partner];
+    const empty = partner === "kiwi" ? "Opens Kiwi.com without your search details. Search there." : "Opens " + name + ". Search there.";
+    assert.equal(helper.textContent, empty, partner + " initially empty");
+    view.set({ from: "London", to: "Malaga", out: "2027-01-02", back: "2027-01-09", pickup: "agp", destination: " Rome ", country: "Scotland" });
+    assert.equal(helper.textContent, expected[partner], partner);
+    checkLink(link);
+    assert.match(panel.textContent, /MintFind may earn a commission/);
+    view.set({ from: "", to: "", pickup: "Little Somewhere", destination: "", country: "123" });
+    if (partner === "discovercars") {
+      const note = view.elements.find(e => e.attrs.id === "ts-note-discovercars");
+      assert.equal(note.hidden, false);
+      assert.equal(note.textContent, "We couldn't match that place, so this will open DiscoverCars for you to choose it.");
+      assert.equal(link.attrs.href, dcFallback);
+    }
+    if (partner !== "economybookings" && !plain[partner]) assert.equal(helper.textContent, empty, partner + " fallback");
+  }
+  const dc = wordingView("car_hire", "discovercars");
+  dc.set({ pickup: "Zante" });
+  assert.equal(dc.helper.textContent, "Opens DiscoverCars car hire for Zakynthos. Choose your dates there.");
+  all(dc.panel).find(e => e.className === "ts-suggestion").listeners.click();
+  assert.equal(dc.helper.textContent, "Opens DiscoverCars car hire for Zakynthos. Choose your dates there.");
+
+  const k = wordingView("flights", "kiwi");
+  k.set({ from: "London", to: "Malaga", out: "2027-01-02", back: "" });
+  assert.equal(k.helper.textContent, "Opens Kiwi.com with your airports and departure date filled in. Shows one-way flights.");
+  k.set({ back: "2027-01-01" });
+  assert.equal(k.helper.textContent, "Opens Kiwi.com with your airports and departure date filled in. Shows one-way flights.");
+  k.set({ out: "", back: "2027-01-09" });
+  assert.equal(k.helper.textContent, "Opens Kiwi.com with your airports filled in. Check the dates there.");
+  k.set({ to: "Anywhere", out: "2027-01-02", back: "2027-01-09" });
+  assert.equal(k.helper.textContent, "Opens Kiwi.com with your departure place and dates filled in, showing flights to anywhere.");
+  k.set({ to: "Unknown village" });
+  assert.equal(k.helper.textContent, "Opens Kiwi.com without your search details. Search there.");
+});
+
+test("no travel helper claims anything is filled in except for verified Kiwi.com searches", () => {
+  const travel = section("  var travelTab = ", "  var travelCounts = null;");
+  for (const line of travel.split("\n")) {
+    if (/filled[\s-]*in|pre-?filled/i.test(line)) {
+      assert.match(line, /Opens Kiwi\.com with your /, line);
+    }
+  }
+  const states = [
+    {},
+    { from: "London", to: "Malaga", out: "2027-01-02", back: "2027-01-09", pickup: "Malaga", destination: "Rome", country: "Spain" },
+    { from: "London", to: "Anywhere", out: "", back: "2027-01-09", pickup: "Unknown village", destination: "", country: "" },
+    { from: "Unknown village", to: "Malaga", out: "2027-01-09", back: "2027-01-02", pickup: "AGP" }
+  ];
+  for (const [tab, partner, extra] of wordingViews) {
+    const view = wordingView(tab, partner, extra);
+    const helpers = view.elements.filter(e => ["ts-hint", "ts-note", "ts-lead", "ts-status", "ts-partner"].includes(e.className));
+    for (const state of states) {
+      view.set(state);
+      for (const el of helpers.filter(e => !e.hidden)) {
+        if (/filled[\s-]*in|pre-?filled/i.test(el.textContent)) {
+          assert.equal(partner, "kiwi", partner + ": " + el.textContent);
+          assert.match(view.api.travelPartnerUrl(partner), /^https:\/\/www\.kiwi\.com\/deep\?from=/);
+        }
+      }
+    }
+  }
+  const { context } = renderer();
+  assert.equal(all(context.renderTab("luggage")).filter(e => /filled in/i.test(e.textContent)).length, 0);
 });

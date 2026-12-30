@@ -1865,7 +1865,7 @@ html.mf-scrolled .brand-mark { transform: scale(.92); }
 .browse-head a.ts-search, a.ts-search, a.ts-search:visited { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 8px; font-size: 18px; text-decoration: none; text-align: center; }
 .browse-head a.ts-search:hover, a.ts-search:hover { color: #14120E; }
 .ts-ad-on-gold { border-color: #14120E; background: transparent; color: #14120E; }
-.browse-head .ts-hint, .ts-hint { margin: -4px 0 0; color: #D8CFBE; font-size: 18px; line-height: 1.4; }
+.browse-head .ts-hint, .ts-hint { margin: -4px 0 0; color: #D8CFBE; font-size: 18px; line-height: 1.4; overflow-wrap: anywhere; }
 @media (min-width: 760px) {
   .ts { max-width: 760px; }
   .ts-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }

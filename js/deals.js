@@ -1530,13 +1530,59 @@
       h("span", { class: "visually-hidden", text: " (opens in a new tab)" })
     ]);
   }
+  /* Describe only what the current partner URL carries through. */
+  function travelHelperText(partner, v) {
+    var name = TRAVEL_PARTNER_NAMES[partner];
+    var plain = "Opens " + name + ". Search there.";
+    if (partner === "discovercars") {
+      var match = discoverCarsMatch(v.pickup);
+      return match ? "Opens DiscoverCars car hire for " + match.name + ". Choose your dates there." : plain;
+    }
+    if (partner === "economybookings") {
+      var place = String(v.pickup || "").trim();
+      if (!place) return plain;
+      if (/^[A-Za-z]{3}$/.test(place)) place = place.toUpperCase();
+      return "Opens Economybookings car hire for " + place + ". Choose your dates there.";
+    }
+    if (partner === "tiqets") {
+      var destination = String(v.destination || "").trim();
+      return destination ? "Opens Tiqets search results for " + destination + "." : plain;
+    }
+    if (partner === "yesim" || partner === "airalo") {
+      var slug = countrySlug(v.country);
+      if (!slug) return plain;
+      var country = slug.replace(/-/g, " ").replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); }).replace(/ And /g, " and ");
+      return "Opens " + name + "'s eSIMs for " + country + ".";
+    }
+    if (partner === "kiwi") {
+      var from = kiwiPlace(v.from), to = kiwiPlace(v.to);
+      if (!from || !to) return "Opens Kiwi.com without your search details. Search there.";
+      var dep = travelDate(v.out), ret = travelDate(v.back);
+      var places = to === "anywhere" ? "departure place" : "airports";
+      var text;
+      if (dep && ret && ret >= dep) text = "Opens Kiwi.com with your " + places + " and dates filled in";
+      else if (dep) text = "Opens Kiwi.com with your " + places + " and departure date filled in";
+      else text = "Opens Kiwi.com with your " + places + " filled in";
+      if (to === "anywhere") text += ", showing flights to anywhere";
+      text += ".";
+      if (!dep) text += " Check the dates there.";
+      else if (!ret || ret < dep) text += " Shows one-way flights.";
+      return text;
+    }
+    return plain;
+  }
   function travelRefreshLinks() {
     if (!travelEl || !travelEl.querySelectorAll) return;
     Array.prototype.forEach.call(travelEl.querySelectorAll("a.ts-search[data-partner]"), function (a) {
       a.setAttribute("href", travelSearchHref(a.getAttribute("data-partner")));
     });
+    Array.prototype.forEach.call(travelEl.querySelectorAll(".ts-hint[data-helper]"), function (el) {
+      el.textContent = travelHelperText(el.getAttribute("data-helper"), travelValues);
+    });
   }
-  function travelHint(text) { return h("p", { class: "ts-hint", text: text }); }
+  function travelHint(partner) {
+    return h("p", { class: "ts-hint", "data-helper": partner, text: travelHelperText(partner, travelValues) });
+  }
   function travelFlightField(label, icon, key, placeholder) {
     var field = travelField(label, icon, key, { placeholder: placeholder, list: "ts-airports" });
     var input = field.children[1];
@@ -1695,7 +1741,7 @@
         body.appendChild(show);
       }
     } else {
-      var partner, hint;
+      var partner;
       if (travelTab === "flights") {
         body.appendChild(h("h2", { class: "ts-heading", text: "Flights" }));
         body.appendChild(travelFlightField("Where from?", ICON_PLANE, "from", "City, airport or airport code"));
@@ -1707,7 +1753,7 @@
         var updateDates = function () {
           var msg = "";
           if (travelValues.back && !travelValues.out) msg = "Choose your departure date too, or your return date won't be sent to Kiwi.com.";
-          else if (travelValues.back && travelValues.out && travelValues.back < travelValues.out) msg = "Your return date is before your departure date. Choose a later return date, or Kiwi.com will show one-way flights.";
+          else if (travelValues.back && travelValues.out && travelValues.back < travelValues.out) msg = "Your return date is before your departure date. This return date won't be sent to Kiwi.com. Choose a later return date.";
           dateNote.textContent = msg;
           dateNote.hidden = !msg;
         };
@@ -1726,8 +1772,6 @@
           body.appendChild(travelDiscoverCarsField());
         } else if (partner === "economybookings") {
           body.appendChild(travelField("Pick-up location", ICON_CAR, "pickup", { placeholder: "Town, city or airport" }));
-        } else {
-          body.appendChild(h("p", { class: "ts-lead", text: "You'll choose your place and dates on " + TRAVEL_PARTNER_NAMES[partner] + "." }));
         }
         body.appendChild(travelChoice("car_hire", "Search with"));
       } else if (travelTab === "tours") {
@@ -1735,15 +1779,12 @@
         partner = travelPartnerChoice.tours;
         if (partner === "tiqets") {
           body.appendChild(travelField("Where are you going?", ICON_PIN, "destination", { placeholder: "City, attraction or country" }));
-        } else {
-          body.appendChild(h("p", { class: "ts-lead", text: "You'll choose your destination on Klook." }));
         }
         body.appendChild(travelChoice("tours", "Search with"));
       } else {
         body.appendChild(h("h2", { class: "ts-heading", text: "Travel extras" }));
         body.appendChild(travelExtrasChoice());
         if (travelExtra === "transfers") {
-          body.appendChild(h("p", { class: "ts-lead", text: "You'll choose your pick-up and drop-off points on Kiwitaxi." }));
           partner = "kiwitaxi";
         } else if (travelExtra === "esims") {
           body.appendChild(travelField("Which country are you visiting?", ICON_GLOBE, "country", { placeholder: "Country" }));
@@ -1753,13 +1794,14 @@
           partner = "airhelp";
         }
       }
-      if (partner === "economybookings") hint = "Your pick-up location is filled in on Economybookings. Choose your dates there.";
-      else if (partner === "discovercars") hint = "Your pick-up place is filled in on DiscoverCars. Choose your dates there.";
-      else if (partner === "kiwi") hint = "Pick a suggested place, or enter a 3-letter airport code.";
-      body.appendChild(travelSearchLink(partner, {
+      var partnerLink = travelSearchLink(partner, {
         text: partner === "airhelp" ? "Check your flight on AirHelp" : null
-      }));
-      if (hint) body.appendChild(travelHint(hint));
+      });
+      var partnerHint = travelHint(partner);
+      partnerHint.setAttribute("id", "ts-helper");
+      partnerLink.setAttribute("aria-describedby", "ts-helper");
+      body.appendChild(partnerLink);
+      body.appendChild(partnerHint);
       var disclosure = travelTab === "extras"
         ? "You go directly to the partner. MintFind may earn a commission."
         : "You book directly with the partner. MintFind may earn a commission.";
