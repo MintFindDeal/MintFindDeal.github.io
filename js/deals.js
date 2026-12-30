@@ -1161,11 +1161,35 @@
     tours: ["tiqets", "klook"],
     esims: ["yesim", "airalo"]
   };
+  /* Flights is the only shipped mode. Hotels and packages have no partner yet. */
+  var TRAVEL_MODES = {
+    flights: { enabled: true, partners: ["kiwi"] },
+    hotels: { enabled: false, partners: [] },
+    package: { enabled: false, partners: [] }
+  };
+  var TRAVEL_MODE_NAMES = { flights: "Flights", hotels: "Hotels", package: "Flight + Hotel" };
+  var travelMode = "flights";
+  var travelGuests = { hotels: 2, package: 2 };
+  var travelHotelDatesSet = false;
+  function travelModesPreview() {
+    /* Dev-only preview on a local copy of the website. Ignored on every public host. */
+    try {
+      var loc = window.location;
+      return !!loc && ["localhost", "127.0.0.1", "[::1]"].indexOf(loc.hostname) !== -1 &&
+        /[?&]preview-modes=1(?:&|$)/.test(loc.search || "");
+    } catch (e) { return false; }
+  }
+  function travelEnabledModes() {
+    var preview = travelModesPreview();
+    return Object.keys(TRAVEL_MODES).filter(function (mode) {
+      return preview || (TRAVEL_MODES[mode] && TRAVEL_MODES[mode].enabled === true);
+    });
+  }
   var travelPartnerChoice = { car_hire: "discovercars", tours: "tiqets", esims: "yesim" };
   var TRAVEL_EXTRAS = [["transfers", "Transfers"], ["esims", "eSIMs"], ["claims", "Delay claims"]];
 
   /* What the visitor typed. Kept while they move between tabs. */
-  var travelValues = { from: "", to: "", out: "", back: "", pickup: "", destination: "", country: "" };
+  var travelValues = { from: "", to: "", out: "", back: "", pickup: "", destination: "", country: "", hotelTo: "", checkIn: "", checkOut: "" };
   var travelDefaultsSet = false;
   function travelIso(d) {
     return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
@@ -1692,10 +1716,55 @@
     return field;
   }
 
+  function travelModeSwitch(enabled) {
+    var row = h("div", { class: "ts-modes", role: "radiogroup", "aria-label": "What would you like to book?" });
+    enabled.forEach(function (mode) {
+      var on = travelMode === mode;
+      var b = h("button", { class: "ts-mode", type: "button", role: "radio", id: "ts-mode-" + mode,
+        "data-mode": mode, "aria-checked": on ? "true" : "false", tabindex: on ? "0" : "-1", text: TRAVEL_MODE_NAMES[mode] });
+      b.addEventListener("click", function () {
+        if (travelEnabledModes().indexOf(mode) === -1) return;
+        travelMode = mode;
+        redrawTravel(null, "ts-mode-" + mode);
+      });
+      b.addEventListener("keydown", function (e) {
+        var next = null, i = enabled.indexOf(mode);
+        if (e.key === "ArrowRight" || e.key === "ArrowDown") next = (i + 1) % enabled.length;
+        else if (e.key === "ArrowLeft" || e.key === "ArrowUp") next = (i - 1 + enabled.length) % enabled.length;
+        if (next === null) return;
+        e.preventDefault();
+        travelMode = enabled[next];
+        redrawTravel(null, "ts-mode-" + travelMode);
+      });
+      row.appendChild(b);
+    });
+    return row;
+  }
+  function travelGuestsField(mode) {
+    var count = h("span", { class: "ts-guests-count", role: "status", "aria-live": "polite", "aria-atomic": "true" });
+    var minus = h("button", { class: "ts-step", type: "button", id: "ts-guests-minus", "aria-label": "Remove one adult", text: "−" });
+    var plus = h("button", { class: "ts-step", type: "button", id: "ts-guests-plus", "aria-label": "Add one adult", text: "+" });
+    function update() {
+      var n = travelGuests[mode];
+      count.textContent = n + (n === 1 ? " adult" : " adults");
+      minus.setAttribute("aria-disabled", n <= 1 ? "true" : "false");
+      plus.setAttribute("aria-disabled", n >= 9 ? "true" : "false");
+    }
+    minus.addEventListener("click", function () { if (travelGuests[mode] > 1) { travelGuests[mode]--; update(); } });
+    plus.addEventListener("click", function () { if (travelGuests[mode] < 9) { travelGuests[mode]++; update(); } });
+    update();
+    return h("div", { class: "ts-guests", role: "group", "aria-labelledby": "ts-guests-label", "data-guests": mode }, [
+      h("span", { class: "ts-label", id: "ts-guests-label", text: "Guests" }),
+      h("div", { class: "ts-stepper" }, [minus, count, plus])
+    ]);
+  }
+
   function travelPanel(c) {
     travelDefaults();
     travelFieldSeq = 0;
-    var wrap = h("div", { class: "ts" });
+    var enabledModes = travelEnabledModes();
+    if (enabledModes.indexOf(travelMode) === -1) travelMode = enabledModes[0] || "";
+    var wrap = h("div", { class: "ts" + (enabledModes.indexOf("hotels") !== -1 || enabledModes.indexOf("package") !== -1 ? " ts-with-modes" : "") });
     var tabs = h("div", { class: "ts-tabs", role: "tablist", "aria-label": "Travel search" });
     TRAVEL_TABS.forEach(function (t) {
       var on = travelTab === t[0];
@@ -1743,28 +1812,47 @@
     } else {
       var partner;
       if (travelTab === "flights") {
-        body.appendChild(h("h2", { class: "ts-heading", text: "Flights" }));
-        body.appendChild(travelFlightField("Where from?", ICON_PLANE, "from", "City, airport or airport code"));
-        body.appendChild(travelFlightField("Where are you going?", ICON_PIN, "to", "City, airport or airport code"));
-        var outField = travelField("Out", ICON_CAL, "out", { type: "date", min: today });
-        var backField = travelField("Back", ICON_CAL, "back", { type: "date", min: today });
-        body.appendChild(travelPair(outField, backField));
-        var dateNote = h("p", { class: "ts-note", id: "ts-date-note", role: "status", "aria-live": "polite" });
-        var updateDates = function () {
-          var msg = "";
-          if (travelValues.back && !travelValues.out) msg = "Choose your departure date too, or your return date won't be sent to Kiwi.com.";
-          else if (travelValues.back && travelValues.out && travelValues.back < travelValues.out) msg = "Your return date is before your departure date. This return date won't be sent to Kiwi.com. Choose a later return date.";
-          dateNote.textContent = msg;
-          dateNote.hidden = !msg;
-        };
-        [outField, backField].forEach(function (field) {
-          field.children[1].addEventListener("input", updateDates);
-          field.children[1].addEventListener("change", updateDates);
-        });
-        updateDates();
-        body.appendChild(dateNote);
-        body.appendChild(travelAirportList());
-        partner = "kiwi";
+        if (enabledModes.length > 1) body.appendChild(travelModeSwitch(enabledModes));
+        else if (travelMode) body.appendChild(h("h2", { class: "ts-heading", text: TRAVEL_MODE_NAMES[travelMode] }));
+        if (travelMode) {
+          var hotel = travelMode === "hotels";
+          var startKey = hotel ? "checkIn" : "out", endKey = hotel ? "checkOut" : "back";
+          if (hotel) {
+            if (!travelHotelDatesSet) {
+              travelHotelDatesSet = true;
+              travelValues.checkIn = travelValues.out;
+              travelValues.checkOut = travelValues.back;
+            }
+            body.appendChild(travelField("Where are you going?", ICON_PIN, "hotelTo", { placeholder: "City or hotel" }));
+          } else {
+            body.appendChild(travelFlightField(travelMode === "package" ? "From" : "Where from?", ICON_PLANE, "from", "City, airport or airport code"));
+            body.appendChild(travelFlightField(travelMode === "package" ? "To" : "Where are you going?", ICON_PIN, "to", "City, airport or airport code"));
+          }
+          var outField = travelField(hotel ? "Check-in" : "Out", ICON_CAL, startKey, { type: "date", min: today });
+          var backField = travelField(hotel ? "Check-out" : "Back", ICON_CAL, endKey, { type: "date", min: today });
+          body.appendChild(travelPair(outField, backField));
+          if (travelMode !== "flights") body.appendChild(travelGuestsField(travelMode));
+          var dateNote = h("p", { class: "ts-note", id: "ts-date-note", role: "status", "aria-live": "polite" });
+          var updateDates = function () {
+            var msg = "";
+            if (travelMode === "flights") {
+              if (travelValues.back && !travelValues.out) msg = "Choose your departure date too, or your return date won't be sent to Kiwi.com.";
+              else if (travelValues.back && travelValues.out && travelValues.back < travelValues.out) msg = "Your return date is before your departure date. This return date won't be sent to Kiwi.com. Choose a later return date.";
+            } else if (travelValues[startKey] && travelValues[endKey] && travelValues[endKey] <= travelValues[startKey]) {
+              msg = hotel ? "Choose a check-out date after your check-in date." : "Choose a return date after your departure date.";
+            }
+            dateNote.textContent = msg;
+            dateNote.hidden = !msg;
+          };
+          [outField, backField].forEach(function (field) {
+            field.children[1].addEventListener("input", updateDates);
+            field.children[1].addEventListener("change", updateDates);
+          });
+          updateDates();
+          body.appendChild(dateNote);
+          if (!hotel) body.appendChild(travelAirportList());
+          if (travelMode === "flights" && TRAVEL_MODES.flights.partners.indexOf("kiwi") !== -1) partner = "kiwi";
+        }
       } else if (travelTab === "car_hire") {
         body.appendChild(h("h2", { class: "ts-heading", text: "Car Hire" }));
         partner = travelPartnerChoice.car_hire;
@@ -1794,18 +1882,22 @@
           partner = "airhelp";
         }
       }
-      var partnerLink = travelSearchLink(partner, {
-        text: partner === "airhelp" ? "Check your flight on AirHelp" : null
-      });
-      var partnerHint = travelHint(partner);
-      partnerHint.setAttribute("id", "ts-helper");
-      partnerLink.setAttribute("aria-describedby", "ts-helper");
-      body.appendChild(partnerLink);
-      body.appendChild(partnerHint);
-      var disclosure = travelTab === "extras"
-        ? "You go directly to the partner. MintFind may earn a commission."
-        : "You book directly with the partner. MintFind may earn a commission.";
-      foot.appendChild(h("p", { class: "ts-partner", text: disclosure }));
+      if (partner) {
+        var partnerLink = travelSearchLink(partner, {
+          text: partner === "airhelp" ? "Check your flight on AirHelp" : null
+        });
+        var partnerHint = travelHint(partner);
+        partnerHint.setAttribute("id", "ts-helper");
+        partnerLink.setAttribute("aria-describedby", "ts-helper");
+        body.appendChild(partnerLink);
+        body.appendChild(partnerHint);
+        var disclosure = travelTab === "extras"
+          ? "You go directly to the partner. MintFind may earn a commission."
+          : "You book directly with the partner. MintFind may earn a commission.";
+        foot.appendChild(h("p", { class: "ts-partner", text: disclosure }));
+      } else if (travelTab === "flights") {
+        body.appendChild(h("p", { class: "ts-note", text: "No booking partner is available for this search." }));
+      }
     }
     content.appendChild(body);
     content.appendChild(foot);
@@ -1820,7 +1912,7 @@
     travelEl.appendChild(travelPanel(travelCounts));
     travelEl.hidden = false;
     var t = focusId ? document.getElementById(focusId) : focusKey && document.getElementById("ts-tab-" + focusKey);
-    if (t && focusId && focusId.indexOf("ts-pick-") === 0) t.focus({ preventScroll: true });
+    if (t && focusId && (focusId.indexOf("ts-pick-") === 0 || focusId.indexOf("ts-mode-") === 0)) t.focus({ preventScroll: true });
     else if (t) { t.focus(); if (t.scrollIntoView) t.scrollIntoView({ block: "nearest", inline: "nearest" }); }
   }
 

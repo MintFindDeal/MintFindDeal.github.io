@@ -514,3 +514,85 @@ test("no travel helper claims anything is filled in except for verified Kiwi.com
   const { context } = renderer();
   assert.equal(all(context.renderTab("luggage")).filter(e => /filled in/i.test(e.textContent)).length, 0);
 });
+
+test("flight modes default to flights only, with no switch or hotel fields in the DOM", () => {
+  const { context } = renderer();
+  vm.runInContext("this.modes = TRAVEL_MODES;", context);
+  assert.deepEqual(JSON.parse(JSON.stringify(context.modes)), {
+    flights: { enabled: true, partners: ["kiwi"] },
+    hotels: { enabled: false, partners: [] },
+    package: { enabled: false, partners: [] }
+  });
+  vm.runInContext("travelMode = 'hotels';", context);
+  const panel = context.renderTab("flights");
+  const elements = all(panel);
+  assert.equal(elements.filter(e => e.attrs["data-mode"] || e.attrs["data-guests"]).length, 0);
+  assert.deepEqual(elements.filter(e => e.tag === "label").map(e => e.textContent), ["Where from?", "Where are you going?", "Out", "Back"]);
+  assert.doesNotMatch(panel.textContent, /Hotels|Flight \+ Hotel|Check-in|Check-out|Guests|coming soon/i);
+  assert.deepEqual(elements.filter(e => e.tag === "a").map(e => e.attrs["data-partner"]), ["kiwi"]);
+  assert.equal(panel.className, "ts");
+});
+
+test("enabled flight modes render only configured options and hotel modes have no live links", () => {
+  const labels = panel => all(panel).filter(e => e.tag === "label").map(e => e.textContent);
+  const { context } = renderer();
+  vm.runInContext("TRAVEL_MODES.hotels.enabled = true; TRAVEL_MODES.package.enabled = true;", context);
+  let panel = context.renderTab("flights");
+  assert.deepEqual(all(panel).filter(e => e.attrs["data-mode"]).map(e => e.textContent), ["Flights", "Hotels", "Flight + Hotel"]);
+  assert.equal(all(panel).find(e => e.attrs["data-mode"] === "flights").attrs["aria-checked"], "true");
+
+  all(panel).find(e => e.attrs["data-mode"] === "hotels").listeners.click();
+  panel = context.renderTab("flights");
+  assert.deepEqual(labels(panel), ["Where are you going?", "Check-in", "Check-out"]);
+  assert.deepEqual(all(panel).filter(e => e.tag === "input").map(e => e.attrs.type), ["text", "date", "date"]);
+  const elements = all(panel);
+  const count = elements.find(e => e.className === "ts-guests-count");
+  const minus = elements.find(e => e.attrs.id === "ts-guests-minus");
+  const plus = elements.find(e => e.attrs.id === "ts-guests-plus");
+  assert.equal(count.textContent, "2 adults");
+  plus.listeners.click();
+  assert.equal(count.textContent, "3 adults");
+  minus.listeners.click(); minus.listeners.click(); minus.listeners.click();
+  assert.equal(count.textContent, "1 adult");
+  assert.equal(all(panel).filter(e => e.tag === "a" || "href" in e.attrs || e.attrs["data-partner"]).length, 0);
+  assert.doesNotMatch(panel.textContent, /MintFind may earn a commission/);
+
+  elements.find(e => e.attrs["data-mode"] === "package").listeners.click();
+  panel = context.renderTab("flights");
+  assert.deepEqual(labels(panel), ["From", "To", "Out", "Back"]);
+  assert.equal(all(panel).find(e => e.className === "ts-guests-count").textContent, "2 adults");
+  assert.equal(all(panel).filter(e => e.tag === "a" || "href" in e.attrs || e.attrs["data-partner"]).length, 0);
+
+  vm.runInContext("TRAVEL_MODES.hotels.enabled = false;", context);
+  panel = context.renderTab("flights");
+  assert.deepEqual(all(panel).filter(e => e.attrs["data-mode"]).map(e => e.attrs["data-mode"]), ["flights", "package"]);
+
+  vm.runInContext("TRAVEL_MODES.flights.enabled = false; TRAVEL_MODES.package.enabled = false; TRAVEL_MODES.hotels.enabled = true;", context);
+  panel = context.renderTab("flights");
+  assert.equal(all(panel).filter(e => e.attrs["data-mode"]).length, 0);
+  assert.deepEqual(labels(panel), ["Where are you going?", "Check-in", "Check-out"]);
+  assert.equal(all(panel).filter(e => e.tag === "a").length, 0);
+
+  vm.runInContext("TRAVEL_MODES.hotels.enabled = false;", context);
+  panel = context.renderTab("flights");
+  assert.equal(all(panel).filter(e => e.tag === "a" || e.tag === "input" || e.attrs["data-mode"]).length, 0);
+});
+
+test("mode preview flag works only on a local copy and only when explicitly requested", () => {
+  const cases = [
+    ["mintfind.co.uk", "?category=travel", false],
+    ["mintfind.co.uk", "?category=travel&preview-modes=1", false],
+    ["localhost", "?category=travel", false],
+    ["localhost", "?preview-modes=0", false],
+    ["localhost", "?preview-modes=10", false],
+    ["localhost", "?category=travel&preview-modes=1", true],
+    ["127.0.0.1", "?preview-modes=1", true]
+  ];
+  for (const [hostname, search, expected] of cases) {
+    const { context } = renderer();
+    context.window = { location: { hostname, search } };
+    const panel = context.renderTab("flights");
+    assert.equal(all(panel).some(e => e.attrs["data-mode"]), expected, hostname + search);
+    assert.equal(vm.runInContext("TRAVEL_MODES.hotels.enabled", context), false);
+  }
+});

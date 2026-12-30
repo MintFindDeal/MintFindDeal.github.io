@@ -1882,3 +1882,22 @@ html.mf-scrolled .brand-mark { transform: scale(.92); }
 .ts-suggestion-detail { color: #D8CFBE; font-size: 18px; }
 .ts-suggestion:hover, .ts-suggestion[aria-selected="true"] { background: #C4A574; color: #14120E; }
 .ts-suggestion:hover .ts-suggestion-detail, .ts-suggestion[aria-selected="true"] .ts-suggestion-detail { color: #14120E; }
+
+/* Flights modes: the switch appears only when more than one mode is enabled. */
+.ts-modes { display: flex; gap: 4px; padding: 4px; border: 2px solid #C4A574; border-radius: 12px; background: #1C1B18; }
+.ts-mode { flex: 1 1 0; min-width: 0; min-height: 52px; padding: 6px 4px; border: 0; border-radius: 7px; background: transparent; color: #F8F3E8; font: 600 18px/1.2 var(--sans); text-align: center; cursor: pointer; }
+.ts-mode[aria-checked="true"] { background: #C4A574; color: #14120E; }
+.ts-mode[data-mode="package"] { flex-grow: 1.3; }
+.ts-mode:hover:not([aria-checked="true"]) { background: #302C25; }
+.ts-guests { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.ts-stepper { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
+.ts-step { flex: 0 0 48px; width: 48px; min-width: 48px; min-height: 48px; padding: 0; border: 2px solid #C4A574; border-radius: 10px; background: #1C1B18; color: #F8F3E8; font: 600 24px/1 var(--sans); cursor: pointer; }
+.ts-step[aria-disabled="true"] { border-color: #8A8175; color: #D8CFBE; cursor: default; }
+.ts-guests-count { flex: 1; min-width: 76px; color: #F8F3E8; font: 600 18px/1.3 var(--sans); text-align: center; }
+.ts.ts-with-modes .ts-panel { min-height: 820px; }
+@media (max-width: 359px) {
+  .ts-modes { flex-wrap: wrap; }
+  .ts-mode { flex-basis: 40%; }
+  .ts-mode:last-child:nth-child(3) { flex-basis: 100%; }
+  .ts.ts-with-modes .ts-panel { min-height: 1160px; }
+}
