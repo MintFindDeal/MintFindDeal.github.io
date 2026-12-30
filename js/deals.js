@@ -1157,11 +1157,11 @@
     tiqets: "Tiqets", klook: "Klook", kiwitaxi: "Kiwitaxi", airhelp: "AirHelp", yesim: "Yesim", airalo: "Airalo"
   };
   var TRAVEL_CHOICES = {
-    car_hire: ["economybookings", "discovercars", "getrentacar"],
+    car_hire: ["discovercars", "economybookings", "getrentacar"],
     tours: ["tiqets", "klook"],
     esims: ["yesim", "airalo"]
   };
-  var travelPartnerChoice = { car_hire: "economybookings", tours: "tiqets", esims: "yesim" };
+  var travelPartnerChoice = { car_hire: "discovercars", tours: "tiqets", esims: "yesim" };
   var TRAVEL_EXTRAS = [["transfers", "Transfers"], ["esims", "eSIMs"], ["claims", "Delay claims"]];
 
   /* What the visitor typed. Kept while they move between tabs. */
@@ -1187,7 +1187,8 @@
      Economybookings: documented by Travelpayouts, https://www.economybookings.com/en?idpick=CITY (or idpickval=IATA for an airport). No date parameter is documented.
      Tiqets: the homepage search form submits GET /en/search?q=... (checked 30 Dec 2026).
      Yesim and Airalo: country pages https://yesim.app/country/{country}/ and https://www.airalo.com/{country}-esim (checked 30 Dec 2026).
-     DiscoverCars, GetRentacar, Klook, Kiwitaxi and AirHelp: no reliable public search URL, so a plain partner link. */
+     GetRentacar, Klook, Kiwitaxi and AirHelp: no reliable public search URL, so a plain partner link.
+     DiscoverCars: only the verified destination pages listed below, keeping MintFind's direct affiliate code. */
   /* UK and Crown Dependency airports, then popular destinations. Checked against Kiwi.com on 30 Dec 2026.
      Kiwi supports metro codes such as LON (all London airports). Colonsay and Penzance did not resolve on Kiwi,
      and closed airports such as Doncaster Sheffield are not listed. */
@@ -1306,6 +1307,106 @@
     var slug = countrySlug(v.country);
     return slug ? "https://www.airalo.com/" + slug + "-esim" : "https://www.airalo.com/";
   }
+  /* Verified DiscoverCars destination pages. Use these URLs exactly as supplied. */
+  var DISCOVERCARS_DESTINATIONS = [
+    ["Malaga","Spain","","https://www.discovercars.com/uk/spain/malaga?a_aid=Mintfind&currency=gbp",["Malaga, Spain","Malaga Costa del Sol"]],
+    ["Malaga Airport","Spain","AGP","https://www.discovercars.com/uk/spain/malaga/agp?a_aid=Mintfind&currency=gbp",["Malaga Airport Costa del Sol","Malaga Airport, Spain","malaga AGP","Malaga Airport (AGP)","AGP Airport"]],
+    ["Alicante","Spain","","https://www.discovercars.com/uk/spain/alicante?a_aid=Mintfind&currency=gbp",["Alicante, Spain"]],
+    ["Alicante Airport","Spain","ALC","https://www.discovercars.com/uk/spain/alicante/alc?a_aid=Mintfind&currency=gbp",["Alicante Airport, Spain","alicante ALC","Alicante Airport (ALC)","ALC Airport"]],
+    ["Barcelona","Spain","","https://www.discovercars.com/uk/spain/barcelona?a_aid=Mintfind&currency=gbp",["Barcelona, Spain"]],
+    ["Barcelona Airport","Spain","BCN","https://www.discovercars.com/uk/spain/barcelona/bcn?a_aid=Mintfind&currency=gbp",["Barcelona Airport, Spain","barcelona BCN","Barcelona Airport (BCN)","BCN Airport"]],
+    ["Madrid","Spain","","https://www.discovercars.com/uk/spain/madrid?a_aid=Mintfind&currency=gbp",["Madrid, Spain"]],
+    ["Madrid Airport","Spain","MAD","https://www.discovercars.com/uk/spain/madrid/mad?a_aid=Mintfind&currency=gbp",["Madrid Airport, Spain","madrid MAD","Madrid Airport (MAD)","MAD Airport"]],
+    ["Seville","Spain","","https://www.discovercars.com/uk/spain/seville?a_aid=Mintfind&currency=gbp",["Sevilla","Seville, Spain"]],
+    ["Valencia","Spain","","https://www.discovercars.com/uk/spain/valencia?a_aid=Mintfind&currency=gbp",["Valencia, Spain"]],
+    ["Bilbao","Spain","","https://www.discovercars.com/uk/spain/bilbao?a_aid=Mintfind&currency=gbp",["Bilbao, Spain"]],
+    ["Tenerife","Canary Islands, Spain","","https://www.discovercars.com/uk/spain-canary-islands/tenerife?a_aid=Mintfind&currency=gbp",["Tenerife, Spain"]],
+    ["Tenerife Airport South","Canary Islands, Spain","TFS","https://www.discovercars.com/uk/spain-canary-islands/tenerife/tfs?a_aid=Mintfind&currency=gbp",["Tenerife South","Tenerife South Airport","Tenerife Airport South, Spain","tenerife TFS","Tenerife Airport South (TFS)","TFS Airport"]],
+    ["Tenerife Airport North","Canary Islands, Spain","TFN","https://www.discovercars.com/uk/spain-canary-islands/tenerife/tfn?a_aid=Mintfind&currency=gbp",["Tenerife North","Tenerife North Airport","Tenerife Airport North, Spain","tenerife TFN","Tenerife Airport North (TFN)","TFN Airport"]],
+    ["Gran Canaria","Canary Islands, Spain","","https://www.discovercars.com/uk/spain-canary-islands/gran-canaria?a_aid=Mintfind&currency=gbp",["Las Palmas","Gran Canaria, Spain"]],
+    ["Lanzarote","Canary Islands, Spain","","https://www.discovercars.com/uk/spain-canary-islands/lanzarote?a_aid=Mintfind&currency=gbp",["Lanzarote, Spain"]],
+    ["Fuerteventura","Canary Islands, Spain","","https://www.discovercars.com/uk/spain-canary-islands/fuerteventura?a_aid=Mintfind&currency=gbp",["Fuerteventura, Spain"]],
+    ["Majorca","Balearic Islands, Spain","","https://www.discovercars.com/uk/spain-balearic-islands/mallorca?a_aid=Mintfind&currency=gbp",["Mallorca","Majorca","Palma","Palma de Mallorca","Majorca, Spain"]],
+    ["Ibiza","Balearic Islands, Spain","","https://www.discovercars.com/uk/spain-balearic-islands/ibiza?a_aid=Mintfind&currency=gbp",["Ibiza, Spain","Eivissa"]],
+    ["Menorca","Balearic Islands, Spain","","https://www.discovercars.com/uk/spain-balearic-islands/menorca?a_aid=Mintfind&currency=gbp",["Minorca","Mahon","Menorca, Spain"]],
+    ["Lisbon","Portugal","","https://www.discovercars.com/uk/portugal/lisbon?a_aid=Mintfind&currency=gbp",["Lisboa","Lisbon, Portugal"]],
+    ["Lisbon Airport","Portugal","LIS","https://www.discovercars.com/uk/portugal/lisbon/lis?a_aid=Mintfind&currency=gbp",["Lisbon Airport, Portugal","lisbon LIS","Lisbon Airport (LIS)","LIS Airport"]],
+    ["Faro","Portugal","","https://www.discovercars.com/uk/portugal/faro?a_aid=Mintfind&currency=gbp",["Faro, Portugal"]],
+    ["Faro Airport","Portugal","FAO","https://www.discovercars.com/uk/portugal/faro/fao?a_aid=Mintfind&currency=gbp",["Faro Airport, Portugal","faro FAO","Faro Airport (FAO)","FAO Airport"]],
+    ["Porto","Portugal","","https://www.discovercars.com/uk/portugal/porto?a_aid=Mintfind&currency=gbp",["Oporto","Porto, Portugal"]],
+    ["Madeira","Portugal","","https://www.discovercars.com/uk/portugal/madeira?a_aid=Mintfind&currency=gbp",["Funchal","Madeira, Portugal"]],
+    ["Paris","France","","https://www.discovercars.com/uk/france/paris?a_aid=Mintfind&currency=gbp",["Paris, France"]],
+    ["Paris Charles de Gaulle Airport","France","CDG","https://www.discovercars.com/uk/france/paris/cdg?a_aid=Mintfind&currency=gbp",["Charles de Gaulle","Charles de Gaulle Airport","Paris CDG","Paris Charles de Gaulle Airport, France","paris CDG","Paris Charles de Gaulle","Paris Charles de Gaulle Airport (CDG)","CDG Airport"]],
+    ["Nice","France","","https://www.discovercars.com/uk/france/nice?a_aid=Mintfind&currency=gbp",["Nice, France"]],
+    ["Nice Airport","France","NCE","https://www.discovercars.com/uk/france/nice/nce?a_aid=Mintfind&currency=gbp",["Nice Airport, France","nice NCE","Nice Airport (NCE)","NCE Airport"]],
+    ["Lyon","France","","https://www.discovercars.com/uk/france/lyon?a_aid=Mintfind&currency=gbp",["Lyon, France"]],
+    ["Marseille","France","","https://www.discovercars.com/uk/france/marseille?a_aid=Mintfind&currency=gbp",["Marseilles","Marseille, France"]],
+    ["Athens","Greece","","https://www.discovercars.com/uk/greece/athens?a_aid=Mintfind&currency=gbp",["Athens, Greece","Athina"]],
+    ["Athens Airport","Greece","ATH","https://www.discovercars.com/uk/greece/athens/ath?a_aid=Mintfind&currency=gbp",["Athens Airport, Greece","athens ATH","Athens Airport (ATH)","ATH Airport"]],
+    ["Rhodes","Greece","","https://www.discovercars.com/uk/greece/rhodes?a_aid=Mintfind&currency=gbp",["Rhodes, Greece","Rodos"]],
+    ["Corfu","Greece","","https://www.discovercars.com/uk/greece/corfu?a_aid=Mintfind&currency=gbp",["Corfu, Greece","Kerkyra"]],
+    ["Santorini","Greece","","https://www.discovercars.com/uk/greece/santorini?a_aid=Mintfind&currency=gbp",["Santorini, Greece"]],
+    ["Zakynthos","Greece","","https://www.discovercars.com/uk/greece/zakynthos?a_aid=Mintfind&currency=gbp",["Zante","Zakynthos, Greece"]],
+    ["Dublin","Ireland","","https://www.discovercars.com/uk/ireland/dublin?a_aid=Mintfind&currency=gbp",["Dublin, Ireland"]],
+    ["Dublin Airport","Ireland","DUB","https://www.discovercars.com/uk/ireland/dublin/dub?a_aid=Mintfind&currency=gbp",["Dublin Airport, Ireland","dublin DUB","Dublin Airport (DUB)","DUB Airport"]],
+    ["Cork","Ireland","","https://www.discovercars.com/uk/ireland/cork?a_aid=Mintfind&currency=gbp",["Cork, Ireland"]],
+    ["Shannon","Ireland","","https://www.discovercars.com/uk/ireland/shannon?a_aid=Mintfind&currency=gbp",["Shannon, Ireland"]],
+    ["Amsterdam","Netherlands","","https://www.discovercars.com/uk/netherlands/amsterdam?a_aid=Mintfind&currency=gbp",["Amsterdam, Netherlands"]],
+    ["Amsterdam Schiphol Airport","Netherlands","AMS","https://www.discovercars.com/uk/netherlands/amsterdam/ams?a_aid=Mintfind&currency=gbp",["Schiphol","Schiphol Airport","Amsterdam Schiphol","Amsterdam Schiphol Airport, Netherlands","amsterdam AMS","Amsterdam Schiphol Airport (AMS)","AMS Airport"]],
+    ["Berlin","Germany","","https://www.discovercars.com/uk/germany/berlin?a_aid=Mintfind&currency=gbp",["Berlin, Germany"]],
+    ["Munich","Germany","","https://www.discovercars.com/uk/germany/munich?a_aid=Mintfind&currency=gbp",["Munich, Germany","München"]],
+    ["Frankfurt","Germany","","https://www.discovercars.com/uk/germany/frankfurt?a_aid=Mintfind&currency=gbp",["Frankfurt, Germany"]],
+    ["Geneva","Switzerland","","https://www.discovercars.com/uk/switzerland/geneva?a_aid=Mintfind&currency=gbp",["Geneva, Switzerland","Genève"]],
+    ["Zurich","Switzerland","","https://www.discovercars.com/uk/switzerland/zurich?a_aid=Mintfind&currency=gbp",["Zurich, Switzerland"]],
+    ["Vienna","Austria","","https://www.discovercars.com/uk/austria/vienna?a_aid=Mintfind&currency=gbp",["Vienna, Austria","Wien"]],
+    ["Brussels","Belgium","","https://www.discovercars.com/uk/belgium/brussels?a_aid=Mintfind&currency=gbp",["Brussels, Belgium","Bruxelles"]],
+    ["Copenhagen","Denmark","","https://www.discovercars.com/uk/denmark/copenhagen?a_aid=Mintfind&currency=gbp",["Copenhagen, Denmark","København"]],
+    ["Split","Croatia","","https://www.discovercars.com/uk/croatia/split?a_aid=Mintfind&currency=gbp",["Split, Croatia"]],
+    ["Dubrovnik","Croatia","","https://www.discovercars.com/uk/croatia/dubrovnik?a_aid=Mintfind&currency=gbp",["Dubrovnik, Croatia"]],
+    ["Zagreb","Croatia","","https://www.discovercars.com/uk/croatia/zagreb?a_aid=Mintfind&currency=gbp",["Zagreb, Croatia"]],
+    ["Larnaca","Cyprus","","https://www.discovercars.com/uk/cyprus/larnaca?a_aid=Mintfind&currency=gbp",["Larnaca, Cyprus"]],
+    ["Paphos","Cyprus","","https://www.discovercars.com/uk/cyprus/paphos?a_aid=Mintfind&currency=gbp",["Paphos, Cyprus"]],
+    ["Antalya","Turkey","","https://www.discovercars.com/uk/turkey/antalya?a_aid=Mintfind&currency=gbp",["Antalya, Turkey"]],
+    ["Dalaman","Turkey","","https://www.discovercars.com/uk/turkey/dalaman?a_aid=Mintfind&currency=gbp",["Dalaman, Turkey"]],
+    ["Istanbul","Turkey","","https://www.discovercars.com/uk/turkey/istanbul?a_aid=Mintfind&currency=gbp",["Istanbul, Turkey"]],
+    ["Reykjavik","Iceland","","https://www.discovercars.com/uk/iceland/reykjavik?a_aid=Mintfind&currency=gbp",["Reykjavík","Reykjavik, Iceland"]],
+    ["Dubai","United Arab Emirates","","https://www.discovercars.com/uk/united-arab-emirates/dubai?a_aid=Mintfind&currency=gbp",["Dubai, United Arab Emirates","Dubai, UAE"]],
+    ["London","United Kingdom","","https://www.discovercars.com/uk/united-kingdom/london?a_aid=Mintfind&currency=gbp",["London, United Kingdom","London, UK"]],
+    ["Edinburgh","United Kingdom","","https://www.discovercars.com/uk/united-kingdom/edinburgh?a_aid=Mintfind&currency=gbp",["Edinburgh, United Kingdom","Edinburgh, UK"]],
+    ["Manchester","United Kingdom","","https://www.discovercars.com/uk/united-kingdom/manchester?a_aid=Mintfind&currency=gbp",["Manchester, United Kingdom","Manchester, UK"]]
+  ].map(function (d) { return { name: d[0], country: d[1], code: d[2], url: d[3], aliases: d[4] }; });
+  var DISCOVERCARS_INDEX = Object.create(null);
+  DISCOVERCARS_DESTINATIONS.forEach(function (d) {
+    d.terms = [d.name].concat(d.code ? [d.code] : [], d.aliases).map(kiwiNormalise);
+    d.terms.forEach(function (term) {
+      if (term && !DISCOVERCARS_INDEX[term]) DISCOVERCARS_INDEX[term] = d;
+    });
+  });
+  function discoverCarsMatch(value) {
+    var key = kiwiNormalise(value);
+    return key ? DISCOVERCARS_INDEX[key] || null : null;
+  }
+  function discoverCarsSuggestions(value) {
+    var key = kiwiNormalise(value);
+    if (!key) return DISCOVERCARS_DESTINATIONS.slice(0, 4);
+    return DISCOVERCARS_DESTINATIONS.map(function (d, i) {
+      var rank = 9;
+      d.terms.forEach(function (term) {
+        if (term === key) rank = Math.min(rank, 0);
+        else if (term.indexOf(key) === 0) rank = Math.min(rank, 1);
+        else if ((" " + term).indexOf(" " + key) !== -1) rank = Math.min(rank, 2);
+        else if (key.length > 2 && term.indexOf(key) !== -1) rank = Math.min(rank, 3);
+      });
+      if (rank === 9 && key.length > 2 && kiwiNormalise(d.country).indexOf(key) === 0) rank = 4;
+      return { d: d, rank: rank, i: i };
+    }).filter(function (x) { return x.rank < 9; })
+      .sort(function (a, b) { return a.rank - b.rank || a.i - b.i; })
+      .slice(0, 4).map(function (x) { return x.d; });
+  }
+  function discoverCarsUrl(v) {
+    var match = discoverCarsMatch(v.pickup);
+    return match ? match.url : "https://www.discovercars.com/?a_aid=Mintfind";
+  }
   var TRAVEL_PLAIN_URLS = {
     discovercars: "https://www.discovercars.com/?a_aid=Mintfind",
     getrentacar: "https://getrentacar.com/",
@@ -1316,6 +1417,7 @@
   function travelPartnerUrl(partner, v) {
     v = v || travelValues;
     if (partner === "kiwi") return kiwiDeepUrl(v);
+    if (partner === "discovercars") return discoverCarsUrl(v);
     if (partner === "economybookings") return economybookingsUrl(v);
     if (partner === "tiqets") return tiqetsUrl(v);
     if (partner === "yesim") return yesimUrl(v);
@@ -1454,6 +1556,96 @@
     return field;
   }
 
+  function travelDiscoverCarsField() {
+    var field = travelField("Pick-up location", ICON_PIN, "pickup", { placeholder: "City, island or airport" });
+    var input = field.children[1];
+    var combo = h("div", { class: "ts-combo" });
+    var list = h("div", { class: "ts-suggestions", id: "ts-discovercars-suggestions", role: "listbox", "aria-label": "Suggested pick-up places" });
+    var note = h("p", { class: "ts-note", id: "ts-note-discovercars", role: "status", "aria-live": "polite" });
+    var count = h("span", { class: "visually-hidden", role: "status", "aria-live": "polite" });
+    var current = [], active = -1;
+    input.setAttribute("role", "combobox");
+    input.setAttribute("aria-autocomplete", "list");
+    input.setAttribute("aria-controls", "ts-discovercars-suggestions");
+    input.setAttribute("aria-expanded", "false");
+    input.setAttribute("aria-describedby", "ts-note-discovercars");
+    field.replaceChild(combo, input);
+    combo.appendChild(input);
+    combo.appendChild(list);
+    field.appendChild(note);
+    field.appendChild(count);
+
+    function updateNote() {
+      var v = String(travelValues.pickup || "").trim();
+      var show = !!v && !discoverCarsMatch(v);
+      note.textContent = show ? "We couldn't match that place, so this will open DiscoverCars for you to choose it." : "";
+      note.hidden = !show;
+    }
+    function close() {
+      list.hidden = true;
+      active = -1;
+      input.setAttribute("aria-expanded", "false");
+      input.removeAttribute("aria-activedescendant");
+    }
+    function activate(index) {
+      active = index;
+      list.children.forEach(function (option, i) {
+        option.setAttribute("aria-selected", i === active ? "true" : "false");
+      });
+      if (active >= 0) input.setAttribute("aria-activedescendant", "ts-discovercars-option-" + active);
+    }
+    function choose(d) {
+      input.value = d.name;
+      travelValues.pickup = d.name;
+      travelRefreshLinks();
+      close();
+      updateNote();
+      if (input.focus) input.focus({ preventScroll: true });
+    }
+    function open() {
+      current = discoverCarsSuggestions(input.value);
+      list.textContent = "";
+      active = -1;
+      input.removeAttribute("aria-activedescendant");
+      current.forEach(function (d, i) {
+        var option = h("div", { class: "ts-suggestion", id: "ts-discovercars-option-" + i, role: "option", "aria-selected": "false" }, [
+          h("span", { class: "ts-suggestion-name", text: d.name }),
+          h("span", { class: "ts-suggestion-detail", text: d.code ? d.code : d.country })
+        ]);
+        option.addEventListener("mousedown", function (e) { e.preventDefault(); });
+        option.addEventListener("click", function () { choose(d); });
+        list.appendChild(option);
+      });
+      list.hidden = !current.length;
+      input.setAttribute("aria-expanded", current.length ? "true" : "false");
+      count.textContent = current.length ? current.length + (current.length === 1 ? " suggestion available." : " suggestions available.") : "No matching suggestions.";
+    }
+    input.addEventListener("input", function () { updateNote(); open(); });
+    input.addEventListener("focus", function () { open(); });
+    input.addEventListener("click", function () { if (list.hidden) open(); });
+    input.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        if (list.hidden) open();
+        if (!current.length) return;
+        if (e.key === "ArrowDown") activate((active + 1) % current.length);
+        else activate(active <= 0 ? current.length - 1 : active - 1);
+      } else if (e.key === "Enter" && !list.hidden) {
+        e.preventDefault();
+        if (active >= 0) choose(current[active]);
+        else close();
+      } else if (e.key === "Escape") {
+        close();
+      }
+    });
+    field.addEventListener("focusout", function (e) {
+      if (!e.relatedTarget || !field.contains || !field.contains(e.relatedTarget)) close();
+    });
+    list.hidden = true;
+    updateNote();
+    return field;
+  }
+
   function travelPanel(c) {
     travelDefaults();
     travelFieldSeq = 0;
@@ -1530,7 +1722,9 @@
       } else if (travelTab === "car_hire") {
         body.appendChild(h("h2", { class: "ts-heading", text: "Car Hire" }));
         partner = travelPartnerChoice.car_hire;
-        if (partner === "economybookings") {
+        if (partner === "discovercars") {
+          body.appendChild(travelDiscoverCarsField());
+        } else if (partner === "economybookings") {
           body.appendChild(travelField("Pick-up location", ICON_CAR, "pickup", { placeholder: "Town, city or airport" }));
         } else {
           body.appendChild(h("p", { class: "ts-lead", text: "You'll choose your place and dates on " + TRAVEL_PARTNER_NAMES[partner] + "." }));
@@ -1560,6 +1754,7 @@
         }
       }
       if (partner === "economybookings") hint = "Your pick-up location is filled in on Economybookings. Choose your dates there.";
+      else if (partner === "discovercars") hint = "Your pick-up place is filled in on DiscoverCars. Choose your dates there.";
       else if (partner === "kiwi") hint = "Pick a suggested place, or enter a 3-letter airport code.";
       body.appendChild(travelSearchLink(partner, {
         text: partner === "airhelp" ? "Check your flight on AirHelp" : null

@@ -24,6 +24,11 @@ function element(tag) {
     getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; },
     appendChild(c) { this.children.push(c); return c; },
     querySelectorAll() { return []; },
+    removeAttribute(k) { delete this.attrs[k]; },
+    replaceChild(next, old) {
+      this.children.splice(this.children.indexOf(old), 1, next);
+      return old;
+    },
     addEventListener(k, f) {
       const prev = this.listeners[k];
       this.listeners[k] = prev ? function (...args) { prev.apply(this, args); f.apply(this, args); } : f;
@@ -73,7 +78,7 @@ test("every travel partner link has a visible Ad label and sponsored rel", () =>
   const { context } = renderer();
   const expected = {
     flights: ["kiwi"],
-    car_hire: ["economybookings"],
+    car_hire: ["discovercars"],
     tours: ["tiqets"],
     extras: ["kiwitaxi"],
     luggage: []
@@ -87,10 +92,10 @@ test("every travel partner link has a visible Ad label and sponsored rel", () =>
     assert.doesNotMatch(panel.textContent, locked);
     assert.doesNotMatch(panel.textContent, /£|\d+(?:\.\d+)?\s*%\s*(?:commission)/);
     if (links.length) assert.match(panel.textContent, /MintFind may earn a commission/);
-    if (tab === "car_hire") assert.equal(links[0].attrs.href, "https://www.economybookings.com/en");
+    if (tab === "car_hire") assert.equal(links[0].attrs.href, "https://www.discovercars.com/?a_aid=Mintfind");
     if (tab !== "luggage") {
       const choices = all(panel).filter(e => e.attrs["data-choice"]).map(e => e.attrs["data-choice"]);
-      if (tab === "car_hire") assert.deepEqual(choices, ["economybookings", "discovercars", "getrentacar"]);
+      if (tab === "car_hire") assert.deepEqual(choices, ["discovercars", "economybookings", "getrentacar"]);
       if (tab === "tours") assert.deepEqual(choices, ["tiqets", "klook"]);
     }
     if (tab === "luggage") assert.doesNotMatch(panel.textContent, /commission/);
@@ -218,7 +223,8 @@ test("every travel tab shows only fields that carry through to the selected part
   const cases = [
     ["flights", null, null, 4],
     ["car_hire", null, null, 1],
-    ["car_hire", "car_hire", "discovercars", 0],
+    ["car_hire", "car_hire", "economybookings", 1],
+    ["car_hire", "car_hire", "discovercars", 1],
     ["car_hire", "car_hire", "getrentacar", 0],
     ["tours", null, null, 1],
     ["tours", "tours", "klook", 0],
@@ -239,7 +245,144 @@ test("every travel tab shows only fields that carry through to the selected part
     if (tab === "car_hire") assert.equal(inputs.filter(e => e.attrs.type === "date").length, 0);
     if (choice === "discovercars") {
       assert.equal(links[0].attrs.href, "https://www.discovercars.com/?a_aid=Mintfind");
-      assert.match(panel.textContent, /You'll choose your place and dates on DiscoverCars\./);
+      assert.match(panel.textContent, /Your pick-up place is filled in on DiscoverCars\. Choose your dates there\./);
     }
+  }
+});
+
+const dcFixture = JSON.parse(read("scripts/tests/fixtures/discovercars-destinations.json"));
+const dcFallback = "https://www.discovercars.com/?a_aid=Mintfind";
+function dcRenderer() {
+  const { context } = renderer();
+  vm.runInContext("this.api = { DISCOVERCARS_DESTINATIONS, discoverCarsMatch, discoverCarsSuggestions, travelPartnerUrl, tpWrap, travelValues, travelSearchHref };", context);
+  return context;
+}
+
+test("DiscoverCars is the first and preselected Car Hire partner", () => {
+  const context = dcRenderer();
+  const panel = context.renderTab("car_hire");
+  const choices = all(panel).filter(e => e.attrs["data-choice"]);
+  assert.deepEqual(choices.map(e => e.attrs["data-choice"]), ["discovercars", "economybookings", "getrentacar"]);
+  assert.deepEqual(choices.filter(e => e.attrs["aria-checked"] === "true").map(e => e.attrs["data-choice"]), ["discovercars"]);
+});
+
+test("all 65 DiscoverCars destinations use the exact supplied URLs and match names and airport codes", () => {
+  const { api } = dcRenderer();
+  assert.equal(dcFixture.length, 65);
+  assert.deepEqual(Array.from(api.DISCOVERCARS_DESTINATIONS, d => d.url), dcFixture.map(d => d.url));
+  const seen = new Map();
+  dcFixture.forEach((d, i) => {
+    const wired = api.DISCOVERCARS_DESTINATIONS[i];
+    const name = d.title.replace(/^Car Hire (in|at) /, "");
+    assert.equal(wired.name, name);
+    for (const value of [name, name.toUpperCase(), ...wired.aliases, ...(wired.code ? [wired.code, wired.code.toLowerCase()] : [])]) {
+      assert.equal(api.travelPartnerUrl("discovercars", { pickup: value }), d.url, value);
+    }
+    for (const term of wired.terms) {
+      if (seen.has(term)) assert.equal(seen.get(term), d.url, "ambiguous alias: " + term);
+      seen.set(term, d.url);
+    }
+    if (d.title.startsWith("Car Hire at ")) assert.equal(wired.code, d.path.split("/").pop().toUpperCase());
+    assert.ok(api.discoverCarsSuggestions(name).some(x => x.url === d.url), name);
+  });
+  const cases = {
+    "  MÁLAGA  ": "spain/malaga", "Malaga, Spain": "spain/malaga", AGP: "spain/malaga/agp",
+    Mallorca: "spain-balearic-islands/mallorca", Majorca: "spain-balearic-islands/mallorca",
+    Zante: "greece/zakynthos", Schiphol: "netherlands/amsterdam/ams",
+    "Tenerife South": "spain-canary-islands/tenerife/tfs", TFN: "spain-canary-islands/tenerife/tfn"
+  };
+  for (const [value, path] of Object.entries(cases)) {
+    assert.equal(api.travelPartnerUrl("discovercars", { pickup: value }), dcFixture.find(d => d.path === path).url, value);
+  }
+});
+
+test("unmatched DiscoverCars places fall back to its affiliate homepage", () => {
+  const { api } = dcRenderer();
+  for (const pickup of ["", "   ", undefined, null, "Little Somewhere", "XYZ", "Mal", "Marbella", "constructor", "__proto__", "https://example.com/"]) {
+    assert.equal(api.travelPartnerUrl("discovercars", { pickup }), dcFallback, String(pickup));
+  }
+});
+
+test("DiscoverCars suggestions, selection and fallback note update the labelled search link", () => {
+  const context = dcRenderer();
+  const panel = context.renderTab("car_hire");
+  const find = (p, fn) => all(p).find(fn);
+  const input = find(panel, e => e.tag === "input");
+  const list = find(panel, e => e.attrs.id === "ts-discovercars-suggestions");
+  const note = find(panel, e => e.attrs.id === "ts-note-discovercars");
+  const link = find(panel, e => e.tag === "a");
+  context.travelEl = { querySelectorAll: () => [link] };
+  const type = value => { input.value = value; input.listeners.input(); };
+  assert.equal(input.attrs.role, "combobox");
+  assert.equal(input.attrs["aria-controls"], list.attrs.id);
+  assert.equal(note.hidden, true);
+
+  type("Malaga");
+  assert.equal(list.hidden, false);
+  assert.equal(input.attrs["aria-expanded"], "true");
+  assert.deepEqual(list.children.map(o => o.children[0].textContent), ["Malaga", "Malaga Airport"]);
+  assert.equal(link.attrs.href, dcFixture[0].url);
+  assert.equal(note.hidden, true);
+  checkLink(link);
+
+  const event = key => ({ key, preventDefault() {} });
+  input.listeners.keydown(event("ArrowDown"));
+  input.listeners.keydown(event("ArrowDown"));
+  assert.equal(input.attrs["aria-activedescendant"], list.children[1].attrs.id);
+  input.listeners.keydown(event("Enter"));
+  assert.equal(input.value, "Malaga Airport");
+  assert.equal(link.attrs.href, dcFixture[1].url);
+  assert.equal(list.hidden, true);
+
+  type("Little Somewhere");
+  assert.equal(list.hidden, true);
+  assert.equal(note.hidden, false);
+  assert.equal(note.textContent, "We couldn't match that place, so this will open DiscoverCars for you to choose it.");
+  assert.equal(link.attrs.href, dcFallback);
+  checkLink(link);
+  assert.match(panel.textContent, /MintFind may earn a commission/);
+
+  const redrawn = context.renderTab("car_hire");
+  assert.equal(find(redrawn, e => e.attrs.id === "ts-note-discovercars").hidden, false);
+
+  type("cdg");
+  assert.equal(note.hidden, true);
+  list.children[0].listeners.click();
+  assert.equal(input.value, "Paris Charles de Gaulle Airport");
+  assert.equal(link.attrs.href, dcFixture.find(d => d.path === "france/paris/cdg").url);
+
+  type("Paris");
+  input.listeners.keydown(event("Escape"));
+  assert.equal(list.hidden, true);
+  assert.equal(input.attrs["aria-expanded"], "false");
+  type("");
+  assert.equal(note.hidden, true);
+  assert.equal(link.attrs.href, dcFallback);
+  assert.equal(all(panel).filter(e => e.tag === "input" && e.attrs.type === "date").length, 0);
+  assert.match(panel.textContent, /Your pick-up place is filled in on DiscoverCars\. Choose your dates there\./);
+});
+
+test("every DiscoverCars URL keeps a_aid=Mintfind", () => {
+  const { api } = dcRenderer();
+  const urls = [];
+  function files(dir = "") {
+    for (const name of readdirSync(join(root, dir))) {
+      if ([".git", "node_modules", "scripts"].includes(name)) continue;
+      const rel = join(dir, name);
+      if (statSync(join(root, rel)).isDirectory()) files(rel);
+      else if (/\.(html|js|mjs|json|xml|webmanifest)$/.test(name)) {
+        const content = read(rel).replace(/&amp;/g, "&");
+        urls.push(...(content.match(/(?:https?:)?\/\/(?:[a-z0-9-]+\.)*discovercars\.com[^\s"'<>\\]*/gi) || []));
+      }
+    }
+  }
+  files();
+  assert.ok(urls.length >= 66);
+  for (const d of api.DISCOVERCARS_DESTINATIONS) urls.push(api.tpWrap("discovercars", api.travelPartnerUrl("discovercars", { pickup: d.name })));
+  urls.push(api.tpWrap("discovercars", api.travelPartnerUrl("discovercars", { pickup: "Unknown place" })));
+  for (const href of urls) {
+    const url = new URL(href.startsWith("//") ? "https:" + href : href);
+    assert.equal(url.protocol, "https:", href);
+    assert.deepEqual(url.searchParams.getAll("a_aid"), ["Mintfind"], href);
   }
 });

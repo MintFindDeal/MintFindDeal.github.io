@@ -1,0 +1,327 @@
+[
+  {
+    "path": "spain/malaga",
+    "title": "Car Hire in Malaga",
+    "url": "https://www.discovercars.com/uk/spain/malaga?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "spain/malaga/agp",
+    "title": "Car Hire at Malaga Airport",
+    "url": "https://www.discovercars.com/uk/spain/malaga/agp?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "spain/alicante",
+    "title": "Car Hire in Alicante",
+    "url": "https://www.discovercars.com/uk/spain/alicante?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "spain/alicante/alc",
+    "title": "Car Hire at Alicante Airport",
+    "url": "https://www.discovercars.com/uk/spain/alicante/alc?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "spain/barcelona",
+    "title": "Car Hire in Barcelona",
+    "url": "https://www.discovercars.com/uk/spain/barcelona?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "spain/barcelona/bcn",
+    "title": "Car Hire at Barcelona Airport",
+    "url": "https://www.discovercars.com/uk/spain/barcelona/bcn?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "spain/madrid",
+    "title": "Car Hire in Madrid",
+    "url": "https://www.discovercars.com/uk/spain/madrid?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "spain/madrid/mad",
+    "title": "Car Hire at Madrid Airport",
+    "url": "https://www.discovercars.com/uk/spain/madrid/mad?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "spain/seville",
+    "title": "Car Hire in Seville",
+    "url": "https://www.discovercars.com/uk/spain/seville?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "spain/valencia",
+    "title": "Car Hire in Valencia",
+    "url": "https://www.discovercars.com/uk/spain/valencia?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "spain/bilbao",
+    "title": "Car Hire in Bilbao",
+    "url": "https://www.discovercars.com/uk/spain/bilbao?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "spain-canary-islands/tenerife",
+    "title": "Car Hire in Tenerife",
+    "url": "https://www.discovercars.com/uk/spain-canary-islands/tenerife?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "spain-canary-islands/tenerife/tfs",
+    "title": "Car Hire at Tenerife Airport South",
+    "url": "https://www.discovercars.com/uk/spain-canary-islands/tenerife/tfs?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "spain-canary-islands/tenerife/tfn",
+    "title": "Car Hire at Tenerife Airport North",
+    "url": "https://www.discovercars.com/uk/spain-canary-islands/tenerife/tfn?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "spain-canary-islands/gran-canaria",
+    "title": "Car Hire in Gran Canaria",
+    "url": "https://www.discovercars.com/uk/spain-canary-islands/gran-canaria?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "spain-canary-islands/lanzarote",
+    "title": "Car Hire in Lanzarote",
+    "url": "https://www.discovercars.com/uk/spain-canary-islands/lanzarote?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "spain-canary-islands/fuerteventura",
+    "title": "Car Hire in Fuerteventura",
+    "url": "https://www.discovercars.com/uk/spain-canary-islands/fuerteventura?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "spain-balearic-islands/mallorca",
+    "title": "Car Hire in Majorca",
+    "url": "https://www.discovercars.com/uk/spain-balearic-islands/mallorca?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "spain-balearic-islands/ibiza",
+    "title": "Car Hire in Ibiza",
+    "url": "https://www.discovercars.com/uk/spain-balearic-islands/ibiza?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "spain-balearic-islands/menorca",
+    "title": "Car Hire in Menorca",
+    "url": "https://www.discovercars.com/uk/spain-balearic-islands/menorca?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "portugal/lisbon",
+    "title": "Car Hire in Lisbon",
+    "url": "https://www.discovercars.com/uk/portugal/lisbon?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "portugal/lisbon/lis",
+    "title": "Car Hire at Lisbon Airport",
+    "url": "https://www.discovercars.com/uk/portugal/lisbon/lis?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "portugal/faro",
+    "title": "Car Hire in Faro",
+    "url": "https://www.discovercars.com/uk/portugal/faro?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "portugal/faro/fao",
+    "title": "Car Hire at Faro Airport",
+    "url": "https://www.discovercars.com/uk/portugal/faro/fao?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "portugal/porto",
+    "title": "Car Hire in Porto",
+    "url": "https://www.discovercars.com/uk/portugal/porto?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "portugal/madeira",
+    "title": "Car Hire in Madeira",
+    "url": "https://www.discovercars.com/uk/portugal/madeira?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "france/paris",
+    "title": "Car Hire in Paris",
+    "url": "https://www.discovercars.com/uk/france/paris?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "france/paris/cdg",
+    "title": "Car Hire at Paris Charles de Gaulle Airport",
+    "url": "https://www.discovercars.com/uk/france/paris/cdg?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "france/nice",
+    "title": "Car Hire in Nice",
+    "url": "https://www.discovercars.com/uk/france/nice?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "france/nice/nce",
+    "title": "Car Hire at Nice Airport",
+    "url": "https://www.discovercars.com/uk/france/nice/nce?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "france/lyon",
+    "title": "Car Hire in Lyon",
+    "url": "https://www.discovercars.com/uk/france/lyon?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "france/marseille",
+    "title": "Car Hire in Marseille",
+    "url": "https://www.discovercars.com/uk/france/marseille?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "greece/athens",
+    "title": "Car Hire in Athens",
+    "url": "https://www.discovercars.com/uk/greece/athens?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "greece/athens/ath",
+    "title": "Car Hire at Athens Airport",
+    "url": "https://www.discovercars.com/uk/greece/athens/ath?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "greece/rhodes",
+    "title": "Car Hire in Rhodes",
+    "url": "https://www.discovercars.com/uk/greece/rhodes?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "greece/corfu",
+    "title": "Car Hire in Corfu",
+    "url": "https://www.discovercars.com/uk/greece/corfu?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "greece/santorini",
+    "title": "Car Hire in Santorini",
+    "url": "https://www.discovercars.com/uk/greece/santorini?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "greece/zakynthos",
+    "title": "Car Hire in Zakynthos",
+    "url": "https://www.discovercars.com/uk/greece/zakynthos?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "ireland/dublin",
+    "title": "Car Hire in Dublin",
+    "url": "https://www.discovercars.com/uk/ireland/dublin?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "ireland/dublin/dub",
+    "title": "Car Hire at Dublin Airport",
+    "url": "https://www.discovercars.com/uk/ireland/dublin/dub?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "ireland/cork",
+    "title": "Car Hire in Cork",
+    "url": "https://www.discovercars.com/uk/ireland/cork?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "ireland/shannon",
+    "title": "Car Hire in Shannon",
+    "url": "https://www.discovercars.com/uk/ireland/shannon?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "netherlands/amsterdam",
+    "title": "Car Hire in Amsterdam",
+    "url": "https://www.discovercars.com/uk/netherlands/amsterdam?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "netherlands/amsterdam/ams",
+    "title": "Car Hire at Amsterdam Schiphol Airport",
+    "url": "https://www.discovercars.com/uk/netherlands/amsterdam/ams?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "germany/berlin",
+    "title": "Car Hire in Berlin",
+    "url": "https://www.discovercars.com/uk/germany/berlin?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "germany/munich",
+    "title": "Car Hire in Munich",
+    "url": "https://www.discovercars.com/uk/germany/munich?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "germany/frankfurt",
+    "title": "Car Hire in Frankfurt",
+    "url": "https://www.discovercars.com/uk/germany/frankfurt?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "switzerland/geneva",
+    "title": "Car Hire in Geneva",
+    "url": "https://www.discovercars.com/uk/switzerland/geneva?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "switzerland/zurich",
+    "title": "Car Hire in Zurich",
+    "url": "https://www.discovercars.com/uk/switzerland/zurich?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "austria/vienna",
+    "title": "Car Hire in Vienna",
+    "url": "https://www.discovercars.com/uk/austria/vienna?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "belgium/brussels",
+    "title": "Car Hire in Brussels",
+    "url": "https://www.discovercars.com/uk/belgium/brussels?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "denmark/copenhagen",
+    "title": "Car Hire in Copenhagen",
+    "url": "https://www.discovercars.com/uk/denmark/copenhagen?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "croatia/split",
+    "title": "Car Hire in Split",
+    "url": "https://www.discovercars.com/uk/croatia/split?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "croatia/dubrovnik",
+    "title": "Car Hire in Dubrovnik",
+    "url": "https://www.discovercars.com/uk/croatia/dubrovnik?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "croatia/zagreb",
+    "title": "Car Hire in Zagreb",
+    "url": "https://www.discovercars.com/uk/croatia/zagreb?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "cyprus/larnaca",
+    "title": "Car Hire in Larnaca",
+    "url": "https://www.discovercars.com/uk/cyprus/larnaca?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "cyprus/paphos",
+    "title": "Car Hire in Paphos",
+    "url": "https://www.discovercars.com/uk/cyprus/paphos?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "turkey/antalya",
+    "title": "Car Hire in Antalya",
+    "url": "https://www.discovercars.com/uk/turkey/antalya?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "turkey/dalaman",
+    "title": "Car Hire in Dalaman",
+    "url": "https://www.discovercars.com/uk/turkey/dalaman?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "turkey/istanbul",
+    "title": "Car Hire in Istanbul",
+    "url": "https://www.discovercars.com/uk/turkey/istanbul?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "iceland/reykjavik",
+    "title": "Car Hire in Reykjavik",
+    "url": "https://www.discovercars.com/uk/iceland/reykjavik?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "united-arab-emirates/dubai",
+    "title": "Car Hire in Dubai",
+    "url": "https://www.discovercars.com/uk/united-arab-emirates/dubai?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "united-kingdom/london",
+    "title": "Car Hire in London",
+    "url": "https://www.discovercars.com/uk/united-kingdom/london?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "united-kingdom/edinburgh",
+    "title": "Car Hire in Edinburgh",
+    "url": "https://www.discovercars.com/uk/united-kingdom/edinburgh?a_aid=Mintfind&currency=gbp"
+  },
+  {
+    "path": "united-kingdom/manchester",
+    "title": "Car Hire in Manchester",
+    "url": "https://www.discovercars.com/uk/united-kingdom/manchester?a_aid=Mintfind&currency=gbp"
+  }
+]

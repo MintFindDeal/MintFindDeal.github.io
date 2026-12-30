@@ -1871,3 +1871,14 @@ html.mf-scrolled .brand-mark { transform: scale(.92); }
   .ts-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @media (max-width: 359px) { .ts-panel { min-height: 900px; } }
+
+/* DiscoverCars pick-up suggestions overlay the following controls so the shared panel does not move. */
+.ts-combo { position: relative; min-width: 0; }
+.ts-suggestions { position: absolute; z-index: 10; top: calc(100% + 4px); left: 0; right: 0; display: grid; margin: 0; padding: 4px; border: 2px solid #C4A574; border-radius: 10px; background: #1C1B18; box-shadow: 0 10px 24px rgba(0,0,0,.45); }
+.ts-suggestions[hidden] { display: none; }
+.ts-suggestion { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 10px; min-height: 52px; padding: 8px 12px; border-radius: 6px; color: #F8F3E8; font: 400 18px/1.3 var(--sans); cursor: pointer; }
+.ts-suggestion + .ts-suggestion { border-top: 1px solid #51493D; border-radius: 0; }
+.ts-suggestion-name { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.ts-suggestion-detail { color: #D8CFBE; font-size: 18px; }
+.ts-suggestion:hover, .ts-suggestion[aria-selected="true"] { background: #C4A574; color: #14120E; }
+.ts-suggestion:hover .ts-suggestion-detail, .ts-suggestion[aria-selected="true"] .ts-suggestion-detail { color: #14120E; }
