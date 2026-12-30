@@ -1814,8 +1814,8 @@ html.mf-scrolled .brand-mark { transform: scale(.92); }
 .ts-tab-icon svg { width: 24px; height: 24px; }
 .ts-tab.is-on { background: #12110F; border-color: #C4A574; position: relative; z-index: 1; }
 .ts-tab.is-on .ts-tab-label { text-decoration: underline; text-decoration-color: #C4A574; text-decoration-thickness: 2px; text-underline-offset: 6px; }
-.ts-panel { background: #12110F; border: 2px solid #C4A574; border-radius: 0 0 16px 16px; padding: 20px 16px; min-height: 760px; display: flex; flex-direction: column; }
-.ts-form, .ts-panel > .ts-form { flex: 1; display: flex; flex-direction: column; gap: 14px; margin: 0; width: 100%; }
+.ts-panel { background: #12110F; border: 2px solid #C4A574; border-radius: 0 0 16px 16px; padding: 20px 16px; display: flex; flex-direction: column; }
+.ts-form, .ts-panel > .ts-form { flex: 0 0 auto; display: flex; flex-direction: column; gap: 14px; margin: 0; width: 100%; }
 .ts-body { display: grid; gap: 14px; align-content: start; }
 .ts-group { display: grid; gap: 10px; min-width: 0; }
 .browse-head .ts-heading, .ts-heading { margin: 0; color: #C4A574; font: 600 24px/1.2 var(--serif); letter-spacing: 0; }
@@ -1824,7 +1824,7 @@ html.mf-scrolled .brand-mark { transform: scale(.92); }
 .browse-head a.ts-link:hover, .ts-link:hover { background: #C4A574; color: #14120E; }
 .ts-link-text { min-width: 0; overflow-wrap: anywhere; }
 .ts-ad { flex: none; display: inline-flex; align-items: center; justify-content: center; padding: 1px 8px; border: 1px solid #C4A574; border-radius: 6px; background: #12110F; color: #F8F3E8; font: 600 18px/1.3 var(--sans); }
-.ts-foot { margin-top: auto; display: grid; gap: 4px; }
+.ts-foot { margin-top: 0; display: grid; gap: 4px; }
 .ts-foot:not(:empty) { border-top: 1px solid #51493D; padding-top: 16px; }
 .ts-foot:empty { display: none; }
 .browse-head .ts-partner, .ts-partner { margin: 0; color: #E4D2A8; font-size: 18px; line-height: 1.4; }
@@ -1870,7 +1870,6 @@ html.mf-scrolled .brand-mark { transform: scale(.92); }
   .ts { max-width: 760px; }
   .ts-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
-@media (max-width: 359px) { .ts-panel { min-height: 940px; } }
 
 /* DiscoverCars pick-up suggestions overlay the following controls so the shared panel does not move. */
 .ts-combo { position: relative; min-width: 0; }
@@ -1894,10 +1893,20 @@ html.mf-scrolled .brand-mark { transform: scale(.92); }
 .ts-step { flex: 0 0 48px; width: 48px; min-width: 48px; min-height: 48px; padding: 0; border: 2px solid #C4A574; border-radius: 10px; background: #1C1B18; color: #F8F3E8; font: 600 24px/1 var(--sans); cursor: pointer; }
 .ts-step[aria-disabled="true"] { border-color: #8A8175; color: #D8CFBE; cursor: default; }
 .ts-guests-count { flex: 1; min-width: 76px; color: #F8F3E8; font: 600 18px/1.3 var(--sans); text-align: center; }
-.ts.ts-with-modes .ts-panel { min-height: 820px; }
 @media (max-width: 359px) {
   .ts-modes { flex-wrap: wrap; }
   .ts-mode { flex-basis: 40%; }
   .ts-mode:last-child:nth-child(3) { flex-basis: 100%; }
-  .ts.ts-with-modes .ts-panel { min-height: 1160px; }
+}
+
+/* Fade the panel content when the visitor switches tabs, partners or flight modes. */
+@media (prefers-reduced-motion: no-preference) {
+  .ts-form.ts-fade { animation: ts-fade 180ms ease both; }
+}
+@keyframes ts-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ts-form.ts-fade { animation: none; }
 }

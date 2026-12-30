@@ -1769,7 +1769,7 @@
     travelFieldSeq = 0;
     var enabledModes = travelEnabledModes();
     if (enabledModes.indexOf(travelMode) === -1) travelMode = enabledModes[0] || "";
-    var wrap = h("div", { class: "ts" + (enabledModes.indexOf("hotels") !== -1 || enabledModes.indexOf("package") !== -1 ? " ts-with-modes" : "") });
+    var wrap = h("div", { class: "ts" });
     var tabs = h("div", { class: "ts-tabs", role: "tablist", "aria-label": "Travel search" });
     TRAVEL_TABS.forEach(function (t) {
       var on = travelTab === t[0];
@@ -1793,7 +1793,7 @@
       tabs.appendChild(b);
     });
     wrap.appendChild(tabs);
-    /* ONE shared panel for every tab, Luggage included, with the same minimum size so switching tabs never jumps. */
+    /* ONE shared panel for every tab, Luggage included, sized to fit its content. */
     var panel = h("div", { class: "ts-panel", role: "tabpanel", id: "ts-panel", "aria-labelledby": "ts-tab-" + travelTab });
     var content = h("div", { class: "ts-form" });
     var body = h("div", { class: "ts-body" });
@@ -1936,7 +1936,10 @@
   function redrawTravel(focusKey, focusId) {
     if (!travelEl || !travelCounts) return;
     clear(travelEl);
-    travelEl.appendChild(travelPanel(travelCounts));
+    var wrap = travelPanel(travelCounts);
+    var content = wrap.querySelector(".ts-form");
+    if (content) content.className += " ts-fade";
+    travelEl.appendChild(wrap);
     travelEl.hidden = false;
     var t = focusId ? document.getElementById(focusId) : focusKey && document.getElementById("ts-tab-" + focusKey);
     if (t && focusId && (focusId.indexOf("ts-pick-") === 0 || focusId.indexOf("ts-mode-") === 0)) t.focus({ preventScroll: true });

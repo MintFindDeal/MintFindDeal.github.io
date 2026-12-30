@@ -669,10 +669,10 @@ test("flight warnings share one note when places and dates cannot be used", () =
   view.set({ from: "London", to: "Paris", back: "2027-01-09" });
   assert.equal(notes().length, 0);
   const css = read("css/styles.css");
-  const base = Number(css.match(/^\.ts-panel\s*\{[^}]*min-height:\s*(\d+)px/m)[1]);
-  const narrow = Number(css.match(/@media \(max-width: 359px\)\s*\{\s*\.ts-panel\s*\{\s*min-height:\s*(\d+)px/)[1]);
-  assert.ok(base >= 760, "shared panel must fit the tallest measured warning state");
-  assert.ok(narrow >= 940, "narrow shared panel must fit the tallest measured warning state");
+  for (const rule of css.matchAll(/([^{}]*(?:\.ts-panel|\.ts-form|\.ts-foot)[^{}]*)\{([^}]*)\}/g)) {
+    assert.doesNotMatch(rule[2], /(?:^|[;\s])(?:min-height|height|max-height)\s*:/, rule[1].trim());
+  }
+  assert.match(css, /\.ts-foot\s*\{\s*margin-top:\s*0;/);
 });
 
 test("Kiwi.com uses the exact verified tracked link with the project ID last", () => {
