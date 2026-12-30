@@ -1814,7 +1814,7 @@ html.mf-scrolled .brand-mark { transform: scale(.92); }
 .ts-tab-icon svg { width: 24px; height: 24px; }
 .ts-tab.is-on { background: #12110F; border-color: #C4A574; position: relative; z-index: 1; }
 .ts-tab.is-on .ts-tab-label { text-decoration: underline; text-decoration-color: #C4A574; text-decoration-thickness: 2px; text-underline-offset: 6px; }
-.ts-panel { background: #12110F; border: 2px solid #C4A574; border-radius: 0 0 16px 16px; padding: 20px 16px; min-height: 700px; display: flex; flex-direction: column; }
+.ts-panel { background: #12110F; border: 2px solid #C4A574; border-radius: 0 0 16px 16px; padding: 20px 16px; min-height: 760px; display: flex; flex-direction: column; }
 .ts-form, .ts-panel > .ts-form { flex: 1; display: flex; flex-direction: column; gap: 14px; margin: 0; width: 100%; }
 .ts-body { display: grid; gap: 14px; align-content: start; }
 .ts-group { display: grid; gap: 10px; min-width: 0; }
@@ -1870,7 +1870,7 @@ html.mf-scrolled .brand-mark { transform: scale(.92); }
   .ts { max-width: 760px; }
   .ts-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
-@media (max-width: 359px) { .ts-panel { min-height: 900px; } }
+@media (max-width: 359px) { .ts-panel { min-height: 940px; } }
 
 /* DiscoverCars pick-up suggestions overlay the following controls so the shared panel does not move. */
 .ts-combo { position: relative; min-width: 0; }

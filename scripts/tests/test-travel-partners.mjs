@@ -139,7 +139,7 @@ test("URL builders encode the typed search and handle empty fields", () => {
   const filled = { from: "Manchester", to: "Malaga", out: "2027-01-02", back: "2027-01-09", pickup: "Lake District", destination: "Lake District & York", country: "Czechia" };
   assert.equal(api.travelPartnerUrl("kiwi", filled), "https://www.kiwi.com/deep?from=MAN&to=AGP&departure=2027-01-02&return=2027-01-09");
   const kiwi = api.tpWrap("kiwi", api.travelPartnerUrl("kiwi", filled));
-  assert.equal(kiwi, "https://c111.travelpayouts.com/click?shmarker=832656&promo_id=3791&source_type=customlink&type=click&custom_url=" + encodeURIComponent("https://www.kiwi.com/deep?from=MAN&to=AGP&departure=2027-01-02&return=2027-01-09"));
+  assert.equal(kiwi, "https://c111.travelpayouts.com/click?shmarker=832656&promo_id=3791&source_type=customlink&type=click&custom_url=" + encodeURIComponent("https://www.kiwi.com/deep?from=MAN&to=AGP&departure=2027-01-02&return=2027-01-09") + "&trs=628065");
   assert.match(kiwi, /custom_url=https%3A%2F%2Fwww\.kiwi\.com%2Fdeep%3Ffrom%3DMAN/);
   assert.equal(api.travelPartnerUrl("kiwi", { from: "lhr", to: "anywhere", out: "2027-02-06", back: "" }), "https://www.kiwi.com/deep?from=LHR&to=anywhere&departure=2027-02-06");
   assert.equal(api.travelPartnerUrl("kiwi", { from: "", to: "Rome", out: "2027-02-06", back: "2027-02-13" }), "https://www.kiwi.com/en/");
@@ -148,7 +148,7 @@ test("URL builders encode the typed search and handle empty fields", () => {
   assert.equal(api.travelPartnerUrl("economybookings", filled), "https://www.economybookings.com/en?idpick=Lake%20District");
   assert.equal(api.travelPartnerUrl("economybookings", { pickup: "MAN" }), "https://www.economybookings.com/en?idpickval=man");
   assert.equal(api.travelPartnerUrl("economybookings", { pickup: "  " }), "https://www.economybookings.com/en");
-  assert.equal(api.tpWrap("economybookings", api.travelPartnerUrl("economybookings", filled)), "https://www.economybookings.com/en?idpick=Lake%20District");
+  assert.equal(api.tpWrap("economybookings", api.travelPartnerUrl("economybookings", filled)), "https://tp.media/r?campaign_id=10&marker=832656&p=2018&trs=628065&u=https%3A%2F%2Fwww.economybookings.com%2Fen%3Fidpick%3DLake%2520District");
 
   assert.equal(api.travelPartnerUrl("tiqets", filled), "https://www.tiqets.com/en/search?q=Lake%20District%20%26%20York");
   assert.equal(api.travelPartnerUrl("tiqets", { destination: "" }), "https://www.tiqets.com/en/");
@@ -204,7 +204,7 @@ test("flights show an inline note before searching when a place cannot be matche
   const panel = context.renderTab("flights");
   const elements = all(panel);
   const inputs = elements.filter(e => e.tag === "input");
-  const note = elements.find(e => e.attrs.id === "ts-note-to");
+  const note = elements.find(e => e.attrs.id === "ts-flight-note");
   assert.ok(note);
   assert.equal(note.hidden, true);
   inputs[0].value = "London"; inputs[0].listeners.input();
@@ -595,4 +595,90 @@ test("mode preview flag works only on a local copy and only when explicitly requ
     assert.equal(all(panel).some(e => e.attrs["data-mode"]), expected, hostname + search);
     assert.equal(vm.runInContext("TRAVEL_MODES.hotels.enabled", context), false);
   }
+});
+
+
+test("Travelpayouts wrapper encodes destination URLs and supports newly configured partners", () => {
+  const { context } = renderer();
+  vm.runInContext("this.api = { tpWrap, TP_PARTNERS };", context);
+  const destination = "https://example.com/search?q=São Paulo & Rio+?#fragment=1/2";
+  const wrapped = context.api.tpWrap("economybookings", destination);
+  const url = new URL(wrapped);
+  assert.deepEqual([...url.searchParams.keys()], ["campaign_id", "marker", "p", "trs", "u"]);
+  assert.equal(url.searchParams.get("u"), destination);
+  assert.equal(url.hash, "");
+  assert.equal(wrapped, "https://tp.media/r?campaign_id=10&marker=832656&p=2018&trs=628065&u=" + encodeURIComponent(destination));
+
+  context.api.TP_PARTNERS.future = { p: "123", campaign_id: "456" };
+  assert.equal(context.api.tpWrap("future", destination), "https://tp.media/r?campaign_id=456&marker=832656&p=123&trs=628065&u=" + encodeURIComponent(destination));
+  assert.equal(context.api.tpWrap("constructor", destination), destination);
+});
+
+test("every travel partner renders its exact tracked, Kiwi.com or direct URL, filled and empty", () => {
+  const cases = [
+    ["economybookings", "car_hire", null, "10", "2018", "https://www.economybookings.com/en?idpick=Lake%20District", "https://www.economybookings.com/en"],
+    ["getrentacar", "car_hire", null, "222", "5996", "https://getrentacar.com/", "https://getrentacar.com/"],
+    ["tiqets", "tours", null, "89", "2074", "https://www.tiqets.com/en/search?q=York%20%26%20Bath", "https://www.tiqets.com/en/"],
+    ["klook", "tours", null, "137", "4110", "https://www.klook.com/en-GB/", "https://www.klook.com/en-GB/"],
+    ["kiwitaxi", "extras", "transfers", "1", "647", "https://kiwitaxi.com/en", "https://kiwitaxi.com/en"],
+    ["airhelp", "extras", "claims", "120", "9139", "https://www.airhelp.com/en/", "https://www.airhelp.com/en/"],
+    ["yesim", "extras", "esims", "224", "5998", "https://yesim.app/country/czech-republic/", "https://yesim.app/"],
+    ["airalo", "extras", "esims", "541", "8310", "https://www.airalo.com/czech-republic-esim", "https://www.airalo.com/"]
+  ];
+  const filled = { from: "Manchester", to: "Malaga", out: "2027-01-02", back: "2027-01-09", pickup: "Lake District", destination: "York & Bath", country: "Czechia" };
+  const empty = { from: "", to: "", out: "2027-01-02", back: "2027-01-09", pickup: "", destination: "", country: "" };
+  const tracked = (c, p, u) => "https://tp.media/r?campaign_id=" + c + "&marker=832656&p=" + p + "&trs=628065&u=" + encodeURIComponent(u);
+
+  for (const [partner, tab, extra, c, p, fullUrl, plainUrl] of cases) {
+    const view = wordingView(tab, partner, extra);
+    const actualEmpty = empty;
+    assert.equal(view.link.attrs.href, tracked(c, p, plainUrl), partner + " initial");
+    view.set(filled);
+    assert.equal(view.link.attrs.href, tracked(c, p, fullUrl), partner + " filled");
+    checkLink(view.link);
+    view.set(actualEmpty);
+    assert.equal(view.link.attrs.href, tracked(c, p, plainUrl), partner + " cleared");
+  }
+
+  const economy = wordingView("car_hire", "economybookings");
+  economy.set({ pickup: "MAN" });
+  assert.equal(economy.link.attrs.href, "https://tp.media/r?campaign_id=10&marker=832656&p=2018&trs=628065&u=https%3A%2F%2Fwww.economybookings.com%2Fen%3Fidpickval%3Dman");
+  economy.set({ pickup: "Lake District" });
+  assert.equal(economy.link.attrs.href, "https://tp.media/r?campaign_id=10&marker=832656&p=2018&trs=628065&u=https%3A%2F%2Fwww.economybookings.com%2Fen%3Fidpick%3DLake%2520District");
+
+  const kiwi = wordingView("flights", "kiwi");
+  kiwi.set(filled);
+  assert.equal(kiwi.link.attrs.href, "https://c111.travelpayouts.com/click?shmarker=832656&promo_id=3791&source_type=customlink&type=click&custom_url=" + encodeURIComponent("https://www.kiwi.com/deep?from=MAN&to=AGP&departure=2027-01-02&return=2027-01-09") + "&trs=628065");
+
+  const dc = wordingView("car_hire", "discovercars");
+  dc.set({ pickup: "Malaga" });
+  assert.equal(dc.link.attrs.href, "https://www.discovercars.com/uk/spain/malaga?a_aid=Mintfind&currency=gbp");
+  dc.set({ pickup: "" });
+  assert.equal(dc.link.attrs.href, "https://www.discovercars.com/?a_aid=Mintfind");
+});
+
+test("flight warnings share one note when places and dates cannot be used", () => {
+  const view = wordingView("flights", "kiwi");
+  const notes = () => view.elements.filter(e => e.className === "ts-note" && !e.hidden);
+  view.set({ from: "Unknown village", to: "Another unknown", out: "2027-01-02", back: "2027-01-09" });
+  assert.equal(notes().length, 1);
+  assert.equal(notes()[0].textContent, "We couldn't match those places, so this will open Kiwi.com for you to finish the search.");
+  view.set({ back: "2027-01-01" });
+  assert.equal(notes().length, 1);
+  assert.match(notes()[0].textContent, /those places.*return date is before your departure date/);
+  view.set({ from: "London", to: "Paris", back: "2027-01-09" });
+  assert.equal(notes().length, 0);
+  const css = read("css/styles.css");
+  const base = Number(css.match(/^\.ts-panel\s*\{[^}]*min-height:\s*(\d+)px/m)[1]);
+  const narrow = Number(css.match(/@media \(max-width: 359px\)\s*\{\s*\.ts-panel\s*\{\s*min-height:\s*(\d+)px/)[1]);
+  assert.ok(base >= 760, "shared panel must fit the tallest measured warning state");
+  assert.ok(narrow >= 940, "narrow shared panel must fit the tallest measured warning state");
+});
+
+test("Kiwi.com uses the exact verified tracked link with the project ID last", () => {
+  const view = wordingView("flights", "kiwi");
+  view.set({ from: "MAN", to: "AGP", out: "2027-02-01", back: "2027-02-09" });
+  const expected = "https://c111.travelpayouts.com/click?shmarker=832656&promo_id=3791&source_type=customlink&type=click&custom_url=https%3A%2F%2Fwww.kiwi.com%2Fdeep%3Ffrom%3DMAN%26to%3DAGP%26departure%3D2027-02-01%26return%3D2027-02-09&trs=628065";
+  assert.equal(view.link.attrs.href, expected);
+  checkLink(view.link);
 });

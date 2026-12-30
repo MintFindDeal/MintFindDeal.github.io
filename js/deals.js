@@ -1448,15 +1448,31 @@
     if (partner === "airalo") return airaloUrl(v);
     return TRAVEL_PLAIN_URLS[partner];
   }
-  /* Travelpayouts tracking wrapper, partner 832656.
-     Kiwi.com: the manual format from Travelpayouts' "Kiwi.com affiliate links" article. The Links API does not support Kiwi.com.
-     Airalo: documented as https://tp.media/r?marker=832656&trs=PROJECT_ID&p=8310&u=LINK&campaign_id=541, but the Project ID is not known here.
-     Other brands: Travelpayouts generates tracked links in the account or through the Links API, which needs a secret token,
-     so a changing search URL cannot be wrapped in the browser yet.
-     TODO: Steven to supply the Travelpayouts Project ID and tracked links, partner 832656. Until then these open the partner page directly. */
+  /* Travelpayouts tracking for MintFind's project.
+     Kiwi.com uses its verified manual c111 link. Website only; Kiwi.com terms forbid use in the app.
+     DiscoverCars uses its own direct affiliate code.
+     Kiwi.com parameters follow the verified order, with trs last. */
+  var TP_MARKER = "832656";
+  var TP_TRS = "628065";
+  var TP_PARTNERS = {
+    economybookings: { p: "2018", campaign_id: "10" },
+    getrentacar: { p: "5996", campaign_id: "222" },
+    tiqets: { p: "2074", campaign_id: "89" },
+    klook: { p: "4110", campaign_id: "137" },
+    kiwitaxi: { p: "647", campaign_id: "1" },
+    airhelp: { p: "9139", campaign_id: "120" },
+    yesim: { p: "5998", campaign_id: "224" },
+    airalo: { p: "8310", campaign_id: "541" }
+  };
   function tpWrap(partner, url) {
     if (partner === "kiwi") {
-      return "https://c111.travelpayouts.com/click?shmarker=832656&promo_id=3791&source_type=customlink&type=click&custom_url=" + encodeURIComponent(url);
+      return "https://c111.travelpayouts.com/click?shmarker=" + TP_MARKER + "&promo_id=3791&source_type=customlink&type=click&custom_url=" + encodeURIComponent(url) + "&trs=" + TP_TRS;
+    }
+    var config = Object.prototype.hasOwnProperty.call(TP_PARTNERS, partner) ? TP_PARTNERS[partner] : null;
+    if (partner !== "discovercars" && config && config.p && config.campaign_id) {
+      return "https://tp.media/r?campaign_id=" + encodeURIComponent(config.campaign_id) +
+        "&marker=" + TP_MARKER + "&p=" + encodeURIComponent(config.p) + "&trs=" + TP_TRS +
+        "&u=" + encodeURIComponent(url);
     }
     return url;
   }
@@ -1607,25 +1623,14 @@
   function travelHint(partner) {
     return h("p", { class: "ts-hint", "data-helper": partner, text: travelHelperText(partner, travelValues) });
   }
-  function travelFlightField(label, icon, key, placeholder) {
+  function travelFlightField(label, icon, key, placeholder, sharedUpdate) {
     var field = travelField(label, icon, key, { placeholder: placeholder, list: "ts-airports" });
     var input = field.children[1];
-    var note = h("p", { class: "ts-note", id: "ts-note-" + key, role: "status", "aria-live": "polite" });
-    note.id = "ts-note-" + key;
-    input.setAttribute("aria-describedby", "ts-note-" + key);
-    function update() {
-      var v = String(travelValues[key] || "").trim();
-      var unmatched = !!v && !kiwiPlace(v);
-      note.textContent = unmatched ? "We couldn't match that place, so this will open Kiwi.com for you to finish the search." : "";
-      note.hidden = !unmatched;
-    }
-    input.addEventListener("input", update);
-    input.addEventListener("change", update);
-    update();
-    field.appendChild(note);
+    input.setAttribute("aria-describedby", "ts-flight-note");
+    input.addEventListener("input", function () { sharedUpdate(); });
+    input.addEventListener("change", function () { sharedUpdate(); });
     return field;
   }
-
   function travelDiscoverCarsField() {
     var field = travelField("Pick-up location", ICON_PIN, "pickup", { placeholder: "City, island or airport" });
     var input = field.children[1];
@@ -1825,25 +1830,47 @@
             }
             body.appendChild(travelField("Where are you going?", ICON_PIN, "hotelTo", { placeholder: "City or hotel" }));
           } else {
-            body.appendChild(travelFlightField(travelMode === "package" ? "From" : "Where from?", ICON_PLANE, "from", "City, airport or airport code"));
-            body.appendChild(travelFlightField(travelMode === "package" ? "To" : "Where are you going?", ICON_PIN, "to", "City, airport or airport code"));
+            var updateSharedFlightNote = function () {};
+            body.appendChild(travelFlightField(travelMode === "package" ? "From" : "Where from?", ICON_PLANE, "from", "City, airport or airport code", function () { updateSharedFlightNote(); }));
+            body.appendChild(travelFlightField(travelMode === "package" ? "To" : "Where are you going?", ICON_PIN, "to", "City, airport or airport code", function () { updateSharedFlightNote(); }));
           }
           var outField = travelField(hotel ? "Check-in" : "Out", ICON_CAL, startKey, { type: "date", min: today });
           var backField = travelField(hotel ? "Check-out" : "Back", ICON_CAL, endKey, { type: "date", min: today });
           body.appendChild(travelPair(outField, backField));
           if (travelMode !== "flights") body.appendChild(travelGuestsField(travelMode));
-          var dateNote = h("p", { class: "ts-note", id: "ts-date-note", role: "status", "aria-live": "polite" });
+          var dateNote = h("p", { class: "ts-note", id: hotel ? "ts-date-note" : "ts-flight-note", role: "status", "aria-live": "polite" });
+          outField.children[1].setAttribute("aria-describedby", dateNote.getAttribute("id"));
+          backField.children[1].setAttribute("aria-describedby", dateNote.getAttribute("id"));
           var updateDates = function () {
             var msg = "";
+            var unmatchedFrom = !hotel && !!String(travelValues.from || "").trim() && !kiwiPlace(travelValues.from);
+            var unmatchedTo = !hotel && !!String(travelValues.to || "").trim() && !kiwiPlace(travelValues.to);
+            var places = unmatchedFrom && unmatchedTo ? "those places" : "that place";
             if (travelMode === "flights") {
-              if (travelValues.back && !travelValues.out) msg = "Choose your departure date too, or your return date won't be sent to Kiwi.com.";
-              else if (travelValues.back && travelValues.out && travelValues.back < travelValues.out) msg = "Your return date is before your departure date. This return date won't be sent to Kiwi.com. Choose a later return date.";
+              if (travelValues.back && !travelValues.out) {
+                msg = unmatchedFrom || unmatchedTo
+                  ? "We couldn't match " + places + ", and no departure date is set. This will open Kiwi.com for you to finish the search."
+                  : "Choose your departure date too, or your return date won't be sent to Kiwi.com.";
+              } else if (travelValues.back && travelValues.out && travelValues.back < travelValues.out) {
+                msg = unmatchedFrom || unmatchedTo
+                  ? "We couldn't match " + places + ", and your return date is before your departure date. This will open Kiwi.com for you to finish the search."
+                  : "Your return date is before your departure date. This return date won't be sent to Kiwi.com. Choose a later return date.";
+              }
             } else if (travelValues[startKey] && travelValues[endKey] && travelValues[endKey] <= travelValues[startKey]) {
               msg = hotel ? "Choose a check-out date after your check-in date." : "Choose a return date after your departure date.";
+            }
+            if ((unmatchedFrom || unmatchedTo) && travelMode === "flights" && !msg) {
+              msg = "We couldn't match " + places + ", so this will open Kiwi.com for you to finish the search.";
+            } else if (unmatchedFrom || unmatchedTo) {
+              if (travelMode === "package") {
+                var placeMsg = "We couldn't recognise " + places + ".";
+                msg = placeMsg + (msg ? " " + msg : "");
+              }
             }
             dateNote.textContent = msg;
             dateNote.hidden = !msg;
           };
+          if (!hotel) updateSharedFlightNote = updateDates;
           [outField, backField].forEach(function (field) {
             field.children[1].addEventListener("input", updateDates);
             field.children[1].addEventListener("change", updateDates);
