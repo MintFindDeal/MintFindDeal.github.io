@@ -24,7 +24,10 @@ function element(tag) {
     getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; },
     appendChild(c) { this.children.push(c); return c; },
     querySelectorAll() { return []; },
-    addEventListener(k, f) { this.listeners[k] = f; },
+    addEventListener(k, f) {
+      const prev = this.listeners[k];
+      this.listeners[k] = prev ? function (...args) { prev.apply(this, args); f.apply(this, args); } : f;
+    },
     set textContent(v) { this.ownText = String(v); this.children = []; },
     get textContent() { return this.ownText + this.children.map(c => typeof c === "string" ? c : c.textContent).join(""); }
   };
@@ -43,7 +46,8 @@ function renderer() {
     state: { category: "travel" },
     plural: n => n + (n === 1 ? " deal" : " deals"),
     go: patch => calls.push(patch),
-    redrawTravel() {}
+    redrawTravel() {},
+    travelEl: null
   };
   vm.createContext(context);
   vm.runInContext(section("  function h(tag, attrs, kids)", "  var SVG =") +
@@ -69,7 +73,7 @@ test("every travel partner link has a visible Ad label and sponsored rel", () =>
   const { context } = renderer();
   const expected = {
     flights: ["kiwi"],
-    car_hire: ["discovercars"],
+    car_hire: ["economybookings"],
     tours: ["tiqets"],
     extras: ["kiwitaxi"],
     luggage: []
@@ -83,10 +87,10 @@ test("every travel partner link has a visible Ad label and sponsored rel", () =>
     assert.doesNotMatch(panel.textContent, locked);
     assert.doesNotMatch(panel.textContent, /£|\d+(?:\.\d+)?\s*%\s*(?:commission)/);
     if (links.length) assert.match(panel.textContent, /MintFind may earn a commission/);
-    if (tab === "car_hire") assert.equal(links[0].attrs.href, "https://www.discovercars.com/?a_aid=Mintfind");
+    if (tab === "car_hire") assert.equal(links[0].attrs.href, "https://www.economybookings.com/en");
     if (tab !== "luggage") {
       const choices = all(panel).filter(e => e.attrs["data-choice"]).map(e => e.attrs["data-choice"]);
-      if (tab === "car_hire") assert.deepEqual(choices, ["discovercars", "economybookings", "getrentacar"]);
+      if (tab === "car_hire") assert.deepEqual(choices, ["economybookings", "discovercars", "getrentacar"]);
       if (tab === "tours") assert.deepEqual(choices, ["tiqets", "klook"]);
     }
     if (tab === "luggage") assert.doesNotMatch(panel.textContent, /commission/);
@@ -160,4 +164,82 @@ test("URL builders encode the typed search and handle empty fields", () => {
 test("intro line no longer mentions stays", () => {
   assert.match(deals, /Flights, car hire, trips, travel extras and luggage, all in one place\./);
   assert.doesNotMatch(deals, /Flights, stays, car hire/);
+});
+
+test("Kiwi.com matches UK airports, popular destinations, metro codes and three-letter codes", () => {
+  const { context } = renderer();
+  vm.runInContext("this.place = kiwiPlace;", context);
+  const expected = {
+    London: "LON", "London Heathrow": "LHR", "London Gatwick": "LGW", "London Stansted": "STN",
+    "London Luton": "LTN", "London City": "LCY", "London Southend": "SEN",
+    Manchester: "MAN", Birmingham: "BHX", Edinburgh: "EDI", Glasgow: "GLA", Bristol: "BRS",
+    Newcastle: "NCL", Leeds: "LBA", Liverpool: "LPL", "East Midlands": "EMA",
+    Belfast: "BFS", "Belfast City": "BHD", Aberdeen: "ABZ", Inverness: "INV", Cardiff: "CWL",
+    Southampton: "SOU", Exeter: "EXT", Newquay: "NQY", Bournemouth: "BOH", Norwich: "NWI",
+    Jersey: "JER", Guernsey: "GCI", "Isle of Man": "IOM", Barra: "BRR", Kirkwall: "KOI",
+    Malaga: "AGP", "Málaga": "AGP", Tenerife: "TCI", "Gran Canaria": "LPA", Menorca: "MAH",
+    Lisbon: "LIS", Madeira: "FNC", Santorini: "JTR", Kos: "KGS", Rome: "ROM", Paris: "PAR",
+    Antalya: "AYT", Paphos: "PFO", Malta: "MLA", Dubrovnik: "DBV", Amsterdam: "AMS",
+    Berlin: "BER", Dublin: "DUB", Reykjavik: "REK", Warsaw: "WAW", Dubai: "DXB",
+    "New York": "NYC", Orlando: "MCO", "Las Vegas": "LAS", Toronto: "YTO", Bangkok: "BKK",
+    Bali: "DPS", Sydney: "SYD", "Cape Town": "CPT", Cancun: "CUN", Barbados: "BGI", Maldives: "MLE",
+    "Edinburgh Airport": "EDI", Anywhere: "anywhere"
+  };
+  for (const [name, code] of Object.entries(expected)) assert.equal(context.place(name), code, name);
+  assert.equal(context.place(" cdg "), "CDG");
+  assert.equal(context.place("XYZ"), "XYZ");
+  assert.equal(context.place("A made-up village"), "");
+  assert.equal(context.place("Doncaster Sheffield"), "");
+  assert.equal(context.place("constructor"), "");
+  assert.equal(context.place(""), "");
+});
+
+test("flights show an inline note before searching when a place cannot be matched", () => {
+  const { context } = renderer();
+  const panel = context.renderTab("flights");
+  const elements = all(panel);
+  const inputs = elements.filter(e => e.tag === "input");
+  const note = elements.find(e => e.attrs.id === "ts-note-to");
+  assert.ok(note);
+  assert.equal(note.hidden, true);
+  inputs[0].value = "London"; inputs[0].listeners.input();
+  inputs[1].value = "Unknown village"; inputs[1].listeners.input();
+  assert.equal(note.hidden, false);
+  assert.equal(note.textContent, "We couldn't match that place, so this will open Kiwi.com for you to finish the search.");
+  vm.runInContext("this.api = { travelPartnerUrl };", context);
+  assert.equal(context.api.travelPartnerUrl("kiwi"), "https://www.kiwi.com/en/");
+  inputs[1].value = "Paris"; inputs[1].listeners.input();
+  assert.equal(note.hidden, true);
+  assert.match(context.api.travelPartnerUrl("kiwi"), /from=LON&to=PAR/);
+});
+
+test("every travel tab shows only fields that carry through to the selected partner", () => {
+  const { context } = renderer();
+  const cases = [
+    ["flights", null, null, 4],
+    ["car_hire", null, null, 1],
+    ["car_hire", "car_hire", "discovercars", 0],
+    ["car_hire", "car_hire", "getrentacar", 0],
+    ["tours", null, null, 1],
+    ["tours", "tours", "klook", 0],
+    ["extras", "extra", "transfers", 0],
+    ["extras", "extra", "esims", 1],
+    ["extras", "esims", "airalo", 1],
+    ["extras", "extra", "claims", 0]
+  ];
+  for (const [tab, group, choice, count] of cases) {
+    if (group === "extra") vm.runInContext("travelExtra = " + JSON.stringify(choice), context);
+    else if (group) vm.runInContext("travelPartnerChoice[" + JSON.stringify(group) + "] = " + JSON.stringify(choice), context);
+    const panel = context.renderTab(tab);
+    const inputs = all(panel).filter(e => e.tag === "input");
+    assert.equal(inputs.length, count, tab + " " + (choice || ""));
+    const links = all(panel).filter(e => e.tag === "a");
+    assert.equal(links.length, 1);
+    checkLink(links[0]);
+    if (tab === "car_hire") assert.equal(inputs.filter(e => e.attrs.type === "date").length, 0);
+    if (choice === "discovercars") {
+      assert.equal(links[0].attrs.href, "https://www.discovercars.com/?a_aid=Mintfind");
+      assert.match(panel.textContent, /You'll choose your place and dates on DiscoverCars\./);
+    }
+  }
 });

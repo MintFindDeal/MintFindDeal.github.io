@@ -1814,7 +1814,7 @@ html.mf-scrolled .brand-mark { transform: scale(.92); }
 .ts-tab-icon svg { width: 24px; height: 24px; }
 .ts-tab.is-on { background: #12110F; border-color: #C4A574; position: relative; z-index: 1; }
 .ts-tab.is-on .ts-tab-label { text-decoration: underline; text-decoration-color: #C4A574; text-decoration-thickness: 2px; text-underline-offset: 6px; }
-.ts-panel { background: #12110F; border: 2px solid #C4A574; border-radius: 0 0 16px 16px; padding: 20px 16px; min-height: 860px; display: flex; flex-direction: column; }
+.ts-panel { background: #12110F; border: 2px solid #C4A574; border-radius: 0 0 16px 16px; padding: 20px 16px; min-height: 700px; display: flex; flex-direction: column; }
 .ts-form, .ts-panel > .ts-form { flex: 1; display: flex; flex-direction: column; gap: 14px; margin: 0; width: 100%; }
 .ts-body { display: grid; gap: 14px; align-content: start; }
 .ts-group { display: grid; gap: 10px; min-width: 0; }
@@ -1857,9 +1857,12 @@ html.mf-scrolled .brand-mark { transform: scale(.92); }
 .ts-pill { flex: 1 1 140px; display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 8px 14px; border: 2px solid #C4A574; border-radius: 999px; background: #1C1B18; color: #F8F3E8; font: 600 18px/1.2 var(--sans); cursor: pointer; white-space: nowrap; }
 .ts-pill[aria-checked="true"] { background: #C4A574; color: #14120E; }
 .ts-pills-extras .ts-pill { flex: 1 1 0; padding: 8px 8px; }
+.ts-note { margin: 0; color: #F8F3E8; font-size: 18px; line-height: 1.4; }
+.browse-head .ts-note, .ts-note { color: #E4D2A8; }
+.ts-note[hidden] { display: none; }
 .ts-pills-stack { display: grid; grid-template-columns: minmax(0, 1fr); }
 .ts-pills-stack .ts-pill { width: 100%; }
-.browse-head a.ts-search, a.ts-search, a.ts-search:visited { display: flex; align-items: center; justify-content: center; gap: 12px; text-decoration: none; text-align: center; }
+.browse-head a.ts-search, a.ts-search, a.ts-search:visited { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 8px; font-size: 18px; text-decoration: none; text-align: center; }
 .browse-head a.ts-search:hover, a.ts-search:hover { color: #14120E; }
 .ts-ad-on-gold { border-color: #14120E; background: transparent; color: #14120E; }
 .browse-head .ts-hint, .ts-hint { margin: -4px 0 0; color: #D8CFBE; font-size: 18px; line-height: 1.4; }
@@ -1867,3 +1870,4 @@ html.mf-scrolled .brand-mark { transform: scale(.92); }
   .ts { max-width: 760px; }
   .ts-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+@media (max-width: 359px) { .ts-panel { min-height: 900px; } }

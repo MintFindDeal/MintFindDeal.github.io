@@ -1157,15 +1157,15 @@
     tiqets: "Tiqets", klook: "Klook", kiwitaxi: "Kiwitaxi", airhelp: "AirHelp", yesim: "Yesim", airalo: "Airalo"
   };
   var TRAVEL_CHOICES = {
-    car_hire: ["discovercars", "economybookings", "getrentacar"],
+    car_hire: ["economybookings", "discovercars", "getrentacar"],
     tours: ["tiqets", "klook"],
     esims: ["yesim", "airalo"]
   };
-  var travelPartnerChoice = { car_hire: "discovercars", tours: "tiqets", esims: "yesim" };
+  var travelPartnerChoice = { car_hire: "economybookings", tours: "tiqets", esims: "yesim" };
   var TRAVEL_EXTRAS = [["transfers", "Transfers"], ["esims", "eSIMs"], ["claims", "Delay claims"]];
 
   /* What the visitor typed. Kept while they move between tabs. */
-  var travelValues = { from: "", to: "", out: "", back: "", pickup: "", pickupDay: "", returnDay: "", destination: "", transferFrom: "", transferTo: "", country: "" };
+  var travelValues = { from: "", to: "", out: "", back: "", pickup: "", destination: "", country: "" };
   var travelDefaultsSet = false;
   function travelIso(d) {
     return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
@@ -1180,8 +1180,6 @@
     var back = new Date(out.getFullYear(), out.getMonth(), out.getDate() + 7);
     travelValues.out = travelIso(out);
     travelValues.back = travelIso(back);
-    travelValues.pickupDay = travelIso(out);
-    travelValues.returnDay = travelIso(back);
   }
 
   /* ---- Partner search URLs (website only) ----
@@ -1190,27 +1188,81 @@
      Tiqets: the homepage search form submits GET /en/search?q=... (checked 30 Dec 2026).
      Yesim and Airalo: country pages https://yesim.app/country/{country}/ and https://www.airalo.com/{country}-esim (checked 30 Dec 2026).
      DiscoverCars, GetRentacar, Klook, Kiwitaxi and AirHelp: no reliable public search URL, so a plain partner link. */
-  var KIWI_AIRPORTS = {
-    "heathrow": "LHR", "london heathrow": "LHR", "gatwick": "LGW", "london gatwick": "LGW", "stansted": "STN", "london stansted": "STN",
-    "luton": "LTN", "london luton": "LTN", "london city": "LCY", "southend": "SEN", "manchester": "MAN", "birmingham": "BHX",
-    "edinburgh": "EDI", "glasgow": "GLA", "glasgow prestwick": "PIK", "prestwick": "PIK", "bristol": "BRS", "newcastle": "NCL",
-    "leeds bradford": "LBA", "leeds": "LBA", "liverpool": "LPL", "east midlands": "EMA", "belfast": "BFS", "belfast international": "BFS",
-    "belfast city": "BHD", "aberdeen": "ABZ", "inverness": "INV", "cardiff": "CWL", "southampton": "SOU", "exeter": "EXT",
-    "norwich": "NWI", "bournemouth": "BOH", "dublin": "DUB", "cork": "ORK",
-    "paris": "PAR", "paris charles de gaulle": "CDG", "amsterdam": "AMS", "brussels": "BRU", "madrid": "MAD", "barcelona": "BCN",
-    "malaga": "AGP", "alicante": "ALC", "palma": "PMI", "palma de mallorca": "PMI", "ibiza": "IBZ", "tenerife": "TCI", "lanzarote": "ACE",
-    "faro": "FAO", "lisbon": "LIS", "porto": "OPO", "rome": "ROM", "milan": "MIL", "venice": "VCE", "naples": "NAP", "berlin": "BER",
-    "munich": "MUC", "frankfurt": "FRA", "geneva": "GVA", "zurich": "ZRH", "vienna": "VIE", "prague": "PRG", "budapest": "BUD",
-    "athens": "ATH", "crete": "HER", "rhodes": "RHO", "corfu": "CFU", "dubai": "DXB", "new york": "NYC", "toronto": "YYZ",
-    "anywhere": "anywhere"
-  };
+  /* UK and Crown Dependency airports, then popular destinations. Checked against Kiwi.com on 30 Dec 2026.
+     Kiwi supports metro codes such as LON (all London airports). Colonsay and Penzance did not resolve on Kiwi,
+     and closed airports such as Doncaster Sheffield are not listed. */
+  var KIWI_PLACE_DATA = [
+    "London=LON|London (all airports)|London all airports;London Heathrow=LHR|Heathrow;London Gatwick=LGW|Gatwick;London Stansted=STN|Stansted;London Luton=LTN|Luton;London City=LCY|City of London",
+    "London Southend=SEN|Southend|Southend-on-Sea;Manchester=MAN|Manchester Ringway;Birmingham=BHX;Edinburgh=EDI;Glasgow=GLA;Glasgow Prestwick=PIK|Prestwick",
+    "Bristol=BRS;Newcastle=NCL|Newcastle upon Tyne|Newcastle Airport;Leeds Bradford=LBA|Leeds|Bradford;Liverpool=LPL|Liverpool John Lennon;East Midlands=EMA|Nottingham|Leicester|Derby;Belfast=BFS|Belfast International",
+    "Belfast City=BHD|George Best Belfast City;Aberdeen=ABZ;Inverness=INV;Cardiff=CWL|Cardiff Wales;Southampton=SOU;Exeter=EXT",
+    "Newquay=NQY|Cornwall|Cornwall Airport Newquay;Bournemouth=BOH;Norwich=NWI;Teesside=MME|Durham Tees Valley|Middlesbrough;Humberside=HUY;Dundee=DND",
+    "Derry=LDY|City of Derry|Londonderry;Isles of Scilly=ISC|Scilly|St Mary's|St Marys;Land's End=LEQ;Stornoway=SYY|Isle of Lewis|Lewis;Barra=BRR;Benbecula=BEB",
+    "Kirkwall=KOI|Orkney;Shetland=LSI|Sumburgh|Lerwick;Tingwall=LWK|Lerwick Tingwall;Islay=ILY|Isle of Islay;Tiree=TRE;Coll=COL",
+    "Campbeltown=CAL;Oban=OBN;Wick=WIC|Wick John O'Groats;Eday=EOI;Fair Isle=FIE;Foula=FOA",
+    "Sanday=NDY;North Ronaldsay=NRL;Papa Westray=PPW;Stronsay=SOY;Westray=WRY;Jersey=JER",
+    "Guernsey=GCI;Alderney=ACI;Isle of Man=IOM;Dublin=DUB;Cork=ORK;Shannon=SNN",
+    "Knock=NOC|Ireland West;Paris=PAR|Paris (all airports);Paris Charles de Gaulle=CDG|Charles de Gaulle;Paris Orly=ORY|Orly;Nice=NCE;Lyon=LYS",
+    "Marseille=MRS;Toulouse=TLS;Bordeaux=BOD;Nantes=NTE;Montpellier=MPL;Biarritz=BIQ",
+    "Grenoble=GNB;Chambery=CMF;Geneva=GVA;Zurich=ZRH;Basel=BSL;Madrid=MAD",
+    "Barcelona=BCN;Girona=GRO;Reus=REU;Malaga=AGP|Málaga|Costa del Sol|Marbella;Alicante=ALC|Benidorm|Costa Blanca;Murcia=RMU",
+    "Valencia=VLC;Seville=SVQ|Sevilla;Bilbao=BIO;Granada=GRX;Almeria=LEI;Jerez=XRY",
+    "Santander=SDR;Santiago de Compostela=SCQ;Palma=PMI|Palma de Mallorca|Mallorca|Majorca;Ibiza=IBZ;Menorca=MAH|Minorca|Mahon;Tenerife=TCI|Tenerife (all airports)",
+    "Tenerife South=TFS;Tenerife North=TFN;Gran Canaria=LPA|Las Palmas;Lanzarote=ACE;Fuerteventura=FUE;La Palma=SPC",
+    "Faro=FAO|Algarve;Lisbon=LIS;Porto=OPO|Oporto;Madeira=FNC|Funchal;Azores=PDL|Ponta Delgada;Athens=ATH",
+    "Crete=HER|Heraklion;Chania=CHQ;Rhodes=RHO;Corfu=CFU;Zakynthos=ZTH|Zante;Kefalonia=EFL|Cephalonia",
+    "Kos=KGS;Santorini=JTR;Mykonos=JMK;Skiathos=JSI;Preveza=PVK;Thessaloniki=SKG",
+    "Samos=SMI;Lemnos=LXS;Lesbos=MJT|Mytilene;Rome=ROM|Roma;Rome Fiumicino=FCO|Fiumicino;Rome Ciampino=CIA",
+    "Milan=MIL|Milano;Milan Malpensa=MXP|Malpensa;Milan Linate=LIN;Bergamo=BGY|Milan Bergamo;Venice=VCE;Treviso=TSF",
+    "Naples=NAP;Florence=FLR|Firenze;Pisa=PSA;Bologna=BLQ;Verona=VRN;Turin=TRN",
+    "Bari=BRI;Brindisi=BDS;Catania=CTA|Sicily;Palermo=PMO;Olbia=OLB|Sardinia;Cagliari=CAG",
+    "Genoa=GOA;Istanbul=ISL|Istanbul Airport;Antalya=AYT;Dalaman=DLM|Fethiye|Marmaris;Bodrum=BJV;Izmir=ADB",
+    "Ankara=ESB;Larnaca=LCA|Cyprus;Paphos=PFO;Malta=MLA|Valletta;Dubrovnik=DBV;Split=SPU",
+    "Zagreb=ZAG;Zadar=ZAD;Pula=PUY;Amsterdam=AMS;Eindhoven=EIN;Rotterdam=RTM",
+    "Brussels=BRU;Charleroi=CRL|Brussels South;Luxembourg=LUX;Berlin=BER;Munich=MUC;Frankfurt=FRA",
+    "Dusseldorf=DUS;Cologne=CGN|Cologne Bonn;Hamburg=HAM;Stuttgart=STR;Nuremberg=NUE;Hannover=HAJ",
+    "Salzburg=SZG;Vienna=VIE;Innsbruck=INN;Prague=PRG;Budapest=BUD;Warsaw=WAW",
+    "Krakow=KRK|Cracow;Gdansk=GDN;Wroclaw=WRO;Copenhagen=CPH;Stockholm=STO;Stockholm Arlanda=ARN|Arlanda",
+    "Gothenburg=GOT;Oslo=OSL;Bergen=BGO;Tromso=TOS;Trondheim=TRD;Helsinki=HEL",
+    "Rovaniemi=RVN|Lapland;Reykjavik=REK;Tallinn=TLL;Riga=RIX;Vilnius=VNO;Bratislava=BTS",
+    "Ljubljana=LJU;Sofia=SOF;Burgas=BOJ;Varna=VAR;Bucharest=BUH;Belgrade=BEG",
+    "Podgorica=TGD;Tivat=TIV;Tirana=TIA;Sarajevo=SJJ;Skopje=SKP;Gibraltar=GIB",
+    "Dubai=DXB;Abu Dhabi=AUH;Doha=DOH;Muscat=MCT;Sharm el Sheikh=SSH|Sharm El-Sheikh;Hurghada=HRG|Hurghada Egypt",
+    "Cairo=CAI;Marrakech=RAK|Marrakesh;Agadir=AGA;Casablanca=CMN;Tunis=TUN;Amman=AMM",
+    "Tel Aviv=TLV;Jeddah=JED;Riyadh=RUH;New York=NYC;New York JFK=JFK|JFK New York;Newark=EWR|New York Newark",
+    "Orlando=MCO|Orlando International;Orlando Sanford=SFB;Las Vegas=LAS;Miami=MIA;Los Angeles=LAX;San Francisco=SFO",
+    "Chicago=CHI;Boston=BOS;Washington=WAS|Washington DC;Seattle=SEA;Tampa=TPA;Houston=IAH",
+    "Atlanta=ATL;Dallas=DFW;Honolulu=HNL|Hawaii;Toronto=YTO;Vancouver=YVR;Montreal=YMQ",
+    "Calgary=YYC;Ottawa=YOW;Cancun=CUN;Mexico City=MEX;Barbados=BGI|Bridgetown;Antigua=ANU",
+    "Jamaica=MBJ|Montego Bay;Kingston=KIN;St Lucia=UVF|Saint Lucia;Bahamas=NAS|Nassau;Aruba=AUA;Punta Cana=PUJ",
+    "Rio de Janeiro=RIO;Sao Paulo=SAO;Buenos Aires=BUE;Lima=LIM;Bangkok=BKK;Phuket=HKT",
+    "Krabi=KBV;Bali=DPS|Denpasar;Singapore=SIN;Kuala Lumpur=KUL;Hong Kong=HKG;Tokyo=TYO",
+    "Tokyo Haneda=HND;Tokyo Narita=NRT;Osaka=OSA;Seoul=SEL;Beijing=BJS;Shanghai=PVG",
+    "Delhi=DEL|New Delhi;Mumbai=BOM;Goa=GOI;Maldives=MLE|Malé;Sri Lanka=CMB|Colombo;Mauritius=MRU",
+    "Seychelles=SEZ;Sydney=SYD;Melbourne=MEL;Brisbane=BNE;Perth=PER;Auckland=AKL",
+    "Christchurch=CHC;Cape Town=CPT;Johannesburg=JNB;Nairobi=NBO;Zanzibar=ZNZ;Gambia=BJL|Banjul",
+    "Accra=ACC;Lagos=LOS;Cape Verde=SID|Sal;Boa Vista=BVC;Anywhere=anywhere"
+  ].join(";");
+  var KIWI_AIRPORTS = Object.create(null);
+  var KIWI_PLACE_NAMES = [];
+  function kiwiNormalise(value) {
+    var v = String(value || "").toLowerCase();
+    if (v.normalize) v = v.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    return v.replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
+  }
+  KIWI_PLACE_DATA.split(";").forEach(function (entry) {
+    var at = entry.indexOf("="), name = entry.slice(0, at), parts = entry.slice(at + 1).split("|");
+    KIWI_PLACE_NAMES.push(name);
+    [name].concat(parts.slice(1)).forEach(function (alias) { KIWI_AIRPORTS[kiwiNormalise(alias)] = parts[0]; });
+  });
   function kiwiPlace(value) {
     var v = String(value || "").trim();
     if (!v) return "";
-    if (/^[A-Za-z]{3}$/.test(v)) return v.toLowerCase() === "anywhere" ? "anywhere" : v.toUpperCase();
-    var key = v.toLowerCase().replace(/\s*\([^)]*\)\s*/g, " ").replace(/[^a-z ]+/g, " ").replace(/\s+/g, " ").trim();
-    key = key.replace(/ airport$/, "").replace(/^london /, function (m) { return KIWI_AIRPORTS[key] ? m : ""; });
-    return KIWI_AIRPORTS[key] || KIWI_AIRPORTS[v.toLowerCase().trim()] || "";
+    var key = kiwiNormalise(v);
+    if (KIWI_AIRPORTS[key]) return KIWI_AIRPORTS[key];
+    if (/^[A-Za-z]{3}$/.test(v)) return v.toUpperCase();
+    var bare = key.replace(/ (international )?airport$/, "").replace(/ airport$/, "");
+    return KIWI_AIRPORTS[bare] || "";
   }
   function travelDate(value) {
     return /^\d{4}-\d{2}-\d{2}$/.test(String(value || "")) ? value : "";
@@ -1318,11 +1370,7 @@
   }
   function travelPair(a, b) { return h("div", { class: "ts-pair" }, [a, b]); }
   function travelAirportList() {
-    var names = ["London Heathrow", "London Gatwick", "London Stansted", "London Luton", "London City", "Manchester", "Birmingham",
-      "Edinburgh", "Glasgow", "Bristol", "Newcastle", "Leeds Bradford", "Liverpool", "East Midlands", "Belfast", "Aberdeen", "Cardiff",
-      "Dublin", "Paris", "Amsterdam", "Madrid", "Barcelona", "Malaga", "Alicante", "Palma", "Faro", "Lisbon", "Rome", "Milan",
-      "Berlin", "Geneva", "Athens", "Dubai", "New York", "Anywhere"];
-    return h("datalist", { id: "ts-airports" }, names.map(function (n) { return h("option", { value: n }); }));
+    return h("datalist", { id: "ts-airports" }, KIWI_PLACE_NAMES.map(function (n) { return h("option", { value: n }); }));
   }
   /* Small "Search with" choice: radio pills, the first partner preselected. */
   function travelChoice(group, label) {
@@ -1387,6 +1435,24 @@
     });
   }
   function travelHint(text) { return h("p", { class: "ts-hint", text: text }); }
+  function travelFlightField(label, icon, key, placeholder) {
+    var field = travelField(label, icon, key, { placeholder: placeholder, list: "ts-airports" });
+    var input = field.children[1];
+    var note = h("p", { class: "ts-note", id: "ts-note-" + key, role: "status", "aria-live": "polite" });
+    note.id = "ts-note-" + key;
+    input.setAttribute("aria-describedby", "ts-note-" + key);
+    function update() {
+      var v = String(travelValues[key] || "").trim();
+      var unmatched = !!v && !kiwiPlace(v);
+      note.textContent = unmatched ? "We couldn't match that place, so this will open Kiwi.com for you to finish the search." : "";
+      note.hidden = !unmatched;
+    }
+    input.addEventListener("input", update);
+    input.addEventListener("change", update);
+    update();
+    field.appendChild(note);
+    return field;
+  }
 
   function travelPanel(c) {
     travelDefaults();
@@ -1440,34 +1506,50 @@
       var partner, hint;
       if (travelTab === "flights") {
         body.appendChild(h("h2", { class: "ts-heading", text: "Flights" }));
-        body.appendChild(travelField("Where from?", ICON_PLANE, "from", { placeholder: "City or airport", list: "ts-airports" }));
-        body.appendChild(travelField("Where are you going?", ICON_PIN, "to", { placeholder: "City or airport, or Anywhere", list: "ts-airports" }));
-        body.appendChild(travelPair(
-          travelField("Out", ICON_CAL, "out", { type: "date", min: today }),
-          travelField("Back", ICON_CAL, "back", { type: "date", min: today })
-        ));
+        body.appendChild(travelFlightField("Where from?", ICON_PLANE, "from", "City, airport or airport code"));
+        body.appendChild(travelFlightField("Where are you going?", ICON_PIN, "to", "City, airport or airport code"));
+        var outField = travelField("Out", ICON_CAL, "out", { type: "date", min: today });
+        var backField = travelField("Back", ICON_CAL, "back", { type: "date", min: today });
+        body.appendChild(travelPair(outField, backField));
+        var dateNote = h("p", { class: "ts-note", id: "ts-date-note", role: "status", "aria-live": "polite" });
+        var updateDates = function () {
+          var msg = "";
+          if (travelValues.back && !travelValues.out) msg = "Choose your departure date too, or your return date won't be sent to Kiwi.com.";
+          else if (travelValues.back && travelValues.out && travelValues.back < travelValues.out) msg = "Your return date is before your departure date. Choose a later return date, or Kiwi.com will show one-way flights.";
+          dateNote.textContent = msg;
+          dateNote.hidden = !msg;
+        };
+        [outField, backField].forEach(function (field) {
+          field.children[1].addEventListener("input", updateDates);
+          field.children[1].addEventListener("change", updateDates);
+        });
+        updateDates();
+        body.appendChild(dateNote);
         body.appendChild(travelAirportList());
         partner = "kiwi";
       } else if (travelTab === "car_hire") {
         body.appendChild(h("h2", { class: "ts-heading", text: "Car Hire" }));
-        body.appendChild(travelField("Pick-up location", ICON_CAR, "pickup", { placeholder: "Town, city or airport" }));
-        body.appendChild(travelPair(
-          travelField("Pick-up day", ICON_CAL, "pickupDay", { type: "date", min: today }),
-          travelField("Return day", ICON_CAL, "returnDay", { type: "date", min: today })
-        ));
-        body.appendChild(travelChoice("car_hire", "Search with"));
         partner = travelPartnerChoice.car_hire;
+        if (partner === "economybookings") {
+          body.appendChild(travelField("Pick-up location", ICON_CAR, "pickup", { placeholder: "Town, city or airport" }));
+        } else {
+          body.appendChild(h("p", { class: "ts-lead", text: "You'll choose your place and dates on " + TRAVEL_PARTNER_NAMES[partner] + "." }));
+        }
+        body.appendChild(travelChoice("car_hire", "Search with"));
       } else if (travelTab === "tours") {
         body.appendChild(h("h2", { class: "ts-heading", text: "Tours & Trips" }));
-        body.appendChild(travelField("Where are you going?", ICON_PIN, "destination", { placeholder: "City, attraction or country" }));
-        body.appendChild(travelChoice("tours", "Search with"));
         partner = travelPartnerChoice.tours;
+        if (partner === "tiqets") {
+          body.appendChild(travelField("Where are you going?", ICON_PIN, "destination", { placeholder: "City, attraction or country" }));
+        } else {
+          body.appendChild(h("p", { class: "ts-lead", text: "You'll choose your destination on Klook." }));
+        }
+        body.appendChild(travelChoice("tours", "Search with"));
       } else {
         body.appendChild(h("h2", { class: "ts-heading", text: "Travel extras" }));
         body.appendChild(travelExtrasChoice());
         if (travelExtra === "transfers") {
-          body.appendChild(travelField("Pick-up point", ICON_PIN, "transferFrom", { placeholder: "Airport, station or address" }));
-          body.appendChild(travelField("Drop-off point", ICON_PIN, "transferTo", { placeholder: "Hotel, airport or address" }));
+          body.appendChild(h("p", { class: "ts-lead", text: "You'll choose your pick-up and drop-off points on Kiwitaxi." }));
           partner = "kiwitaxi";
         } else if (travelExtra === "esims") {
           body.appendChild(travelField("Which country are you visiting?", ICON_GLOBE, "country", { placeholder: "Country" }));
@@ -1477,11 +1559,8 @@
           partner = "airhelp";
         }
       }
-      if (partner === "discovercars" || partner === "getrentacar") hint = "Opens " + TRAVEL_PARTNER_NAMES[partner] + ", where you enter your pick-up location and dates.";
-      else if (partner === "economybookings") hint = "Your pick-up location is filled in on Economybookings. Choose your dates there.";
-      else if (partner === "klook") hint = "Opens Klook, where you enter your destination.";
-      else if (partner === "kiwitaxi") hint = "Opens Kiwitaxi, where you enter your pick-up and drop-off points.";
-      else if (partner === "kiwi") hint = "Use a UK airport or city name, or a 3-letter airport code.";
+      if (partner === "economybookings") hint = "Your pick-up location is filled in on Economybookings. Choose your dates there.";
+      else if (partner === "kiwi") hint = "Pick a suggested place, or enter a 3-letter airport code.";
       body.appendChild(travelSearchLink(partner, {
         text: partner === "airhelp" ? "Check your flight on AirHelp" : null
       }));
@@ -1504,7 +1583,8 @@
     travelEl.appendChild(travelPanel(travelCounts));
     travelEl.hidden = false;
     var t = focusId ? document.getElementById(focusId) : focusKey && document.getElementById("ts-tab-" + focusKey);
-    if (t) { t.focus(); if (t.scrollIntoView) t.scrollIntoView({ block: "nearest", inline: "nearest" }); }
+    if (t && focusId && focusId.indexOf("ts-pick-") === 0) t.focus({ preventScroll: true });
+    else if (t) { t.focus(); if (t.scrollIntoView) t.scrollIntoView({ block: "nearest", inline: "nearest" }); }
   }
 
   function quickGroup(id, title, chips, note) {
