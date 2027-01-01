@@ -11,3 +11,7 @@ project_id = "lgnfmrfynbicpwgypmfm"
 [functions.send-confirm-email]
 verify_jwt = false
 static_files = [ "./functions/send-confirm-email/confirm.html" ]
+
+# pg_cron supplies a dedicated Vault credential, checked by the function.
+[functions.airalo-prices]
+verify_jwt = false

@@ -2010,3 +2010,41 @@ body.mf-has-help { padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
   .mf-help-button:hover { transform: none; }
 }
 @media print { .mf-help-button, .mf-help-dialog { display: none !important; } body.mf-has-help { padding-bottom: 0; } }
+/* Travel page: MintFind picks, Airalo prices and student offers. */
+.ts-pick-tip { margin: 4px 0 0; padding: 10px 12px; border-left: 3px solid #C4A574; background: #1C1B18; border-radius: 0 8px 8px 0; color: #F8F3E8; font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; }
+.ts-pick-tip strong { color: #E4D2A8; font-weight: 600; }
+.ts-esim { display: grid; gap: 10px; margin: 0; padding: 14px 0 0; border-top: 1px solid #756544; min-width: 0; }
+.ts-esim[hidden] { display: none; }
+.ts-subheading { margin: 0; color: #C4A574; font: 600 21px/1.25 var(--serif); overflow-wrap: anywhere; }
+.ts-esim-list, .ts-deals-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+a.ts-esim-plan, a.ts-esim-plan:visited { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 12px; min-height: 64px; border: 1px solid #8A8175; border-radius: 10px; background: #1C1B18; color: #F8F3E8; text-decoration: none; }
+a.ts-esim-plan:hover { border-color: #C4A574; }
+a.ts-esim-plan:focus-visible, a.ts-deal-link:focus-visible { outline: 3px solid #C4A574; outline-offset: 3px; }
+.ts-esim-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 18px; }
+.ts-esim-days { font-size: 16px; color: #D8CFBE; }
+.ts-esim-buy { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.ts-esim-price { color: #E4D2A8; font-size: 21px; }
+.ts-esim-note { margin: 0; color: #D8CFBE; font-size: 16px; line-height: 1.45; }
+.ts-deals { margin: 24px 0 0; }
+.ts-deals-list { margin-top: 12px; }
+.ts-deal { min-width: 0; padding: 16px; border: 1px solid #C4A574; border-radius: 14px; background: #12110F; color: #F8F3E8; }
+.ts-deal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.ts-deal p { margin: 0 0 8px; font-size: 18px; line-height: 1.45; }
+.ts-deal .ts-deal-how { color: #D8CFBE; font-size: 16px; }
+a.ts-deal-link, a.ts-deal-link:visited { display: inline-flex; align-items: center; min-height: 44px; color: #E4D2A8; text-decoration: underline; text-underline-offset: 3px; font-size: 17px; }
+:root[data-theme="light"] .ts-pick-tip { background: #FFFFFF; border-left-color: #886F30; color: #1A1814; }
+:root[data-theme="light"] .ts-pick-tip strong,
+:root[data-theme="light"] .ts-subheading,
+:root[data-theme="light"] .ts-esim-price,
+:root[data-theme="light"] a.ts-deal-link,
+:root[data-theme="light"] a.ts-deal-link:visited { color: #6B5622; }
+:root[data-theme="light"] .ts-esim { border-top-color: #CDB98A; }
+:root[data-theme="light"] a.ts-esim-plan,
+:root[data-theme="light"] a.ts-esim-plan:visited { background: #FFFFFF; border-color: #A88D50; color: #1A1814; }
+:root[data-theme="light"] a.ts-esim-plan:hover { border-color: #6B5622; }
+:root[data-theme="light"] .ts-esim-days,
+:root[data-theme="light"] .ts-esim-note,
+:root[data-theme="light"] .ts-deal .ts-deal-how { color: #3D3A34; }
+:root[data-theme="light"] .ts-deal { background: #FBF6EA; border-color: #886F30; color: #1A1814; }
+@media (min-width: 761px) { .ts-deals-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ts-esim-availability[hidden] { display: none; }

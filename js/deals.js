@@ -1799,7 +1799,9 @@
     });
     return h("div", { class: "ts-choice" }, [
       h("p", { class: "ts-choice-label", id: "ts-choice-" + group, text: label }),
-      row
+      row,
+      group === "esims" ? airaloHint : null,
+      travelPick(travelPartnerChoice[group])
     ]);
   }
   function travelExtrasChoice() {
@@ -1884,6 +1886,7 @@
     Array.prototype.forEach.call(travelEl.querySelectorAll(".ts-hint[data-helper]"), function (el) {
       el.textContent = travelHelperText(el.getAttribute("data-helper"), travelValues);
     });
+    if (airaloCurrent && travelTab === "extras" && travelExtra === "esims") airaloCurrent();
   }
   function travelHint(partner) {
     return h("p", { class: "ts-hint", "data-helper": partner, text: travelHelperText(partner, travelValues) });
@@ -2190,6 +2193,249 @@
     ]);
   }
 
+  /* Approved MintFind picks. Only the selected partner's tip is shown. */
+  var TRAVEL_PICKS = {
+    "kiwi": "Start with Kiwi.com if your journey involves several airlines or you're not finding a convenient route. Some trips combine separate tickets, so check whether you'll need to collect and recheck your luggage between flights.",
+    "discovercars": "Choose DiscoverCars if you want the option to add cover for the excess you'd pay if the car is damaged. Its Full Coverage is optional and reimburses eligible costs after you've paid the rental company, so you'll still need to leave a deposit.",
+    "economybookings": "Try Economybookings if you'd like to compare local car hire companies with their customer ratings and rental conditions. Some cars let you pay part of the cost when you book and the rest at pick-up.",
+    "getrentacar": "Look at GetRentacar if you're happy to hire from a local vehicle owner as well as a rental company. It also lists motorcycles, so it's worth checking if you're considering two wheels.",
+    "tiqets": "Start with Tiqets if you mainly need tickets for museums and attractions. It focuses on these visits and offers mobile tickets, including last-minute bookings.",
+    "klook": "Try Klook if you want to book local transport as well as things to do. It also sells train and bus tickets, including airport trains and buses.",
+    "kiwitaxi": "Pre-book with Kiwitaxi if you'd rather have a driver waiting when you land. Your private driver meets you holding a sign with your name.",
+    "airhelp": "Consider AirHelp if your flight has been delayed or cancelled and you don't want to handle the compensation claim yourself. It only takes a fee if it wins your claim, and that fee comes out of your compensation.",
+    "yesim": "Consider Yesim if you expect to use a lot of mobile data and want an unlimited plan. Unlimited plans are available for many destinations, but check the speed and fair-use conditions of the plan you choose.",
+    "airalo": "Start with Airalo if you want to choose a set amount of data for one country or for a trip across several countries. It offers local, regional and global eSIM plans."
+  };
+  function travelPick(partner) {
+    if (!partner || !Object.prototype.hasOwnProperty.call(TRAVEL_PICKS, partner)) return null;
+    return h("p", { class: "ts-pick-tip", "data-mintfind-pick": partner, id: "ts-pick-tip" }, [
+      h("strong", { text: "MintFind pick: " }), TRAVEL_PICKS[partner]
+    ]);
+  }
+
+  /* Dated snapshot of Airalo's public GBP feed. Plans: [data, days, pence, package path, calls]. */
+  var airaloPromise = null;
+  var airaloCurrent = null;
+  function airaloFresh(data) {
+    if (!data || !/^\d{4}-\d{2}-\d{2}$/.test(data.checked || "")) return false;
+    var date = Date.parse(data.checked + "T00:00:00Z");
+    if (!isFinite(date) || new Date(date).toISOString().slice(0, 10) !== data.checked) return false;
+    var parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
+    var get = function (t) { return parts.filter(function (p) { return p.type === t; })[0].value; };
+    var today = Date.parse(get("year") + "-" + get("month") + "-" + get("day") + "T00:00:00Z");
+    var age = (today - date) / 86400000;
+    return age >= 0 && age <= 3;
+  }
+  function airaloRead(url, options, cached) {
+    var ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    var opts = Object.assign({ credentials: "omit" }, options || {});
+    if (ctrl) opts.signal = ctrl.signal;
+    return new Promise(function (resolve, reject) {
+      var timer = setTimeout(function () {
+        if (ctrl) ctrl.abort();
+        reject(new Error("Prices unavailable"));
+      }, cached ? 3000 : 8000);
+      Promise.resolve().then(function () { return fetch(url, opts); }).then(function (r) {
+        if (!r.ok) throw new Error("Prices unavailable");
+        return r.json();
+      }).then(function (body) {
+        var data = cached ? (Array.isArray(body) && body[0] ? body[0].data : null) : body;
+        if (!data || data.currency !== "GBP" || !data.countries || typeof data.countries !== "object" ||
+            Array.isArray(data.countries) || !airaloFresh(data)) throw new Error("Prices unavailable");
+        clearTimeout(timer);
+        resolve(data);
+      }).catch(function (err) { clearTimeout(timer); reject(err); });
+    });
+  }
+  var airaloLoaded = null;
+  function loadAiralo() {
+    if (airaloLoaded && !airaloFresh(airaloLoaded)) {
+      airaloLoaded = null;
+      airaloPromise = null;
+    }
+    if (typeof fetch !== "function") return Promise.reject(new Error("Prices unavailable"));
+    if (!airaloPromise) {
+      var cfg = typeof window !== "undefined" && window && window.MINTFIND_CONFIG;
+      var cached = Promise.reject(new Error("Cache not configured"));
+      cached.catch(function () {});
+      if (cfg && cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY) {
+        var headers = { apikey: cfg.SUPABASE_ANON_KEY, Accept: "application/json" };
+        if (String(cfg.SUPABASE_ANON_KEY).indexOf("sb_publishable_") !== 0) headers.Authorization = "Bearer " + cfg.SUPABASE_ANON_KEY;
+        cached = airaloRead(String(cfg.SUPABASE_URL).replace(/\/+$/, "") + "/rest/v1/airalo_prices?id=eq.1&select=data",
+          { headers: headers }, true);
+      }
+      var pending = cached.catch(function () {
+        return airaloRead("/assets/airalo-esim.json?v=20270101d", {}, false);
+      });
+      airaloPromise = pending;
+      pending.then(function (data) { if (airaloPromise === pending) airaloLoaded = data; }, function () {});
+      pending.catch(function () { if (airaloPromise === pending) airaloPromise = null; });
+    }
+    return airaloPromise;
+  }
+  function airaloCountry(data, value) {
+    var slug = countrySlug(value);
+    if (!slug) return null;
+    var keys = Object.keys(data.countries);
+    for (var i = 0; i < keys.length; i++) {
+      if (countrySlug(data.countries[keys[i]].name) === slug) return keys[i];
+    }
+    for (var j = 0; j < keys.length; j++) {
+      if (countrySlug(keys[j]) === slug) return keys[j];
+    }
+    return null;
+  }
+  function airaloDate(value) {
+    var p = value.split("-");
+    var months = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+    return Number(p[2]) + " " + months[Number(p[1]) - 1] + " " + p[0];
+  }
+  function airaloName(name) { return name.replace(/\bAnd\b/g, "and"); }
+  var airaloHint = null;
+  var airaloExpiryTimer = null;
+  function airaloExpiryCheck() {
+    if (airaloCurrent) airaloCurrent();
+  }
+  function airaloPrices(field) {
+    var input = field.children[1];
+    var list = h("datalist", { id: "ts-airalo-countries" });
+    input.setAttribute("list", "ts-airalo-countries");
+    input.setAttribute("placeholder", "Type or choose a country");
+    field.appendChild(list);
+    var showPrices = travelPartnerChoice.esims === "airalo";
+    var box = h("section", { class: "ts-esim", "aria-live": "polite", "aria-label": "Airalo plan prices", hidden: true });
+    var hint = h("p", { class: "ts-esim-note ts-esim-availability", hidden: true });
+    airaloHint = hint;
+    var previous = null;
+    function visible(el, on) {
+      el.hidden = !on;
+      if (on) el.removeAttribute("hidden"); else el.setAttribute("hidden", "");
+    }
+    function clearPrices() {
+      box.textContent = "";
+      hint.textContent = "";
+      visible(box, false);
+      visible(hint, false);
+    }
+    function populate(data) {
+      if (!list.children.length) {
+        Object.keys(data.countries).map(function (k) { return airaloName(data.countries[k].name); })
+          .sort(function (a, b) { return a.localeCompare(b, "en-GB"); })
+          .forEach(function (name) { list.appendChild(h("option", { value: name })); });
+      }
+    }
+    function update() {
+      var value = String(travelValues.country || "").trim();
+      if (!value) {
+        previous = "";
+        clearPrices();
+        return;
+      }
+      if (previous === value) {
+        if (box.getAttribute("data-checked") && !airaloFresh({ checked: box.getAttribute("data-checked") })) {
+          clearPrices();
+          box.removeAttribute("data-checked");
+          previous = null;
+          update();
+        }
+        return;
+      }
+      previous = value;
+      clearPrices();
+      box.removeAttribute("data-checked");
+      loadAiralo().then(function (data) {
+        if (previous !== value) return;
+        populate(data);
+        clearPrices();
+        if (!airaloFresh(data)) {
+          previous = null;
+          return;
+        }
+        var key = airaloCountry(data, value);
+        if (!key) return;
+        var country = data.countries[key];
+        var plans = (country.plans || []).filter(function (p) {
+          return Array.isArray(p) && typeof p[0] === "string" && p[1] > 0 && Number.isInteger(p[2]) && p[2] > 0 && /^[A-Za-z0-9._+-]+$/.test(p[3]);
+        }).slice().sort(function (a, b) { return a[2] - b[2]; }).slice(0, 3);
+        if (!plans.length) return;
+        box.setAttribute("data-checked", data.checked);
+        hint.textContent = showPrices ? "Airalo shows plans and prices for " + airaloName(country.name) + "." :
+          "Choose Airalo to see its plans and prices for " + airaloName(country.name) + ".";
+        visible(hint, true);
+        if (!showPrices) return;
+        box.appendChild(h("h3", { class: "ts-subheading", text: "Airalo plans for " + airaloName(country.name) }));
+        var ul = h("ul", { class: "ts-esim-list" });
+        plans.forEach(function (p) {
+          var url = "https://www.airalo.com/" + key + "-esim/" + p[3] + "?currency=GBP";
+          ul.appendChild(h("li", {}, [
+            h("a", { class: "ts-esim-plan", href: tpWrap("airalo", url), target: "_blank", rel: "sponsored noopener" }, [
+              h("span", { class: "ts-esim-info" }, [
+                h("strong", { text: p[0] === "Unlimited" ? "Unlimited data" : p[0] }),
+                h("span", { class: "ts-esim-days", text: p[1] + (p[1] === 1 ? " day" : " days") + (p[4] ? " · data, calls and texts" : "") })
+              ]),
+              h("span", { class: "ts-esim-buy" }, [
+                h("strong", { class: "ts-esim-price", text: "£" + (p[2] / 100).toFixed(2) }),
+                h("span", { class: "ts-ad", text: "Ad" })
+              ]),
+              h("span", { class: "visually-hidden", text: " View on Airalo (opens in a new tab)" })
+            ])
+          ]));
+        });
+        box.appendChild(ul);
+        box.appendChild(h("p", { class: "ts-esim-note" }, ["Prices from Airalo, checked ", h("time", { datetime: data.checked, text: airaloDate(data.checked) })]));
+        box.appendChild(h("p", { class: "ts-esim-note", text: "Check your phone supports eSIM and is unlocked. Prices may change before you buy." }));
+        visible(box, true);
+      }).catch(function () {
+        if (previous !== value) return;
+        clearPrices();
+      });
+    }
+    airaloCurrent = update;
+    if (!airaloExpiryTimer && typeof window !== "undefined" && window && typeof window.setInterval === "function") {
+      airaloExpiryTimer = window.setInterval(airaloExpiryCheck, 60000);
+      if (window.addEventListener) window.addEventListener("pageshow", airaloExpiryCheck);
+      if (typeof document !== "undefined" && document.addEventListener) {
+        document.addEventListener("visibilitychange", function () { if (!document.hidden) airaloExpiryCheck(); });
+      }
+    }
+    if (typeof fetch === "function") loadAiralo().then(populate, function () {});
+    update();
+    return box;
+  }
+
+  function travelDeals() {
+    var now = new Date();
+    var today;
+    try {
+      var parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now);
+      var get = function (t) { return parts.filter(function (p) { return p.type === t; })[0].value; };
+      today = get("year") + "-" + get("month") + "-" + get("day");
+    } catch (e) {
+      today = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0");
+    }
+    var offers = [
+      { name: "Yesim", text: "25% off a student's first eSIM purchase, through Student Beans.", url: "https://yesim.app/student-discount/", action: "Visit Yesim's student discount page" },
+      { name: "Klook", text: "18% off tours and activities, excluding Japan, for verified students, through Student Beans, until 31 May 2027.", url: "https://www.studentbeans.com/student-discount/uk/klook", action: "View the Klook offer on Student Beans", until: "2027-05-31" }
+    ].filter(function (o) { return !o.until || today <= o.until; });
+    if (!offers.length) return null;
+    return h("section", { class: "ts ts-deals", id: "travel-deals", "aria-labelledby": "travel-deals-heading" }, [
+      h("h2", { class: "ts-heading", id: "travel-deals-heading", text: "Travel deals for students" }),
+      h("ul", { class: "ts-deals-list" }, offers.map(function (o) {
+        return h("li", { class: "ts-deal" }, [
+          h("div", { class: "ts-deal-head" }, [
+            h("h3", { class: "ts-subheading", text: o.name }),
+            h("span", { class: "ts-ad", text: "Ad" })
+          ]),
+          h("p", { text: o.text }),
+          h("p", { class: "ts-deal-how", text: "Get the code through Student Beans." }),
+          h("a", { class: "ts-deal-link", href: o.url, target: "_blank", rel: "sponsored noopener" }, [
+            o.action, h("span", { class: "visually-hidden", text: " (opens in a new tab)" })
+          ])
+        ]);
+      }))
+    ]);
+  }
+
   function travelPanel(c) {
     travelDefaults();
     travelFieldSeq = 0;
@@ -2227,6 +2473,8 @@
     var today = travelIso(new Date());
     {
       var partner;
+      airaloCurrent = null;
+      airaloHint = null;
       if (travelTab === "flights") {
         if (enabledModes.length > 1) body.appendChild(travelModeSwitch(enabledModes));
         else if (travelMode) body.appendChild(h("h2", { class: "ts-heading", text: TRAVEL_MODE_NAMES[travelMode] }));
@@ -2316,14 +2564,18 @@
         if (travelExtra === "transfers") {
           partner = "kiwitaxi";
         } else if (travelExtra === "esims") {
-          body.appendChild(travelField("Which country are you visiting?", ICON_GLOBE, "country", { placeholder: "Country" }));
+          var countryField = travelField("Which country are you visiting?", ICON_GLOBE, "country", { placeholder: "Country" });
+          body.appendChild(countryField);
+          var esimPrices = airaloPrices(countryField);
           body.appendChild(travelChoice("esims", "Search with"));
+          if (travelPartnerChoice.esims === "airalo") body.appendChild(esimPrices);
           partner = travelPartnerChoice.esims;
         } else {
           partner = "airhelp";
         }
       }
       if (partner) {
+        if (partner === "kiwi" || partner === "kiwitaxi" || partner === "airhelp") body.appendChild(travelPick(partner));
         var partnerLink = travelSearchLink(partner, {
           text: partner === "airhelp" ? "Check your flight on AirHelp" : null
         });
@@ -2364,6 +2616,14 @@
     wrap.appendChild(panel);
     return wrap;
   }
+  function appendTravelExtras() {
+    var deals = travelDeals();
+    if (deals) travelEl.appendChild(deals);
+    travelEl.appendChild(h("p", { class: "travel-gear-link" }, [
+      "Packing for your trip? ",
+      h("a", { href: "/deals/?category=luggage", text: "Shop luggage and travel gear" })
+    ]));
+  }
   var travelCounts = null;
   function redrawTravel(focusKey, focusId) {
     if (!travelEl || !travelCounts) return;
@@ -2372,6 +2632,7 @@
     var content = wrap.querySelector(".ts-form");
     if (content) content.className += " ts-fade";
     travelEl.appendChild(wrap);
+    if (state.category === "travel" && !state.saved) appendTravelExtras();
     travelEl.hidden = false;
     var t = focusId ? document.getElementById(focusId) : focusKey && document.getElementById("ts-tab-" + focusKey);
     if (t && focusId && (focusId.indexOf("ts-pick-") === 0 || focusId.indexOf("ts-mode-") === 0)) t.focus({ preventScroll: true });
@@ -2402,10 +2663,7 @@
         travelCounts = { travel: {} };
         clear(travelEl);
         travelEl.appendChild(travelPanel(travelCounts));
-        travelEl.appendChild(h("p", { class: "travel-gear-link" }, [
-          "Packing for your trip? ",
-          h("a", { href: "/deals/?category=luggage", text: "Shop luggage and travel gear" })
-        ]));
+        appendTravelExtras();
         travelEl.hidden = false;
       }
       return;
