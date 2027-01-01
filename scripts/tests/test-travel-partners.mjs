@@ -79,7 +79,7 @@ test("every travel partner link has a visible Ad label and sponsored rel", () =>
   const expected = {
     flights: ["kiwi"],
     car_hire: ["discovercars"],
-    tours: ["tiqets"],
+    tours: ["tiqets", "klook"],
     extras: ["kiwitaxi"]
   };
   assert.deepEqual([...context.tabs], Object.keys(expected));
@@ -95,7 +95,7 @@ test("every travel partner link has a visible Ad label and sponsored rel", () =>
     if (tab !== "luggage") {
       const choices = all(panel).filter(e => e.attrs["data-choice"]).map(e => e.attrs["data-choice"]);
       if (tab === "car_hire") assert.deepEqual(choices, ["discovercars", "economybookings", "getrentacar"]);
-      if (tab === "tours") assert.deepEqual(choices, ["tiqets", "klook"]);
+      if (tab === "tours") assert.deepEqual(choices, []);
     }
     if (tab === "luggage") assert.doesNotMatch(panel.textContent, /commission/);
   }
@@ -178,7 +178,8 @@ test("URL builders encode the typed search and handle empty fields", () => {
 
   assert.equal(api.travelPartnerUrl("discovercars", filled), "https://www.discovercars.com/?a_aid=Mintfind");
   assert.equal(api.travelPartnerUrl("getrentacar", filled), "https://getrentacar.com/");
-  assert.equal(api.travelPartnerUrl("klook", filled), "https://www.klook.com/en-GB/");
+  assert.equal(api.travelPartnerUrl("klook", filled), "https://www.klook.com/en-GB/search/result/?q=Lake%20District%20%26%20York");
+  assert.equal(api.travelPartnerUrl("klook", { destination: "" }), "https://www.klook.com/en-GB/");
   assert.equal(api.travelPartnerUrl("kiwitaxi", filled), "https://kiwitaxi.com/en");
   assert.equal(api.travelPartnerUrl("airhelp", filled), "https://www.airhelp.com/en/");
 });
@@ -244,7 +245,7 @@ test("every travel tab shows only fields that carry through to the selected part
     ["car_hire", "car_hire", "discovercars", 1],
     ["car_hire", "car_hire", "getrentacar", 0],
     ["tours", null, null, 1],
-    ["tours", "tours", "klook", 0],
+    ["tours", "tours", "klook", 1],
     ["extras", "extra", "transfers", 0],
     ["extras", "extra", "esims", 1],
     ["extras", "esims", "airalo", 1],
@@ -257,8 +258,8 @@ test("every travel tab shows only fields that carry through to the selected part
     const inputs = all(panel).filter(e => e.tag === "input");
     assert.equal(inputs.length, count, tab + " " + (choice || ""));
     const links = all(panel).filter(e => e.tag === "a");
-    assert.equal(links.length, 1);
-    checkLink(links[0]);
+    assert.equal(links.length, tab === "tours" ? 2 : 1);
+    links.forEach(checkLink);
     if (tab === "car_hire") assert.equal(inputs.filter(e => e.attrs.type === "date").length, 0);
     if (choice === "discovercars") {
       assert.equal(links[0].attrs.href, "https://www.discovercars.com/?a_aid=Mintfind");
@@ -413,8 +414,8 @@ function wordingView(tab, partner, extra) {
   if (extra) vm.runInContext("travelExtra = " + JSON.stringify(extra), context);
   const panel = context.renderTab(tab);
   const elements = all(panel);
-  const link = elements.find(e => e.tag === "a");
-  const helper = elements.find(e => e.className === "ts-hint");
+  const link = tab === "tours" ? elements.find(e => e.tag === "a" && e.attrs["data-partner"] === partner) : elements.find(e => e.tag === "a");
+  const helper = tab === "tours" ? elements.find(e => e.className === "ts-hint" && e.attrs["data-helper"] === partner) : elements.find(e => e.className === "ts-hint");
   context.travelEl = {
     querySelectorAll(selector) {
       if (selector === "a.ts-search[data-partner]") return link ? [link] : [];
@@ -455,13 +456,13 @@ test("every partner helper describes only what its current URL opens", () => {
     economybookings: "Opens Economybookings car hire for AGP. Choose your dates there.",
     getrentacar: "Opens GetRentacar. Search there.",
     tiqets: "Opens Tiqets search results for Rome.",
-    klook: "Opens Klook. Search there.",
+    klook: "Opens Klook search results for Rome.",
     kiwitaxi: "Opens Kiwitaxi. Search there.",
     yesim: "Opens Yesim's eSIMs for United Kingdom.",
     airalo: "Opens Airalo's eSIMs for United Kingdom.",
     airhelp: "Opens AirHelp. Search there."
   };
-  const plain = { getrentacar: 1, klook: 1, kiwitaxi: 1, airhelp: 1 };
+  const plain = { getrentacar: 1, kiwitaxi: 1, airhelp: 1 };
   for (const [tab, partner, extra] of wordingViews) {
     const view = wordingView(tab, partner, extra);
     const { api, helper, link, panel } = view;
@@ -636,7 +637,7 @@ test("every travel partner renders its exact tracked, Kiwi.com or direct URL, fi
     ["economybookings", "car_hire", null, "10", "2018", "https://www.economybookings.com/en?idpick=Lake%20District", "https://www.economybookings.com/en"],
     ["getrentacar", "car_hire", null, "222", "5996", "https://getrentacar.com/", "https://getrentacar.com/"],
     ["tiqets", "tours", null, "89", "2074", "https://www.tiqets.com/en/search?q=York%20%26%20Bath", "https://www.tiqets.com/en/"],
-    ["klook", "tours", null, "137", "4110", "https://www.klook.com/en-GB/", "https://www.klook.com/en-GB/"],
+    ["klook", "tours", null, "137", "4110", "https://www.klook.com/en-GB/search/result/?q=York%20%26%20Bath", "https://www.klook.com/en-GB/"],
     ["kiwitaxi", "extras", "transfers", "1", "647", "https://kiwitaxi.com/en", "https://kiwitaxi.com/en"],
     ["airhelp", "extras", "claims", "120", "9139", "https://www.airhelp.com/en/", "https://www.airhelp.com/en/"],
     ["yesim", "extras", "esims", "224", "5998", "https://yesim.app/country/czech-republic/", "https://yesim.app/"],

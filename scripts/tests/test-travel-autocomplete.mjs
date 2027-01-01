@@ -307,3 +307,28 @@ test("comma retry also resolves pending car hire and tour searches", async () =>
   assert.match(h.context.api.economybookingsUrl(), /idpick=Malaga/);
   assert.match(h.context.api.tiqetsUrl(), /q=Malaga/);
 });
+
+test("Tours & Trips suggestions are cities only, with no airports or airport codes", async () => {
+  const h = harness(() => jsonResponse([
+    { type: "city", code: "PAR", name: "Paris", country_name: "France" },
+    { type: "airport", code: "CDG", name: "Charles de Gaulle Airport", country_name: "France", city_name: "Paris", city_code: "PAR" },
+    { type: "airport", code: "ORY", name: "Paris Orly Airport", country_name: "France", city_name: "Paris", city_code: "PAR" },
+    { type: "airport", code: "BVA", name: "Beauvais-Tille Airport", country_name: "France", city_name: "Paris", city_code: "PAR" }
+  ]));
+  const panel = h.context.renderTab("tours");
+  const input = all(panel).filter(e => e.tag === "input")[0];
+  input.value = "Par";
+  input.listeners.input();
+  h.flushTimers(200);
+  await new Promise(r => setImmediate(r));
+  await new Promise(r => setImmediate(r));
+  const suggestions = all(panel).filter(e => e.className === "ts-suggestion");
+  const text = suggestions.map(e => e.textContent).join(" | ");
+  assert.ok(suggestions.length >= 1, text);
+  assert.match(text, /Paris/);
+  assert.doesNotMatch(text, /Airport|CDG|ORY|BVA|\bPAR\b/);
+  suggestions.forEach(e => {
+    const detail = all(e).find(c => c.className === "ts-suggestion-detail");
+    assert.equal(detail.textContent, "");
+  });
+});

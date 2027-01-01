@@ -2048,3 +2048,29 @@ a.ts-deal-link, a.ts-deal-link:visited { display: inline-flex; align-items: cent
 :root[data-theme="light"] .ts-deal { background: #FBF6EA; border-color: #886F30; color: #1A1814; }
 @media (min-width: 761px) { .ts-deals-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .ts-esim-availability[hidden] { display: none; }
+
+/* Tours & Trips redesign: one destination, popular chips, mixed partner cards. */
+.ts-tour-popular, .ts-tour-fallbacks, .ts-tours { display: grid; gap: 10px; }
+.ts-tour-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.ts-tour-chip { min-height: 48px; padding: 8px 16px; border: 2px solid #C4A574; border-radius: 999px; background: #1C1B18; color: #F8F3E8; font: 600 18px/1.2 var(--sans); cursor: pointer; }
+.ts-tour-chip:hover, .ts-tour-chip:focus-visible { background: #C4A574; color: #14120E; }
+.ts-tour-fallback-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 359px) { .ts-tour-fallback-row { grid-template-columns: minmax(0, 1fr); } }
+.ts-tour-cards { display: grid; gap: 12px; }
+.ts-tour-card { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 12px; padding: 12px; border: 1px solid #C4A574; border-radius: 14px; background: #1C1B18; }
+.ts-tour-photo { display: flex; align-items: center; justify-content: center; min-height: 92px; border-radius: 10px; background: #2A2824; color: #D8CFBE; font: 600 14px/1.2 var(--sans); text-align: center; }
+.ts-tour-card-body { display: grid; gap: 8px; min-width: 0; }
+.ts-tour-sample, .ts-tour-banner { margin: 0; color: #E4D2A8; font-size: 16px; line-height: 1.35; }
+.ts-tour-banner { padding: 10px 12px; border: 1px dashed #C4A574; border-radius: 10px; }
+.ts-tour-offers { display: grid; gap: 8px; }
+.ts-tour-offers.is-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ts-tour-offer, .ts-tour-offer:visited { display: grid; gap: 4px; justify-items: start; min-height: 48px; padding: 8px 10px; border: 1px solid #C4A574; border-radius: 10px; background: #14120E; color: #F8F3E8; text-decoration: none; }
+.ts-tour-partner { font: 600 16px/1.2 var(--sans); }
+.ts-tour-price { color: #E4D2A8; font: 600 16px/1.2 var(--sans); }
+:root[data-theme="light"] .ts-tour-chip { background: #FFFFFF; border-color: #886F30; color: #1A1814; }
+:root[data-theme="light"] .ts-tour-chip:hover, :root[data-theme="light"] .ts-tour-chip:focus-visible { background: #C4A574; color: #14120E; }
+:root[data-theme="light"] .ts-tour-card { background: #FFFFFF; border-color: #886F30; }
+:root[data-theme="light"] .ts-tour-photo { background: #F3EEE4; color: #3D3424; }
+:root[data-theme="light"] .ts-tour-sample, :root[data-theme="light"] .ts-tour-banner { color: #3D3424; }
+:root[data-theme="light"] .ts-tour-offer, :root[data-theme="light"] .ts-tour-offer:visited { background: #FBF6EA; border-color: #886F30; color: #1A1814; }
+:root[data-theme="light"] .ts-tour-price { color: #3D3424; }

@@ -176,6 +176,15 @@ test("every available travel partner has its MintFind pick, without GetYourGuide
     }
     const panel = context.renderTab(tab);
     const tips = all(panel).filter(e => e.className === "ts-pick-tip");
+    if (tab === "tours") {
+      assert.equal(tips.length, 2, tab + " " + partner);
+      const keys = tips.map(t => Object.values(t.attrs).find(v => v === "tiqets" || v === "klook"));
+      assert.deepEqual(keys, ["tiqets", "klook"]);
+      tips.forEach(t => assert.match(t.textContent, /^MintFind pick: .{20,}/));
+      seen.add("tiqets"); seen.add("klook");
+      assert.doesNotMatch(panel.textContent + JSON.stringify(all(panel).map(e => e.attrs)), /getyourguide|internal note/i);
+      continue;
+    }
     assert.equal(tips.length, 1, tab + " " + partner);
     const search = all(panel).find(e => e.className === "ts-search");
     assert.equal(tips[0].attrs["data-mintfind-pick"], search.attrs["data-partner"]);

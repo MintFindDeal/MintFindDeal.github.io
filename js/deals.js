@@ -1516,6 +1516,15 @@
     if (/^[A-Za-z]{3}$/.test(place)) return "https://www.economybookings.com/en?idpickval=" + place.toLowerCase();
     return "https://www.economybookings.com/en?idpick=" + encodeURIComponent(place);
   }
+  function klookUrl(v) {
+    var saved = travelValues;
+    travelValues = v || travelValues;
+    var q = String(travelValues.destination || "").trim();
+    var place = travelResolvedPlace("destination");
+    travelValues = saved;
+    if (place) q = place.type === "airport" && place.cityName ? place.cityName : place.name;
+    return q ? "https://www.klook.com/en-GB/search/result/?q=" + encodeURIComponent(q) : "https://www.klook.com/en-GB/";
+  }
   function tiqetsUrl(v) {
     var saved = travelValues;
     travelValues = v || travelValues;
@@ -1706,6 +1715,7 @@
     if (partner === "discovercars") return discoverCarsUrl(v);
     if (partner === "economybookings") return economybookingsUrl(v);
     if (partner === "tiqets") return tiqetsUrl(v);
+    if (partner === "klook") return klookUrl(v);
     if (partner === "yesim") return yesimUrl(v);
     if (partner === "airalo") return airaloUrl(v);
     return TRAVEL_PLAIN_URLS[partner];
@@ -1764,7 +1774,7 @@
     var input = h("input", { class: "ts-input", id: id, type: opts.type || "text", autocomplete: "off",
       value: travelValues[key] || null, placeholder: opts.placeholder || null, min: opts.min || null, list: opts.list || null });
     input.value = travelValues[key] || "";
-    function save() { travelValues[key] = input.value; travelRefreshLinks(); }
+    function save() { travelValues[key] = input.value; travelRefreshLinks(); if (key === "destination") refreshTourResults(); }
     input.addEventListener("input", save);
     input.addEventListener("change", save);
     return h("div", { class: "ts-field" }, [
@@ -1848,9 +1858,9 @@
       if (/^[A-Za-z]{3}$/.test(place)) place = place.toUpperCase();
       return "Opens Economybookings car hire for " + place + ". Choose your dates there.";
     }
-    if (partner === "tiqets") {
+    if (partner === "tiqets" || partner === "klook") {
       var destination = String(v.destination || "").trim();
-      return destination ? "Opens Tiqets search results for " + destination + "." : plain;
+      return destination ? "Opens " + name + " search results for " + destination + "." : plain;
     }
     if (partner === "yesim" || partner === "airalo") {
       var slug = countrySlug(v.country);
@@ -1949,6 +1959,17 @@
     }, true);
   }
 
+  function tourCitiesOnly(results) {
+    var seen = Object.create(null), out = [];
+    (results || []).forEach(function (p) {
+      if (!p || p.type === "airport") return;
+      var key = kiwiNormalise(p.name);
+      if (!key || seen[key]) return;
+      seen[key] = true;
+      out.push(p);
+    });
+    return out;
+  }
   function travelPlaceCombo(field, key, opts) {
     opts = opts || {};
     var input = field.children[1];
@@ -1994,7 +2015,7 @@
         var detail = placeDetail(p);
         var option = h("div", { class: "ts-suggestion", id: listId + "-" + i, role: "option", "aria-selected": "false" }, [
           h("span", { class: "ts-suggestion-name", text: p.name + (detail ? ", " + detail : "") }),
-          h("span", { class: "ts-suggestion-detail", text: p.code || "" })
+          h("span", { class: "ts-suggestion-detail", text: opts.kind === "tour" ? "" : (p.code || "") })
         ]);
         option.addEventListener("mousedown", function (e) { if (e.preventDefault) e.preventDefault(); });
         option.addEventListener("click", function () { choose(p); });
@@ -2011,6 +2032,7 @@
       travelPicked[key] = { text: kiwiNormalise(input.value), place: p };
       close();
       travelRefreshLinks();
+      if (key === "destination") refreshTourResults();
       if (opts.onChange) opts.onChange();
       if (input.focus) input.focus({ preventScroll: true });
     }
@@ -2020,6 +2042,10 @@
       var results = res.ok ? res.results : [];
       if (!results.length) results = opts.kind === "car" ? builtinCarPlaces(term) : builtinFlightPlaces(term, !res.ok || !res.results.length);
       if (opts.kind === "tour" && !res.ok) results = builtinFlightPlaces(term, true);
+      if (opts.kind === "tour") {
+        results = tourCitiesOnly(results);
+        if (!results.length) results = tourCitiesOnly(builtinFlightPlaces(term, true));
+      }
       travelAuto[key] = { text: text, ok: res.ok, results: res.results, place: results[0] || null };
       if (opened) render(results);
       travelRefreshLinks();
@@ -2111,7 +2137,7 @@
     var keys = [];
     if (partner === "kiwi") keys = ["from", "to"];
     else if (partner === "discovercars" || partner === "economybookings") keys = ["pickup"];
-    else if (partner === "tiqets") keys = ["destination"];
+    else if (partner === "tiqets" || partner === "klook") keys = ["destination"];
     var jobs = keys.filter(function (key) {
       var v = String(travelValues[key] || "").trim();
       if (v.length < 2) return false;
@@ -2265,7 +2291,7 @@
           { headers: headers }, true);
       }
       var pending = cached.catch(function () {
-        return airaloRead("/assets/airalo-esim.json?v=20270101d", {}, false);
+        return airaloRead("/assets/airalo-esim.json?v=20270101e", {}, false);
       });
       airaloPromise = pending;
       pending.then(function (data) { if (airaloPromise === pending) airaloLoaded = data; }, function () {});
@@ -2436,6 +2462,84 @@
     ]);
   }
 
+  var TOUR_CHIPS = ["Paris", "Barcelona", "Rome", "Amsterdam", "London", "Edinburgh", "Dublin", "New York"];
+  function tourChips() {
+    var row = h("div", { class: "ts-tour-chips", role: "group", "aria-label": "Popular destinations" });
+    TOUR_CHIPS.forEach(function (name) {
+      var b = h("button", { class: "ts-tour-chip", type: "button" }, [h("span", { text: name })]);
+      b.addEventListener("click", function () {
+        travelValues.destination = name;
+        travelPicked.destination = null;
+        redrawTravel(null);
+      });
+      row.appendChild(b);
+    });
+    return h("div", { class: "ts-tour-popular" }, [
+      h("p", { class: "ts-choice-label", text: "Popular with UK travellers" }),
+      row
+    ]);
+  }
+  function tourSearchLink(partner, label) {
+    var a = travelSearchLink(partner, { text: label });
+    a.setAttribute("aria-describedby", "ts-helper-" + partner);
+    a.addEventListener("click", function (e) {
+      var v = String(travelValues.destination || "").trim();
+      if (v.length < 2 || travelResolvedPlace("destination") || travelAutoState("destination")) return;
+      if (e.preventDefault) e.preventDefault();
+      var win = null;
+      try { win = window.open("", "_blank"); } catch (err) { win = null; }
+      travelResolvePending(partner).then(function () {
+        travelRefreshLinks();
+        var href = travelSearchHref(partner);
+        a.setAttribute("href", href);
+        if (win) win.location = href;
+        else window.open(href, "_blank", "noopener");
+      });
+    });
+    return a;
+  }
+  function tourFallback() {
+    var dest = String(travelValues.destination || "").trim();
+    return h("div", { class: "ts-tour-fallbacks" }, [
+      h("p", { class: "ts-choice-label ts-tour-fallback-label", text: dest ? "Search this destination with our partners" : "Or search a partner directly" }),
+      h("div", { class: "ts-tour-fallback-row" }, [
+        tourSearchLink("tiqets", "Search on Tiqets"),
+        tourSearchLink("klook", "Search on Klook")
+      ]),
+      h("p", { class: "ts-hint", id: "ts-helper-tiqets", "data-helper": "tiqets", text: travelHelperText("tiqets", travelValues) }),
+      h("p", { class: "ts-hint", id: "ts-helper-klook", "data-helper": "klook", text: travelHelperText("klook", travelValues) })
+    ]);
+  }
+  var tourResultsHost = null;
+  function fillTourResults(host) {
+    if (!host) return;
+    while (host.firstChild) host.removeChild(host.firstChild);
+    var dest = String(travelValues.destination || "").trim();
+    if (!dest) host.appendChild(tourChips());
+    else {
+      host.appendChild(h("p", { class: "ts-note", text: "Activity prices are not available here yet. Search Tiqets or Klook for " + dest + "." }));
+    }
+  }
+  function refreshTourResults() {
+    if (travelTab !== "tours" || !tourResultsHost) return;
+    fillTourResults(tourResultsHost);
+    var label = tourResultsHost.parentNode && tourResultsHost.parentNode.querySelector
+      ? tourResultsHost.parentNode.querySelector(".ts-tour-fallback-label") : null;
+    if (label) {
+      var dest = String(travelValues.destination || "").trim();
+      label.textContent = dest ? "Search this destination with our partners" : "Or search a partner directly";
+    }
+  }
+  function tourPanelBits(body) {
+    tourResultsHost = h("div", { class: "ts-tour-results", "aria-live": "polite" });
+    fillTourResults(tourResultsHost);
+    body.appendChild(tourResultsHost);
+    body.appendChild(travelPick("tiqets"));
+    body.appendChild(travelPick("klook"));
+    body.appendChild(tourFallback());
+    body.appendChild(h("p", { class: "ts-partner", text: "You book directly with the partner. MintFind may earn a commission." }));
+  }
+
   function travelPanel(c) {
     travelDefaults();
     travelFieldSeq = 0;
@@ -2551,13 +2655,12 @@
         body.appendChild(travelChoice("car_hire", "Search with"));
       } else if (travelTab === "tours") {
         body.appendChild(h("h2", { class: "ts-heading", text: "Tours & Trips" }));
-        partner = travelPartnerChoice.tours;
-        if (partner === "tiqets") {
-          var tqField = travelField("Where are you going?", ICON_PIN, "destination", { placeholder: "City, attraction or country" });
-          travelPlaceCombo(tqField, "destination", { kind: "tour" });
-          body.appendChild(tqField);
-        }
-        body.appendChild(travelChoice("tours", "Search with"));
+        body.appendChild(h("p", { class: "ts-note", text: "Tell us where you're going and we'll help you find things to do." }));
+        var tqField = travelField("Where are you going?", ICON_PIN, "destination", { placeholder: "City or attraction" });
+        travelPlaceCombo(tqField, "destination", { kind: "tour" });
+        body.appendChild(tqField);
+        tourPanelBits(body);
+        partner = null;
       } else {
         body.appendChild(h("h2", { class: "ts-heading", text: "Travel extras" }));
         body.appendChild(travelExtrasChoice());
