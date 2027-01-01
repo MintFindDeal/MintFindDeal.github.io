@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-/* Theme follows the device unless the visitor used the toggle.
+/* Theme is light by default unless the visitor used the toggle.
    A value left in mintfind.theme by the old dark-by-default site is deleted, not honoured.
      node --test scripts/tests/test-theme-follow.mjs */
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { join } from "node:path";
+import vm from "node:vm";
 
 const root = new URL("../../", import.meta.url).pathname;
 const read = (p) => readFileSync(join(root, p), "utf8");
@@ -31,7 +32,7 @@ test("no service worker is shipped or registered", () => {
   for (const p of pages) assert.doesNotMatch(read(p), /serviceWorker\.register/, p);
 });
 
-test("every page follows prefers-color-scheme: dark and ignores the legacy theme key", () => {
+test("every page opens in light mode by default and ignores the legacy theme key", () => {
   assert.equal(pages.length, 14);
   for (const p of pages) {
     const s = read(p);
@@ -39,20 +40,25 @@ test("every page follows prefers-color-scheme: dark and ignores the legacy theme
     assert.match(s, /^<body>/m, p);
     assert.doesNotMatch(s, /<(html|body)[^>]*(data-theme|class="[^"]*dark)/, p);
     assert.match(s, /<meta name="color-scheme" content="light dark">/, p);
-    assert.doesNotMatch(s, /content="dark light"/, p);
-    assert.match(s, /<meta name="theme-color" content="#FAF8F4" media="\(prefers-color-scheme: light\)">/, p);
-    assert.match(s, /<meta name="theme-color" content="#0E0E0C" media="\(prefers-color-scheme: dark\)">/, p);
-    assert.doesNotMatch(s, /<meta name="theme-color" content="#0E0E0C">/, p);
-    const script = s.slice(s.indexOf("<script>(function()"), s.indexOf("</script>", s.indexOf("<script>(function()")));
+    assert.doesNotMatch(s, /prefers-color-scheme/, p);
+    assert.match(s, /<meta name="theme-color" content="#FAF8F4">/, p);
+    const start = s.indexOf("<script>(function()");
+    const script = s.slice(start + "<script>".length, s.indexOf("</script>", start));
+    assert.ok(start < s.indexOf("</head>"), p + " theme is set before the page is painted");
     assert.match(script, /localStorage\.removeItem\("mintfind\.theme"\)/);
     assert.match(script, /localStorage\.getItem\("mf-theme-choice"\)/);
     assert.doesNotMatch(script, /getItem\("mintfind\.theme"\)/);
-    assert.match(script, /matchMedia\("\(prefers-color-scheme: dark\)"\)/);
-    assert.doesNotMatch(script, /prefers-color-scheme: light/);
-    assert.doesNotMatch(script, /t="dark"|t = "dark"|'dark'\)/);
-    const choice = script.indexOf('getItem("mf-theme-choice")');
-    const scheme = script.indexOf('prefers-color-scheme: dark');
-    assert.ok(choice < scheme, p);
+    for (const [stored, expected] of [[null, "light"], ["light", "light"], ["dark", "dark"], ["invalid", "light"]]) {
+      const attrs = {};
+      const meta = { attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; } };
+      vm.runInNewContext(script, {
+        localStorage: { removeItem() {}, getItem(k) { return k === "mf-theme-choice" ? stored : "dark"; } },
+        window: { matchMedia() { return { matches: true }; } },
+        document: { documentElement: { setAttribute(k, v) { attrs[k] = v; } }, querySelectorAll() { return [meta]; } }
+      });
+      assert.equal(attrs["data-theme"], expected, p);
+      assert.equal(meta.attrs.content, expected === "light" ? "#FAF8F4" : "#0E0E0C", p);
+    }
   }
   assert.doesNotMatch(read("site.webmanifest"), /"theme_color"/);
 });
@@ -67,13 +73,11 @@ test("styles map data-theme=light to cream and data-theme=dark to obsidian", () 
   assert.match(css, /:root\[data-theme="dark"\] \{ color-scheme: dark; \}/);
 });
 
-test("the toggle writes only mf-theme-choice, and a system change is ignored once that choice exists", () => {
+test("the toggle remembers mf-theme-choice and defaults to light", () => {
   assert.match(main, /var THEME_KEY = "mf-theme-choice"/);
   assert.match(main, /localStorage\.removeItem\("mintfind\.theme"\)/);
-  assert.match(main, /matchMedia\("\(prefers-color-scheme: dark\)"\)/);
-  assert.match(main, /return dark \? "dark" : "light"/);
-  assert.match(main, /if \(!storedTheme\(\)\) applyTheme\(e\.matches \? "dark" : "light"\)/);
-  assert.match(main, /addEventListener\("change", onScheme\)/);
+  assert.doesNotMatch(main, /prefers-color-scheme/);
+  assert.match(main, /applyTheme\(storedTheme\(\) \|\| "light"\)/);
   const click = main.slice(main.indexOf("themeButton.addEventListener"));
   assert.ok(click.indexOf("localStorage.setItem(THEME_KEY, next)") < click.indexOf("applyTheme(next)"));
 });

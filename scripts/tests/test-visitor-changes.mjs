@@ -29,19 +29,19 @@ const codes = read("js/codes.js");
 const newsletter = read("js/newsletter.js");
 const Codes = require("../../js/codes.js");
 
-test("every page follows the device theme unless a choice is already stored", () => {
+test("every page opens in light mode unless a choice is already stored", () => {
   assert.equal(pages.length, 14);
   for (const p of pages) {
     const s = read(p);
-    assert.match(s, /matchMedia\("\(prefers-color-scheme: dark\)"\)/, p);
+    assert.doesNotMatch(s, /prefers-color-scheme/, p);
     assert.match(s, /localStorage\.getItem\("mf-theme-choice"\)/, p);
     assert.match(s, /localStorage\.removeItem\("mintfind\.theme"\)/, p);
-    assert.match(s, /dedupe\.js\?v=20270101a/, p);
+    assert.match(s, /dedupe\.js\?v=20270101b/, p);
     const dedupeAt = s.indexOf("/js/dedupe.js");
     const liveAt = s.indexOf("/js/live-deals.js");
     assert.ok(dedupeAt > 0 && dedupeAt < liveAt, p);
   }
-  assert.match(main, /matchMedia\("\(prefers-color-scheme: dark\)"\)/);
+  assert.doesNotMatch(main, /prefers-color-scheme/);
   assert.match(main, /addEventListener\("change"/);
   assert.match(main, /localStorage\.setItem\(THEME_KEY, next\)/);
 });
@@ -57,9 +57,9 @@ test("category bar is a compact swipeable row of round tiles with a short label"
     assert.match(s, /aria-label="Clothing &amp; Shoes"/, p);
     assert.match(s, /<span class="cat-label">Clothing<\/span>/, p);
     assert.match(s, /class="cat-thumb"/, p);
-    assert.equal((s.match(/data-cat="/g) || []).length, 10, p);
+    assert.equal((s.match(/data-cat="/g) || []).length, 11, p);
     const order = [...s.matchAll(/data-cat="([^"]+)"/g)].map((m) => m[1]);
-    assert.deepEqual(order, ["all", "clothing", "beauty", "jewellery", "home", "electricals", "sports", "outdoor", "travel", "office"], p);
+    assert.deepEqual(order, ["all", "travel", "clothing", "beauty", "jewellery", "home", "electricals", "sports", "outdoor", "luggage", "office"], p);
     assert.match(s, /data-cat="sports"[^>]*href="\/deals\/\?category=sports"/, p);
     assert.match(s, /<span class="cat-label">Sport<\/span>/, p);
   }

@@ -64,6 +64,8 @@
   function buildIndex(deals) {
     var retailers = {}, brands = {}, cats = {}, titles = [];
     Object.keys(CATEGORY_LABELS).forEach(function (k) { cats[k] = { kind: "category", key: k, label: CATEGORY_LABELS[k], count: 0 }; });
+    if (cats.travel) cats.travel.label = "Travel";
+    cats.luggage = { kind: "category", key: "luggage", label: "Luggage & Travel Gear", count: 0 };
     var sections = {};
     Object.keys(SECTIONS).forEach(function (k) {
       var s = SECTIONS[k];
@@ -75,7 +77,8 @@
       var ck = d.category_key || LABEL_TO_KEY[d.category] || "";
       if (r) { var rk = r.toLowerCase(); (retailers[rk] = retailers[rk] || { kind: "retailer", label: r, count: 0 }).count += 1; }
       if (b) { var bk = b.toLowerCase(); (brands[bk] = brands[bk] || { kind: "brand", label: b, count: 0 }).count += 1; }
-      if (ck && cats[ck]) cats[ck].count += 1;
+      if (ck === "travel" && !d.travel_type) cats.luggage.count += 1;
+      else if (ck && cats[ck]) cats[ck].count += 1;
       var sk = d.section && sections[d.section] ? d.section : "";
       if (sk) sections[sk].count += 1;
       if (d.title && (d.slug || d.id)) titles.push({ kind: "deal", label: String(d.title), slug: d.slug || "", id: d.id || "", sub: r });

@@ -10,12 +10,14 @@
 
   /* ---- Departments, mirrored from the app (src/lib/departments.ts) ---- */
   var DEPARTMENTS = [
+    { key: "travel", label: "Travel", subs: ["Hotels", "Flights", "Holidays"] },
     { key: "clothing", label: "Clothing & Shoes", subs: [] },
     { key: "home", label: "Home & Furniture", subs: ["Furniture", "Beds & Mattresses", "Sofas & Chairs", "Bedding", "Curtains & Blinds", "Rugs & Flooring", "Lighting", "Kitchen & Dining", "Bathroom", "Storage", "Garden & Outdoor", "DIY & Tools", "Decor"] },
     { key: "electricals", label: "Electricals", subs: ["Phones", "Laptops & Tablets", "TV & Audio", "Gaming", "Kitchen Appliances", "Smart Home", "Phone Accessories"] },
     { key: "jewellery", label: "Jewellery & Watches", subs: ["Rings", "Necklaces", "Earrings", "Bracelets", "Watches", "Men's Jewellery"] },
     { key: "outdoor", label: "Outdoor & Camping", subs: ["Tents", "Sleeping Bags & Mats", "Backpacks", "Camping Cooking", "Hiking Gear", "Torches & Lanterns", "Camping Furniture", "Outdoor Clothing & Footwear"] },
-    { key: "travel", label: "Travel & Holiday", subs: ["Hotels", "Flights", "Holidays", "Suitcases", "Cabin Bags", "Travel Accessories", "Swimwear", "Beachwear", "Holiday Clothing"] },
+    /* Display-only category: the same deals remain stored under category "travel". */
+    { key: "luggage", label: "Luggage & Travel Gear", subs: ["Suitcases", "Cabin Bags", "Travel Accessories", "Swimwear", "Beachwear", "Holiday Clothing"] },
     { key: "sports", label: "Sports & Fitness", subs: ["Gym & Fitness", "Bikes & Cycling", "Football", "Golf", "Racket Sports", "Running", "Swimming", "Water Sports", "Sportswear"] },
     { key: "beauty", label: "Beauty & Hair", subs: ["Hair Dryers", "Straighteners & Curlers", "Clippers & Trimmers", "Shavers", "Hair Care", "Skincare", "Makeup", "Fragrance"] },
     { key: "office", label: "Office", subs: ["Office Chairs", "Desks", "Printers & Ink", "Monitors", "Keyboards & Mice", "Stationery", "Filing & Storage", "Shredders"] }
@@ -79,6 +81,7 @@
   function dept(key) { return DEPARTMENTS.filter(function (d) { return d.key === key; })[0] || null; }
   function inList(list, v) { return !!v && list.indexOf(v) !== -1; }
   function sizeMode(cat, sub) {
+    if (cat === "luggage") cat = "travel";
     if (cat === "clothing") return "apparel";
     if (cat === "travel" && inList(TRAVEL_APPAREL, sub)) return "apparel";
     if (cat === "travel" && inList(TRAVEL_LUGGAGE, sub)) return "luggage";
@@ -462,7 +465,7 @@
   function buildQuery(s, page, opts) {
     opts = opts || {};
     var q = ["select=*", "source=neq.seed"];
-    if (s.category) q.push("category=eq." + enc(s.category));
+    if (s.category) q.push("category=eq." + enc(s.category === "luggage" ? "travel" : s.category));
     if (s.subcategory) q.push("subcategory=eq." + enc(s.subcategory));
     if (s.brand) q.push("brand=eq." + enc(s.brand));
     if (s.retailer) q.push("retailer=eq." + enc(s.retailer));
@@ -485,7 +488,7 @@
   function fetchPage(s, page) {
     /* Price and section filters are applied here, not in the database query: the total
        you pay is not stored, and the section column is only added after Publish. */
-    if (s.under || s.section || s.travel) {
+    if (s.under || s.section || s.travel || s.category === "luggage") {
       return fetchView(s).then(function (rows) {
         var all = applyQuick(rows, s), slice = all.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
         return { rows: slice, total: all.length, raw: slice.length };
@@ -536,6 +539,7 @@
       if (s.for && skip !== "for" && !audienceMatch(d, s.for)) return false;
       if (s.under && skip !== "under" && !underMatch(d, Number(s.under))) return false;
       if (s.section && skip !== "section" && sectionOf(d) !== s.section) return false;
+      if (s.category === "luggage" && travelOf(d)) return false;
       if (s.travel && skip !== "travel" && travelTypeOf(d) !== s.travel) return false;
       return true;
     });
@@ -564,7 +568,7 @@
   function fetchOptions(category) {
     var key = category || "*";
     if (optionCache[key]) return optionCache[key];
-    var qs = "select=brand,retailer,sizes&source=neq.seed&limit=1000" + (category ? "&category=eq." + enc(category) : "");
+    var qs = "select=brand,retailer,sizes&source=neq.seed&limit=1000" + (category ? "&category=eq." + enc(category === "luggage" ? "travel" : category) : "");
     optionCache[key] = api(qs).then(function (r) {
       function distinct(list) {
         var seen = {}, out = [];
@@ -1060,8 +1064,9 @@
       else if (!s.category) s.category = sec.category;
       else if (s.category !== sec.category) delete s.section;
     }
-    /* ?travel=luggage only applies inside Travel & Holiday. */
-    if (s.travel && (s.category !== "travel" || !TRAVEL_TYPES.some(function (x) { return x[0] === s.travel; }))) delete s.travel;
+    /* Older links to luggage or holiday clothing now open Luggage & Travel Gear. */
+    if (s.category === "travel" && (s.travel === "luggage" || dept("luggage").subs.indexOf(s.subcategory) !== -1)) s.category = "luggage";
+    if (s.travel && (s.category !== "luggage" || s.travel !== "luggage")) delete s.travel;
     if (s.category === "travel") { delete s.subcategory; delete s.retailer; }
     if (s.saved && s.saved !== "1") delete s.saved;
     if (s.saved) s.saved = "1";
@@ -1107,7 +1112,8 @@
     els.lede.textContent = state.saved ? "Deals you have saved. They stay on this device, not in an account."
       : state.q ? "Showing matches for “" + state.q + "”. " + base + "."
       : sec && d ? base + ". " + d.label + ", " + sec.label + "."
-      : d && d.key === "travel" ? "Hotels, flights and holidays, plus travel kit."
+      : d && d.key === "travel" ? "Book flights, car hire, trips and travel extras."
+      : d && d.key === "luggage" ? "Luggage, travel accessories and holiday clothing. " + base + "."
       : d ? base + ". " + d.label + "." : base + ", across nine categories.";
     if (els.note) {
       var travel = travelApi();
@@ -1115,7 +1121,7 @@
         els.note.hidden = false;
         clear(els.note);
         /* Short line only. The full travel pricing explanation stays on /how-we-price/. */
-        els.note.appendChild(document.createTextNode("Flights, car hire, trips, travel extras and luggage, all in one place. "));
+        els.note.appendChild(document.createTextNode("Book flights, car hire, trips and travel extras. "));
         els.note.appendChild(h("a", { href: "/how-we-price/", text: "How we price travel" }));
       } else {
         els.note.hidden = true;
@@ -1150,7 +1156,6 @@
     ["car_hire", "Car Hire", "M4 15v-3l2-5h12l2 5v3M4 15h16M7 15v2M17 15v2M6.5 12h11"],
     ["tours", "Tours & Trips", "M12 21s-6-5.2-6-10a6 6 0 0 1 12 0c0 4.8-6 10-6 10zM12 11.5a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6z"],
     ["extras", "Travel extras", "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"],
-    ["luggage", "Luggage", "M7 8h10v12H7zM10 8V5h4v3M10 11v6M14 11v6"]
   ];
   var TRAVEL_PARTNER_NAMES = {
     kiwi: "Kiwi.com", discovercars: "DiscoverCars", economybookings: "Economybookings", getrentacar: "GetRentacar",
@@ -2214,28 +2219,13 @@
       tabs.appendChild(b);
     });
     wrap.appendChild(tabs);
-    /* ONE shared panel for every tab, Luggage included, sized to fit its content. */
+    /* ONE shared panel for every tab, sized to fit its content. */
     var panel = h("div", { class: "ts-panel", role: "tabpanel", id: "ts-panel", "aria-labelledby": "ts-tab-" + travelTab });
     var content = h("div", { class: "ts-form" });
     var body = h("div", { class: "ts-body" });
     var foot = h("div", { class: "ts-foot" });
     var today = travelIso(new Date());
-    if (travelTab === "luggage") {
-      /* Luggage is our own deals, filtered on the device by deals.travel_subtype = 'luggage'. */
-      var n = c.travel.luggage || 0;
-      body.appendChild(h("h2", { class: "ts-heading", text: "Luggage" }));
-      body.appendChild(h("p", { class: "ts-lead", text: "Suitcases, cabin bags and holdalls, all at least 15% off." }));
-      if (state.travel === "luggage") {
-        body.appendChild(h("p", { class: "ts-status", role: "status", text: "Showing " + plural(n) + " for luggage." }));
-        var back = h("button", { class: "ts-search", type: "button", text: "Show all travel deals" });
-        back.addEventListener("click", function () { go({ travel: null }); });
-        body.appendChild(back);
-      } else {
-        var show = h("button", { class: "ts-search", type: "button", text: n ? "Show luggage deals (" + n + ")" : "Show luggage deals" });
-        show.addEventListener("click", function () { go({ travel: "luggage" }); });
-        body.appendChild(show);
-      }
-    } else {
+    {
       var partner;
       if (travelTab === "flights") {
         if (enabledModes.length > 1) body.appendChild(travelModeSwitch(enabledModes));
@@ -2405,6 +2395,21 @@
   function drawQuick() {
     if (!quickEl) return;
     var token = ++quickToken;
+    if (state.category === "travel" && !state.saved) {
+      quickEl.hidden = true;
+      clear(quickEl);
+      if (travelEl) {
+        travelCounts = { travel: {} };
+        clear(travelEl);
+        travelEl.appendChild(travelPanel(travelCounts));
+        travelEl.appendChild(h("p", { class: "travel-gear-link" }, [
+          "Packing for your trip? ",
+          h("a", { href: "/deals/?category=luggage", text: "Shop luggage and travel gear" })
+        ]));
+        travelEl.hidden = false;
+      }
+      return;
+    }
     if (!configured || state.saved && !favs.all().length) { quickEl.hidden = true; if (travelEl) { clear(travelEl); travelEl.hidden = true; } return; }
     fetchView(state).then(function (rows) {
       if (token !== quickToken) return;
@@ -2428,14 +2433,14 @@
         });
         quickEl.appendChild(quickGroup("quick-section-title", "Section", sectionChips));
       }
-      /* Travel & Holiday search panel (local mockup). Five joined tabs: Flights,
-         Car Hire, Tours & Trips, Travel extras, Luggage. Text is 18px or larger and every
-         tap target is at least 48px. Visitors go directly to the partner; no prices are shown. */
-      if (state.category === "travel" && !state.saved) {
-        if (state.travel && state.travel !== "luggage") { delete state.travel; history.replaceState(null, "", urlFor(state)); }
-        if (state.travel === "luggage" && !(c.travel.luggage > 0)) { delete state.travel; history.replaceState(null, "", urlFor(state)); load(false); }
-        if (state.travel === "luggage") travelTab = "luggage";
-        if (travelEl) { travelEl.appendChild(travelPanel(c)); travelEl.hidden = false; }
+      if (state.category === "luggage" && !state.saved) {
+        var luggageCount = c.travel.luggage || 0;
+        if (luggageCount > 0 || state.travel === "luggage") {
+          quickEl.appendChild(quickGroup("quick-luggage-title", "Show", [
+            { label: "All", n: c.travelAll, on: !state.travel, empty: false, aria: "All, " + plural(c.travelAll), click: function () { go({ travel: null }); } },
+            { label: "Luggage", n: luggageCount, on: state.travel === "luggage", empty: luggageCount === 0, aria: "Luggage, " + plural(luggageCount), click: function () { go({ travel: state.travel === "luggage" ? null : "luggage" }); } }
+          ]));
+        }
       }
       if (under.length) {
         quickEl.appendChild(quickGroup("quick-under-title", "Price", under.map(function (n) {
@@ -2584,6 +2589,11 @@
   var lastOptionsKey = null;
   function render(reload) {
     setHead();
+    var booking = state.category === "travel" && !state.saved;
+    var wasBooking = root.hidden;
+    root.hidden = booking;
+    var seasonal = document.getElementById("seasonal-picks");
+    if (booking && seasonal) seasonal.hidden = true;
     els.sort.value = state.sort || "newest";
     document.querySelectorAll(".search input").forEach(function (i) { i.value = state.q || ""; });
     drawActive();
@@ -2594,7 +2604,11 @@
       lastOptionsKey = key;
       if (configured) fetchOptions(state.category || null).then(function (o) { if ((state.category || "*") === key) { options = o; drawFilters(); } });
     }
-    if (reload) load(false);
+    if (booking) {
+      ++generation;
+      return;
+    }
+    if (reload || wasBooking) load(false);
     renderTopDeals(state.category || "");
   }
 
@@ -2608,7 +2622,8 @@
   if (searchForm) searchForm.addEventListener("submit", function (e) {
     e.preventDefault();
     var term = cleanTerm(searchForm.querySelector("input").value);
-    go({ q: term || null, saved: null });
+    if (state.category === "travel" && term) go({ q: term, category: null, saved: null });
+    else go({ q: term || null, saved: null });
   });
   /* Header category links also filter in place. */
   document.querySelectorAll(".cats a[data-cat]").forEach(function (a) {
@@ -2646,5 +2661,8 @@
   window.MintFindBrowse = { go: function (patch) { go(patch); window.scrollTo({ top: 0 }); } };
 
   state = readUrl();
+  if (state.category === "luggage" && new URLSearchParams(location.search).get("category") === "travel") {
+    history.replaceState(null, "", urlFor(state));
+  }
   render(true);
 })();

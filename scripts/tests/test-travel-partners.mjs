@@ -80,8 +80,7 @@ test("every travel partner link has a visible Ad label and sponsored rel", () =>
     flights: ["kiwi"],
     car_hire: ["discovercars"],
     tours: ["tiqets"],
-    extras: ["kiwitaxi"],
-    luggage: []
+    extras: ["kiwitaxi"]
   };
   assert.deepEqual([...context.tabs], Object.keys(expected));
   for (const tab of context.tabs) {
@@ -122,14 +121,32 @@ test("site pages add no Booking.com or Trip.com links, and homepage DiscoverCars
   assert.match(card[0], /target="_blank"/);
 });
 
-test("Luggage still filters travel deals and can show all travel deals again", () => {
-  const { context, calls } = renderer();
-  let panel = context.renderTab("luggage");
-  all(panel).find(e => e.tag === "button" && e.className === "ts-search").listeners.click();
-  context.state = { category: "travel", travel: "luggage" };
-  panel = context.renderTab("luggage");
-  all(panel).find(e => e.tag === "button" && e.className === "ts-search").listeners.click();
-  assert.deepEqual(JSON.parse(JSON.stringify(calls)), [{ travel: "luggage" }, { travel: null }]);
+test("Luggage & Travel Gear reuses travel deals and keeps the luggage filter", async () => {
+  const { context } = renderer();
+  const rows = [
+    { id: 1, category: "travel", travel_subtype: "luggage" },
+    { id: 2, category: "travel", subcategory: "Swimwear", travel_subtype: null },
+    { id: 3, category: "travel", travel_type: "flight" }
+  ];
+  context.enc = encodeURIComponent;
+  context.cleanTerm = t => t || "";
+  context.SORTS = [[ "newest", "Newest", "id" ]];
+  context.PAGE_SIZE = 24;
+  context.AUDIENCE = [];
+  context.UNDER = [];
+  context.travelOf = d => d.travel_type ? d : null;
+  context.fetchView = async () => rows;
+  context.sectionOf = () => '';
+  vm.runInContext(
+    deals.slice(deals.indexOf("  function buildQuery("), deals.indexOf("  /* Every deal in the current view")) +
+    deals.slice(deals.indexOf("  var TRAVEL_TYPES ="), deals.indexOf("  var optionCache =")) +
+    "\nthis.filterApi = { buildQuery, fetchPage, quickCounts };", context);
+  const api = context.filterApi;
+  const state = { category: "luggage" };
+  assert.match(api.buildQuery(state, 0).qs, /category=eq\.travel(&|$)/);
+  assert.deepEqual([... (await api.fetchPage(state, 0)).rows].map(d => d.id), [1, 2]);
+  assert.deepEqual([... (await api.fetchPage({ category: "luggage", travel: "luggage" }, 0)).rows].map(d => d.id), [1]);
+  assert.equal(api.quickCounts(rows, state).travel.luggage, 1);
 });
 
 test("URL builders encode the typed search and handle empty fields", () => {
@@ -167,7 +184,7 @@ test("URL builders encode the typed search and handle empty fields", () => {
 });
 
 test("intro line no longer mentions stays", () => {
-  assert.match(deals, /Flights, car hire, trips, travel extras and luggage, all in one place\./);
+  assert.match(deals, /Book flights, car hire, trips and travel extras\./);
   assert.doesNotMatch(deals, /Flights, stays, car hire/);
 });
 

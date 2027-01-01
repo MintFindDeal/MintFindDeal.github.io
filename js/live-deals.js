@@ -446,7 +446,12 @@
     var limit = opts.limit || 3;
     var now = opts.now;
     var only = opts.category ? String(opts.category) : "";
-    if (only) {
+    if (only === "luggage") {
+      rows = (rows || []).filter(function (d) {
+        var travel = typeof window !== "undefined" ? window.MintFindTravel : null;
+        return categoryKeyOf(d) === "travel" && !(travel && travel.isTravelDeal(d)) && !["flight", "hotel", "holiday"].includes(String(d.travel_type || d.travelType || "").toLowerCase());
+      });
+    } else if (only) {
       rows = (rows || []).filter(function (d) { return categoryKeyOf(d) === only; });
     }
     if (opts.rank) {

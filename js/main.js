@@ -30,7 +30,7 @@
     if (img.complete && img.naturalWidth === 0) img.remove();
   });
 
-  /* ---- Light and dark mode. Follows the device until the visitor uses the toggle.
+  /* ---- Light and dark mode. Light by default until the visitor uses the toggle.
         Only mf-theme-choice counts. mintfind.theme was written by the old dark-by-default site and is removed. ---- */
   var THEME_KEY = "mf-theme-choice";
   var themeButton = document.querySelector(".theme-toggle");
@@ -41,42 +41,28 @@
       return s === "light" || s === "dark" ? s : "";
     } catch (e) { return ""; }
   }
-  function systemTheme() {
-    var dark = false;
-    try { dark = !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches); } catch (e) { /* no-preference and private mode stay light */ }
-    return dark ? "dark" : "light";
-  }
   function syncThemeButton() {
     var light = root.getAttribute("data-theme") === "light";
     if (themeButton) {
       themeButton.setAttribute("aria-label", light ? "Switch to dark mode" : "Switch to light mode");
       themeButton.setAttribute("aria-pressed", light ? "true" : "false");
     }
-    var chosen = storedTheme();
-    document.querySelectorAll('meta[name="theme-color"]').forEach(function (meta, i) {
-      if (chosen) {
-        meta.setAttribute("content", light ? "#FAF8F4" : "#0E0E0C");
-        meta.removeAttribute("media");
-      } else {
-        var prefersLight = i === 0;
-        meta.setAttribute("content", prefersLight ? "#FAF8F4" : "#0E0E0C");
-        meta.setAttribute("media", prefersLight ? "(prefers-color-scheme: light)" : "(prefers-color-scheme: dark)");
-      }
+    document.querySelectorAll('meta[name="theme-color"]').forEach(function (meta) {
+      meta.setAttribute("content", light ? "#FAF8F4" : "#0E0E0C");
+      meta.removeAttribute("media");
     });
   }
   function applyTheme(theme) {
     root.setAttribute("data-theme", theme === "dark" ? "dark" : "light");
     syncThemeButton();
   }
-  applyTheme(storedTheme() || systemTheme());
-  var themeQuery = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
-  if (themeQuery) {
-    var onScheme = function (e) {
-      if (!storedTheme()) applyTheme(e.matches ? "dark" : "light");
-    };
-    if (themeQuery.addEventListener) themeQuery.addEventListener("change", onScheme);
-    else if (themeQuery.addListener) themeQuery.addListener(onScheme);
-  }
+  applyTheme(storedTheme() || "light");
+  window.addEventListener("pageshow", function (e) {
+    if (e.persisted) applyTheme(storedTheme() || "light");
+  });
+  window.addEventListener("storage", function (e) {
+    if (e.key === THEME_KEY) applyTheme(storedTheme() || "light");
+  });
   if (themeButton) {
     themeButton.addEventListener("click", function () {
       var next = root.getAttribute("data-theme") === "light" ? "dark" : "light";

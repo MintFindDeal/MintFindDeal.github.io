@@ -235,6 +235,7 @@ html.mf-logo-paused .brand::after { animation-play-state: paused; }
 .cats a[data-cat="jewellery"] { --cat-a: #403424; --cat-b: #1c150e; --cat-glow: rgba(228, 196, 120, .62); }
 .cats a[data-cat="outdoor"] { --cat-a: #2c3424; --cat-b: #12160e; --cat-glow: rgba(168, 186, 120, .4); }
 .cats a[data-cat="travel"] { --cat-a: #243038; --cat-b: #101418; --cat-glow: rgba(160, 190, 200, .38); }
+.cats a[data-cat="luggage"] { --cat-a: #243038; --cat-b: #101418; --cat-glow: rgba(160, 190, 200, .38); }
 .cats a[data-cat="sports"] { --cat-a: #342818; --cat-b: #16110c; --cat-glow: rgba(210, 150, 90, .45); }
 .cats a[data-cat="beauty"] { --cat-a: #3a2830; --cat-b: #180f14; --cat-glow: rgba(214, 160, 176, .42); }
 .cats a[data-cat="office"] { --cat-a: #2e2a26; --cat-b: #141210; --cat-glow: rgba(186, 174, 156, .4); }
@@ -249,6 +250,7 @@ html.mf-logo-paused .brand::after { animation-play-state: paused; }
 :root[data-theme="light"] .cats a[data-cat="jewellery"] { --cat-a: #f8f0dc; --cat-b: #e6d09a; --cat-glow: rgba(136, 111, 48, .32); }
 :root[data-theme="light"] .cats a[data-cat="outdoor"] { --cat-a: #eef3e4; --cat-b: #d5e0c0; --cat-glow: rgba(90, 110, 50, .2); }
 :root[data-theme="light"] .cats a[data-cat="travel"] { --cat-a: #e8f0f2; --cat-b: #cfdde2; --cat-glow: rgba(50, 90, 100, .18); }
+:root[data-theme="light"] .cats a[data-cat="luggage"] { --cat-a: #e8f0f2; --cat-b: #cfdde2; --cat-glow: rgba(50, 90, 100, .18); }
 :root[data-theme="light"] .cats a[data-cat="sports"] { --cat-a: #f6eadc; --cat-b: #e4c8a4; --cat-glow: rgba(150, 90, 40, .2); }
 :root[data-theme="light"] .cats a[data-cat="beauty"] { --cat-a: #f8ecee; --cat-b: #e8d0d4; --cat-glow: rgba(150, 80, 96, .18); }
 :root[data-theme="light"] .cats a[data-cat="office"] { --cat-a: #f3efe8; --cat-b: #ddd4c6; --cat-glow: rgba(90, 80, 64, .18); }
@@ -1806,9 +1808,6 @@ html.mf-scrolled .brand-mark { transform: scale(.92); }
 .travel-search[hidden] { display: none; }
 .ts { color: #F8F3E8; font-size: 18px; }
 .ts-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px 0 0; }
-.ts-tab:last-child { grid-column: 1 / -1; }
-.ts-tab:last-child:not(.is-on) { margin-bottom: 16px; border-bottom: 2px solid #8A8175; border-radius: 12px; }
-.ts-tabs:has(.ts-tab:last-child:not(.is-on)) + .ts-panel { border-radius: 16px; }
 .ts-tab { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 52px; padding: 8px 6px; border: 2px solid #8A8175; border-bottom: 0; border-radius: 12px 12px 0 0; background: #1C1B18; color: #F8F3E8; font: 600 18px/1.2 var(--sans); white-space: normal; text-align: center; cursor: pointer; }
 .ts-tab-icon { display: inline-flex; flex: none; color: #C4A574; }
 .ts-tab-icon svg { width: 24px; height: 24px; }
@@ -1919,7 +1918,6 @@ html.mf-scrolled .brand-mark { transform: scale(.92); }
 /* Light mode: the travel panel follows the site theme. Dark mode stays as it is. */
 :root[data-theme="light"] .ts { color: #1A1814; }
 :root[data-theme="light"] .ts-tab { background: #F3EEE4; border-color: #886F30; color: #1A1814; }
-:root[data-theme="light"] .ts-tab:last-child:not(.is-on) { border-bottom-color: #886F30; }
 :root[data-theme="light"] .ts-tab-icon { color: #6B5622; }
 :root[data-theme="light"] .ts-tab.is-on { background: #FBF6EA; border-color: #886F30; color: #1A1814; box-shadow: inset 0 -4px 0 #886F30; }
 :root[data-theme="light"] .ts-tab.is-on .ts-tab-label { text-decoration-color: #6B5622; }
@@ -1960,3 +1958,8 @@ html.mf-scrolled .brand-mark { transform: scale(.92); }
 :root[data-theme="light"] .ts-step { background: #FFFFFF; border-color: #886F30; color: #1A1814; }
 :root[data-theme="light"] .ts-step[aria-disabled="true"] { border-color: #8F877C; color: #5E5952; }
 :root[data-theme="light"] .ts-guests-count { color: #1A1814; }
+
+/* Four booking tabs: an even two-by-two grid. */
+.ts-tabs + .ts-panel { border-radius: 16px; }
+.travel-gear-link { max-width: 760px; margin: 18px 0 0; color: var(--ink); font-size: 18px; line-height: 1.5; }
+.travel-gear-link a { display: inline-flex; align-items: center; min-height: 48px; color: var(--gold-hi); text-decoration: underline; text-underline-offset: 3px; }
