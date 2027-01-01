@@ -1292,8 +1292,180 @@
   function travelDate(value) {
     return /^\d{4}-\d{2}-\d{2}$/.test(String(value || "")) ? value : "";
   }
+
+  /* ---- Place autocomplete (Travelpayouts places API, with the built-in list as offline fallback) ----
+     Request: https://autocomplete.travelpayouts.com/places2?term=<typed>&locale=en&types[]=city&types[]=airport
+     Only the typed term is sent. */
+  var PLACES_API = "https://autocomplete.travelpayouts.com/places2";
+  var PLACES_DEBOUNCE = 200;
+  var PLACES_TIMEOUT = 2500;
+  var placesCache = Object.create(null);
+  var travelPicked = { from: null, to: null, pickup: null, destination: null };
+  var travelAuto = { from: null, to: null, pickup: null, destination: null };
+
+  function placesUrl(term) {
+    return PLACES_API + "?term=" + encodeURIComponent(term) + "&locale=en&types[]=city&types[]=airport";
+  }
+  function placesNormaliseResults(data) {
+    if (!Array.isArray(data)) return [];
+    return data.filter(function (x) {
+      return x && (x.type === "city" || x.type === "airport") && /^[A-Za-z]{3}$/.test(String(x.code || "")) && x.name;
+    }).map(function (x) {
+      return {
+        type: x.type, code: String(x.code).toUpperCase(), name: String(x.name),
+        country: String(x.country_name || ""), cityCode: x.city_code ? String(x.city_code).toUpperCase() : "",
+        cityName: x.city_name ? String(x.city_name) : "", mainAirport: x.main_airport_name ? String(x.main_airport_name) : "",
+        source: "api"
+      };
+    });
+  }
+  function placesRelevant(term, p, index) {
+    if (index === 0) return true;
+    var key = kiwiNormalise(term);
+    if (!key) return false;
+    var bits = [p.name, p.cityName, p.mainAirport, p.code, p.cityCode].map(kiwiNormalise).filter(Boolean);
+    for (var i = 0; i < bits.length; i++) {
+      if (bits[i].indexOf(key) !== -1) return true;
+      if (key.length >= 5 && bits[i].charAt(0) === key.charAt(0) && placesEditDistance(key, bits[i]) <= 1) return true;
+      var words = bits[i].split(" ");
+      for (var w = 0; w < words.length; w++) {
+        if (key.length >= 5 && words[w].charAt(0) === key.charAt(0) && placesEditDistance(key, words[w]) <= 1) return true;
+      }
+    }
+    return false;
+  }
+  function placesKeepRelevant(term, results) {
+    return results.filter(function (p, i) { return placesRelevant(term, p, i); });
+  }
+
+  /* Resolves { ok, results }. ok=false means the API failed or took longer than 2.5s. */
+  function placesFetch(term, ctrl) {
+    var key = kiwiNormalise(term);
+    if (placesCache[key]) return Promise.resolve(placesCache[key]);
+    if (typeof fetch !== "function") return { ok: false, results: [] };
+    return new Promise(function (resolve) {
+      var done = false;
+      var timer = setTimeout(function () {
+        if (done) return;
+        done = true;
+        if (ctrl && ctrl.abort) ctrl.abort();
+        resolve({ ok: false, results: [], timeout: true });
+      }, PLACES_TIMEOUT);
+      var opts = { credentials: "omit", referrerPolicy: "no-referrer" };
+      if (ctrl) opts.signal = ctrl.signal;
+      fetch(placesUrl(String(term).trim()), opts).then(function (res) {
+        if (!res.ok) throw new Error("places " + res.status);
+        return res.json();
+      }).then(function (data) {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        var out = { ok: true, results: placesKeepRelevant(term, placesNormaliseResults(data)) };
+        placesCache[key] = out;
+        resolve(out);
+      }).catch(function (err) {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        resolve({ ok: false, results: [], aborted: !!(err && err.name === "AbortError") });
+      });
+    });
+  }
+  function placesEditDistance(a, b) {
+    var m = a.length, n = b.length, prev = [], cur = [], i, j;
+    for (j = 0; j <= n; j++) prev[j] = j;
+    for (i = 1; i <= m; i++) {
+      cur[0] = i;
+      for (j = 1; j <= n; j++) {
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1));
+      }
+      for (j = 0; j <= n; j++) prev[j] = cur[j];
+    }
+    return prev[n];
+  }
+  /* Built-in list: prefix matches first, then a close spelling match for typos. */
+  function builtinFlightPlaces(term, fuzzy) {
+    var key = kiwiNormalise(term);
+    if (!key) return [];
+    var out = [], seen = Object.create(null);
+    KIWI_PLACE_NAMES.forEach(function (name) {
+      var k = kiwiNormalise(name);
+      if (k.indexOf(key) === 0 && !seen[k]) {
+        seen[k] = true;
+        out.push({ type: "city", code: KIWI_AIRPORTS[k], name: name, country: "", source: "builtin" });
+      }
+    });
+    if (!out.length && fuzzy && key.length >= 4) {
+      var best = null, bestD = 99;
+      KIWI_PLACE_NAMES.forEach(function (name) {
+        var k = kiwiNormalise(name);
+        var d = placesEditDistance(key, k);
+        if (d < bestD) { bestD = d; best = name; }
+      });
+      if (best && bestD <= (key.length >= 6 ? 2 : 1)) {
+        out.push({ type: "city", code: KIWI_AIRPORTS[kiwiNormalise(best)], name: best, country: "", source: "builtin" });
+      }
+    }
+    return out.slice(0, 6);
+  }
+  function builtinCarPlaces(term) {
+    return discoverCarsSuggestions(term).map(function (d) {
+      return { type: d.code ? "airport" : "city", code: d.code || "", name: d.name, country: d.country, source: "builtin", dest: d };
+    });
+  }
+  function placeLabel(p) {
+    return p.name;
+  }
+  function placeDetail(p) {
+    if (p.type === "airport" && p.cityName && kiwiNormalise(p.cityName) !== kiwiNormalise(p.name)) return p.cityName + (p.country ? ", " + p.country : "");
+    return p.country || "";
+  }
+  /* The place a field resolves to: a tapped suggestion, else the automatic top result for the same text. */
+  function travelResolvedPlace(key) {
+    var text = kiwiNormalise(travelValues[key]);
+    if (!text) return null;
+    var pick = travelPicked[key];
+    if (pick && pick.text === text) return pick.place;
+    var auto = travelAuto[key];
+    if (auto && auto.text === text) return auto.place;
+    return null;
+  }
+  function travelAutoState(key) {
+    var text = kiwiNormalise(travelValues[key]);
+    var auto = travelAuto[key];
+    return auto && auto.text === text ? auto : null;
+  }
+  function kiwiResolvedCode(key) {
+    var v = String(travelValues[key] || "").trim();
+    if (!v) return "";
+    var p = travelResolvedPlace(key);
+    if (p && p.code && /^[A-Z]{3}$/.test(p.code)) return p.code;
+    var local = kiwiPlace(v);
+    if (local) return local;
+    var auto = travelAutoState(key);
+    if (!auto || !auto.ok || !auto.results.length) {
+      var fuzzy = builtinFlightPlaces(v, true)[0];
+      if (fuzzy && fuzzy.code && (!auto || !auto.ok || auto.results.length === 0)) {
+        /* Only use a spelling correction once the API has answered with nothing, or failed. */
+        if (auto) return fuzzy.code;
+      }
+    }
+    return "";
+  }
+  function kiwiUnresolved(key) {
+    var v = String(travelValues[key] || "").trim();
+    if (!v) return false;
+    if (kiwiResolvedCode(key)) return false;
+    var auto = travelAutoState(key);
+    if (!auto) return kiwiNormalise(v).length < 2 ? !builtinFlightPlaces(v, true).length : false;
+    return true;
+  }
+
   function kiwiDeepUrl(v) {
-    var from = kiwiPlace(v.from), to = kiwiPlace(v.to);
+    var saved = travelValues;
+    travelValues = v || travelValues;
+    var from = kiwiResolvedCode("from"), to = kiwiResolvedCode("to");
+    travelValues = saved;
     if (!from || !to) return "https://www.kiwi.com/en/";
     var q = ["from=" + from, "to=" + to];
     var dep = travelDate(v.out), ret = travelDate(v.back);
@@ -1302,13 +1474,25 @@
     return "https://www.kiwi.com/deep?" + q.join("&");
   }
   function economybookingsUrl(v) {
-    var place = String(v.pickup || "").trim();
+    var saved = travelValues;
+    travelValues = v || travelValues;
+    var place = String(travelValues.pickup || "").trim();
+    var p = travelResolvedPlace("pickup");
+    travelValues = saved;
     if (!place) return "https://www.economybookings.com/en";
+    if (/^[A-Za-z]{3}$/.test(place)) return "https://www.economybookings.com/en?idpickval=" + place.toLowerCase();
+    if (p && p.type === "airport" && p.code) return "https://www.economybookings.com/en?idpickval=" + p.code.toLowerCase();
+    if (p && p.type === "city" && p.name) place = p.cityName || p.name;
     if (/^[A-Za-z]{3}$/.test(place)) return "https://www.economybookings.com/en?idpickval=" + place.toLowerCase();
     return "https://www.economybookings.com/en?idpick=" + encodeURIComponent(place);
   }
   function tiqetsUrl(v) {
-    var q = String(v.destination || "").trim();
+    var saved = travelValues;
+    travelValues = v || travelValues;
+    var q = String(travelValues.destination || "").trim();
+    var p = travelResolvedPlace("destination");
+    travelValues = saved;
+    if (p) q = p.type === "airport" && p.cityName ? p.cityName : p.name;
     return q ? "https://www.tiqets.com/en/search?q=" + encodeURIComponent(q) : "https://www.tiqets.com/en/";
   }
   var COUNTRY_ALIASES = {
@@ -1427,8 +1611,56 @@
       .sort(function (a, b) { return a.rank - b.rank || a.i - b.i; })
       .slice(0, 4).map(function (x) { return x.d; });
   }
+
+  var DISCOVERCARS_BY_CODE = {
+    ACE: "Lanzarote", PMI: "Majorca", TCI: "Tenerife", LPA: "Gran Canaria", FUE: "Fuerteventura",
+    IBZ: "Ibiza", MAH: "Menorca", FNC: "Madeira", RHO: "Rhodes", CFU: "Corfu", JTR: "Santorini",
+    ZTH: "Zakynthos", SVQ: "Seville", VLC: "Valencia", BIO: "Bilbao", OPO: "Porto", LYS: "Lyon",
+    MRS: "Marseille", ORK: "Cork", SNN: "Shannon", BER: "Berlin", MUC: "Munich", FRA: "Frankfurt",
+    GVA: "Geneva", ZRH: "Zurich", VIE: "Vienna", BRU: "Brussels", CPH: "Copenhagen", SPU: "Split",
+    DBV: "Dubrovnik", ZAG: "Zagreb", LCA: "Larnaca", PFO: "Paphos", AYT: "Antalya", DLM: "Dalaman",
+    IST: "Istanbul", SAW: "Istanbul", KEF: "Reykjavik", DXB: "Dubai", LON: "London", LHR: "London",
+    LGW: "London", STN: "London", LTN: "London", LCY: "London", EDI: "Edinburgh", MAN: "Manchester",
+    AGP: "Malaga", ALC: "Alicante", BCN: "Barcelona", MAD: "Madrid", TFS: "Tenerife", TFN: "Tenerife",
+    LIS: "Lisbon", FAO: "Faro", CDG: "Paris", ORY: "Paris", NCE: "Nice", ATH: "Athens", DUB: "Dublin", AMS: "Amsterdam"
+  };
+  function discoverCarsByName(name) {
+    return name ? discoverCarsMatch(name) : null;
+  }
+  function discoverCarsFromPlace(p) {
+    if (!p) return null;
+    if (p.dest) return p.dest;
+    if (p.type === "airport" && p.code) {
+      var airport = DISCOVERCARS_DESTINATIONS.filter(function (d) { return d.code === p.code; })[0];
+      if (airport) return airport;
+    }
+    var names = [p.name, p.cityName, p.mainAirport, DISCOVERCARS_BY_CODE[p.code], DISCOVERCARS_BY_CODE[p.cityCode]];
+    for (var i = 0; i < names.length; i++) {
+      var n = names[i];
+      if (!n) continue;
+      var hit = discoverCarsByName(n) || discoverCarsByName(String(n).replace(/ airport.*$/i, ""));
+      if (hit) {
+        if (p.type === "city" && hit.code) {
+          var city = DISCOVERCARS_DESTINATIONS.filter(function (d) { return !d.code && kiwiNormalise(d.name) === kiwiNormalise(hit.name.replace(/ airport.*$/i, "")); })[0];
+          if (city) return city;
+        }
+        return hit;
+      }
+    }
+    return null;
+  }
+  function discoverCarsResolved(v) {
+    var saved = travelValues;
+    travelValues = v || travelValues;
+    var typed = discoverCarsMatch(travelValues.pickup);
+    var p = travelResolvedPlace("pickup");
+    var mapped = discoverCarsFromPlace(p);
+    travelValues = saved;
+    return mapped || typed;
+  }
+
   function discoverCarsUrl(v) {
-    var match = discoverCarsMatch(v.pickup);
+    var match = discoverCarsResolved(v);
     return match ? match.url : "https://www.discovercars.com/?a_aid=Mintfind";
   }
   var TRAVEL_PLAIN_URLS = {
@@ -1575,7 +1807,7 @@
     var name = TRAVEL_PARTNER_NAMES[partner];
     var plain = "Opens " + name + ". Search there.";
     if (partner === "discovercars") {
-      var match = discoverCarsMatch(v.pickup);
+      var match = discoverCarsResolved(v);
       return match ? "Opens DiscoverCars car hire for " + match.name + ". Choose your dates there." : plain;
     }
     if (partner === "economybookings") {
@@ -1595,7 +1827,10 @@
       return "Opens " + name + "'s eSIMs for " + country + ".";
     }
     if (partner === "kiwi") {
-      var from = kiwiPlace(v.from), to = kiwiPlace(v.to);
+      var savedValues = travelValues;
+      travelValues = v || travelValues;
+      var from = kiwiResolvedCode("from"), to = kiwiResolvedCode("to");
+      travelValues = savedValues;
       if (!from || !to) return "Opens Kiwi.com without your search details. Search there.";
       var dep = travelDate(v.out), ret = travelDate(v.back);
       var places = to === "anywhere" ? "departure place" : "airports";
@@ -1624,39 +1859,87 @@
     return h("p", { class: "ts-hint", "data-helper": partner, text: travelHelperText(partner, travelValues) });
   }
   function travelFlightField(label, icon, key, placeholder, sharedUpdate) {
-    var field = travelField(label, icon, key, { placeholder: placeholder, list: "ts-airports" });
+    var field = travelField(label, icon, key, { placeholder: placeholder });
     var input = field.children[1];
     input.setAttribute("aria-describedby", "ts-flight-note");
-    input.addEventListener("input", function () { sharedUpdate(); });
+    travelPlaceCombo(field, key, { kind: "flight", onChange: function () { sharedUpdate(); } });
     input.addEventListener("change", function () { sharedUpdate(); });
     return field;
   }
-  function travelDiscoverCarsField() {
-    var field = travelField("Pick-up location", ICON_PIN, "pickup", { placeholder: "City, island or airport" });
+
+  /* Keep inline suggestions in place until an outside click or tap has finished.
+     Closing them on blur moves the control under the pointer and loses the click. */
+  var travelPointerUntil = 0;
+  var travelDeferredClose = [];
+  var travelFlushClosed = function () {};
+  var travelDeferClose = function (fn) {
+    fn();
+  };
+  if (typeof document !== "undefined" && document.addEventListener && typeof window !== "undefined" && window.addEventListener) {
+    var travelCloseTimer = null;
+    travelFlushClosed = function () {
+      if (travelCloseTimer) { clearTimeout(travelCloseTimer); travelCloseTimer = null; }
+      travelPointerUntil = 0;
+      var pending = travelDeferredClose;
+      travelDeferredClose = [];
+      pending.forEach(function (fn) { fn(); });
+    };
+    var travelScheduleClose = function (ms) {
+      if (travelCloseTimer) clearTimeout(travelCloseTimer);
+      travelCloseTimer = setTimeout(travelFlushClosed, ms);
+    };
+    travelDeferClose = function (fn) {
+      if (travelPointerUntil > Date.now()) {
+        travelDeferredClose.push(fn);
+        if (!travelCloseTimer) travelScheduleClose(1500);
+      } else fn();
+    };
+    var travelPointerStart = function () {
+      travelPointerUntil = Date.now() + 1500;
+    };
+    document.addEventListener("pointerdown", travelPointerStart, true);
+    document.addEventListener("mousedown", travelPointerStart, true);
+    document.addEventListener("pointerup", function () {
+      if (travelPointerUntil) travelPointerUntil = Date.now() + 1500;
+    }, true);
+    window.addEventListener("click", function () {
+      travelPointerUntil = 0;
+      if (travelDeferredClose.length) travelScheduleClose(0);
+    }, true);
+    document.addEventListener("pointercancel", function () {
+      travelPointerUntil = 0;
+      if (travelDeferredClose.length) travelScheduleClose(0);
+    }, true);
+    document.addEventListener("keydown", function () {
+      travelPointerUntil = 0;
+      if (travelDeferredClose.length) travelFlushClosed();
+    }, true);
+  }
+
+  function travelPlaceCombo(field, key, opts) {
+    opts = opts || {};
     var input = field.children[1];
+    if (input.removeAttribute) input.removeAttribute("list");
     var combo = h("div", { class: "ts-combo" });
-    var list = h("div", { class: "ts-suggestions", id: "ts-discovercars-suggestions", role: "listbox", "aria-label": "Suggested pick-up places" });
-    var note = h("p", { class: "ts-note", id: "ts-note-discovercars", role: "status", "aria-live": "polite" });
+    var listId = "ts-suggest-" + key;
+    var list = h("div", { class: "ts-suggestions", id: listId, role: "listbox", "aria-label": "Suggested places" });
     var count = h("span", { class: "visually-hidden", role: "status", "aria-live": "polite" });
-    var current = [], active = -1;
+    var current = [], active = -1, timer = null, ctrl = null, seq = 0, opened = false;
     input.setAttribute("role", "combobox");
     input.setAttribute("aria-autocomplete", "list");
-    input.setAttribute("aria-controls", "ts-discovercars-suggestions");
+    input.setAttribute("aria-controls", listId);
     input.setAttribute("aria-expanded", "false");
-    input.setAttribute("aria-describedby", "ts-note-discovercars");
+    input.setAttribute("autocomplete", "off");
+    input.setAttribute("autocorrect", "off");
+    input.setAttribute("autocapitalize", "none");
+    input.setAttribute("spellcheck", "false");
     field.replaceChild(combo, input);
     combo.appendChild(input);
     combo.appendChild(list);
-    field.appendChild(note);
     field.appendChild(count);
 
-    function updateNote() {
-      var v = String(travelValues.pickup || "").trim();
-      var show = !!v && !discoverCarsMatch(v);
-      note.textContent = show ? "We couldn't match that place, so this will open DiscoverCars for you to choose it." : "";
-      note.hidden = !show;
-    }
     function close() {
+      opened = false;
       list.hidden = true;
       active = -1;
       input.setAttribute("aria-expanded", "false");
@@ -1664,59 +1947,172 @@
     }
     function activate(index) {
       active = index;
-      list.children.forEach(function (option, i) {
+      Array.prototype.forEach.call(list.children, function (option, i) {
         option.setAttribute("aria-selected", i === active ? "true" : "false");
       });
-      if (active >= 0) input.setAttribute("aria-activedescendant", "ts-discovercars-option-" + active);
+      if (active >= 0) input.setAttribute("aria-activedescendant", listId + "-" + active);
     }
-    function choose(d) {
-      input.value = d.name;
-      travelValues.pickup = d.name;
-      travelRefreshLinks();
-      close();
-      updateNote();
-      if (input.focus) input.focus({ preventScroll: true });
-    }
-    function open() {
-      current = discoverCarsSuggestions(input.value);
+    function render(results) {
+      current = results.slice(0, 6);
       list.textContent = "";
       active = -1;
       input.removeAttribute("aria-activedescendant");
-      current.forEach(function (d, i) {
-        var option = h("div", { class: "ts-suggestion", id: "ts-discovercars-option-" + i, role: "option", "aria-selected": "false" }, [
-          h("span", { class: "ts-suggestion-name", text: d.name }),
-          h("span", { class: "ts-suggestion-detail", text: d.code ? d.code : d.country })
+      current.forEach(function (p, i) {
+        var detail = placeDetail(p);
+        var option = h("div", { class: "ts-suggestion", id: listId + "-" + i, role: "option", "aria-selected": "false" }, [
+          h("span", { class: "ts-suggestion-name", text: p.name + (detail ? ", " + detail : "") }),
+          h("span", { class: "ts-suggestion-detail", text: p.code || "" })
         ]);
-        option.addEventListener("mousedown", function (e) { e.preventDefault(); });
-        option.addEventListener("click", function () { choose(d); });
+        option.addEventListener("mousedown", function (e) { if (e.preventDefault) e.preventDefault(); });
+        option.addEventListener("click", function () { choose(p); });
         list.appendChild(option);
       });
-      list.hidden = !current.length;
-      input.setAttribute("aria-expanded", current.length ? "true" : "false");
-      count.textContent = current.length ? current.length + (current.length === 1 ? " suggestion available." : " suggestions available.") : "No matching suggestions.";
+      var show = opened && current.length > 0;
+      list.hidden = !show;
+      input.setAttribute("aria-expanded", show ? "true" : "false");
+      count.textContent = current.length ? current.length + (current.length === 1 ? " suggestion available." : " suggestions available.") : "";
     }
-    input.addEventListener("input", function () { updateNote(); open(); });
-    input.addEventListener("focus", function () { open(); });
-    input.addEventListener("click", function () { if (list.hidden) open(); });
+    function choose(p) {
+      input.value = placeLabel(p);
+      travelValues[key] = input.value;
+      travelPicked[key] = { text: kiwiNormalise(input.value), place: p };
+      close();
+      travelRefreshLinks();
+      if (opts.onChange) opts.onChange();
+      if (input.focus) input.focus({ preventScroll: true });
+    }
+    function applyResults(term, res) {
+      var text = kiwiNormalise(term);
+      if (kiwiNormalise(input.value) !== text) return;
+      var results = res.ok ? res.results : [];
+      if (!results.length) results = opts.kind === "car" ? builtinCarPlaces(term) : builtinFlightPlaces(term, !res.ok || !res.results.length);
+      if (opts.kind === "tour" && !res.ok) results = builtinFlightPlaces(term, true);
+      travelAuto[key] = { text: text, ok: res.ok, results: res.results, place: results[0] || null };
+      if (opened) render(results);
+      travelRefreshLinks();
+      if (opts.onChange) opts.onChange();
+    }
+    function lookup(immediate) {
+      var term = String(input.value || "").trim();
+      if (timer) { clearTimeout(timer); timer = null; }
+      if (ctrl && ctrl.abort) ctrl.abort();
+      ctrl = null;
+      var my = ++seq;
+      if (term.length < 2) {
+        if (opened) render(opts.kind === "car" && !term ? builtinCarPlaces("") : []);
+        return;
+      }
+      function run() {
+        timer = null;
+        if (typeof AbortController === "function") ctrl = new AbortController();
+        var pending = placesFetch(term, ctrl);
+        if (pending && typeof pending.then === "function") {
+          pending.then(function (res) {
+            if (my !== seq) return;
+            applyResults(term, res);
+          });
+        } else if (my === seq) applyResults(term, pending);
+      }
+      if (typeof setTimeout !== "function" || typeof fetch !== "function") run();
+      else timer = setTimeout(run, immediate ? 0 : PLACES_DEBOUNCE);
+    }
+    input.addEventListener("input", function () {
+      var pick = travelPicked[key];
+      if (pick && pick.text !== kiwiNormalise(input.value)) travelPicked[key] = null;
+      opened = true;
+      lookup(false);
+      if (opts.onChange) opts.onChange();
+    });
+    var travelBlurVersion = 0;
+    var deferFieldClose = function () {
+      var version = ++travelBlurVersion;
+      travelDeferClose(function () {
+        if (version === travelBlurVersion) close();
+      });
+    };
+    list.travelDeferClose = deferFieldClose;
+    input.addEventListener("focus", function () {
+      travelBlurVersion++;
+      if (document.querySelectorAll) {
+        Array.prototype.forEach.call(document.querySelectorAll(".ts-suggestions"), function (other) {
+          if (other !== list && !other.hidden) {
+            if (travelPointerUntil > Date.now() && other.travelDeferClose) {
+              other.travelDeferClose();
+              return;
+            }
+            other.hidden = true;
+            var owner = other.parentNode && other.parentNode.querySelector ? other.parentNode.querySelector("[role=combobox]") : null;
+            if (owner) { owner.setAttribute("aria-expanded", "false"); owner.removeAttribute("aria-activedescendant"); }
+          }
+        });
+      }
+      opened = true;
+      if (String(input.value || "").trim().length >= 2) lookup(true);
+      else if (opts.kind === "car") render(builtinCarPlaces(""));
+    });
     input.addEventListener("keydown", function (e) {
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-        e.preventDefault();
-        if (list.hidden) open();
-        if (!current.length) return;
+        if (e.preventDefault) e.preventDefault();
+        if (list.hidden) { opened = true; render(current); }
+        if (!current.length || list.hidden) return;
         if (e.key === "ArrowDown") activate((active + 1) % current.length);
         else activate(active <= 0 ? current.length - 1 : active - 1);
-      } else if (e.key === "Enter" && !list.hidden) {
-        e.preventDefault();
-        if (active >= 0) choose(current[active]);
-        else close();
+      } else if (e.key === "Enter") {
+        if (!list.hidden && active >= 0) {
+          if (e.preventDefault) e.preventDefault();
+          choose(current[active]);
+        } else close();
       } else if (e.key === "Escape") {
         close();
       }
     });
     field.addEventListener("focusout", function (e) {
-      if (!e.relatedTarget || !field.contains || !field.contains(e.relatedTarget)) close();
+      if (!e.relatedTarget || !field.contains(e.relatedTarget)) deferFieldClose();
     });
     list.hidden = true;
+    return field;
+  }
+
+  /* Before opening a partner, resolve any typed place that has not been picked or looked up yet. */
+  function travelResolvePending(partner) {
+    var keys = [];
+    if (partner === "kiwi") keys = ["from", "to"];
+    else if (partner === "discovercars" || partner === "economybookings") keys = ["pickup"];
+    else if (partner === "tiqets") keys = ["destination"];
+    var jobs = keys.filter(function (key) {
+      var v = String(travelValues[key] || "").trim();
+      if (v.length < 2) return false;
+      if (travelResolvedPlace(key)) return false;
+      return !travelAutoState(key);
+    }).map(function (key) {
+      var term = String(travelValues[key] || "").trim();
+      return placesFetch(term, typeof AbortController === "function" ? new AbortController() : null).then(function (res) {
+        var kind = key === "pickup" ? "car" : "flight";
+        var results = res.ok ? res.results : [];
+        if (!results.length) results = kind === "car" ? builtinCarPlaces(term) : builtinFlightPlaces(term, true);
+        if (kiwiNormalise(travelValues[key]) === kiwiNormalise(term) && !travelResolvedPlace(key)) {
+          travelAuto[key] = { text: kiwiNormalise(term), ok: res.ok, results: res.results, place: results[0] || null };
+        }
+      });
+    });
+    return Promise.all(jobs);
+  }
+
+  function travelDiscoverCarsField() {
+    var field = travelField("Pick-up location", ICON_PIN, "pickup", { placeholder: "City, island or airport" });
+    var note = h("p", { class: "ts-note", id: "ts-note-discovercars", role: "status", "aria-live": "polite" });
+    var input = field.children[1];
+    input.setAttribute("aria-describedby", "ts-note-discovercars");
+    function updateNote() {
+      var v = String(travelValues.pickup || "").trim();
+      var auto = travelAutoState("pickup");
+      var show = !!v && !discoverCarsResolved(travelValues) && !!auto;
+      if (show && !auto.ok && builtinCarPlaces(v).length) show = false;
+      note.textContent = show ? "We couldn't match that place, so this will open DiscoverCars for you to choose it." : "";
+      note.hidden = !show;
+    }
+    travelPlaceCombo(field, "pickup", { kind: "car", onChange: updateNote });
+    field.appendChild(note);
     updateNote();
     return field;
   }
@@ -1843,8 +2239,8 @@
           backField.children[1].setAttribute("aria-describedby", dateNote.getAttribute("id"));
           var updateDates = function () {
             var msg = "";
-            var unmatchedFrom = !hotel && !!String(travelValues.from || "").trim() && !kiwiPlace(travelValues.from);
-            var unmatchedTo = !hotel && !!String(travelValues.to || "").trim() && !kiwiPlace(travelValues.to);
+            var unmatchedFrom = !hotel && kiwiUnresolved("from");
+            var unmatchedTo = !hotel && kiwiUnresolved("to");
             var places = unmatchedFrom && unmatchedTo ? "those places" : "that place";
             if (travelMode === "flights") {
               if (travelValues.back && !travelValues.out) {
@@ -1877,7 +2273,6 @@
           });
           updateDates();
           body.appendChild(dateNote);
-          if (!hotel) body.appendChild(travelAirportList());
           if (travelMode === "flights" && TRAVEL_MODES.flights.partners.indexOf("kiwi") !== -1) partner = "kiwi";
         }
       } else if (travelTab === "car_hire") {
@@ -1886,14 +2281,18 @@
         if (partner === "discovercars") {
           body.appendChild(travelDiscoverCarsField());
         } else if (partner === "economybookings") {
-          body.appendChild(travelField("Pick-up location", ICON_CAR, "pickup", { placeholder: "Town, city or airport" }));
+          var ebField = travelField("Pick-up location", ICON_CAR, "pickup", { placeholder: "Town, city or airport" });
+          travelPlaceCombo(ebField, "pickup", { kind: "flight" });
+          body.appendChild(ebField);
         }
         body.appendChild(travelChoice("car_hire", "Search with"));
       } else if (travelTab === "tours") {
         body.appendChild(h("h2", { class: "ts-heading", text: "Tours & Trips" }));
         partner = travelPartnerChoice.tours;
         if (partner === "tiqets") {
-          body.appendChild(travelField("Where are you going?", ICON_PIN, "destination", { placeholder: "City, attraction or country" }));
+          var tqField = travelField("Where are you going?", ICON_PIN, "destination", { placeholder: "City, attraction or country" });
+          travelPlaceCombo(tqField, "destination", { kind: "tour" });
+          body.appendChild(tqField);
         }
         body.appendChild(travelChoice("tours", "Search with"));
       } else {
@@ -1916,6 +2315,24 @@
         var partnerHint = travelHint(partner);
         partnerHint.setAttribute("id", "ts-helper");
         partnerLink.setAttribute("aria-describedby", "ts-helper");
+        partnerLink.addEventListener("click", function (e) {
+          var keys = partner === "kiwi" ? ["from", "to"] : (partner === "discovercars" || partner === "economybookings") ? ["pickup"] : partner === "tiqets" ? ["destination"] : [];
+          var needs = keys.some(function (key) {
+            var v = String(travelValues[key] || "").trim();
+            return v.length >= 2 && !travelResolvedPlace(key) && !travelAutoState(key);
+          });
+          if (!needs) return;
+          if (e.preventDefault) e.preventDefault();
+          var win = null;
+          try { win = window.open("", "_blank"); } catch (err) { win = null; }
+          travelResolvePending(partner).then(function () {
+            travelRefreshLinks();
+            var href = travelSearchHref(partner);
+            partnerLink.setAttribute("href", href);
+            if (win) win.location = href;
+            else window.open(href, "_blank", "noopener");
+          });
+        });
         body.appendChild(partnerLink);
         body.appendChild(partnerHint);
         var disclosure = travelTab === "extras"

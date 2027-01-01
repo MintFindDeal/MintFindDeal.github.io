@@ -308,7 +308,7 @@ test("DiscoverCars suggestions, selection and fallback note update the labelled 
   const panel = context.renderTab("car_hire");
   const find = (p, fn) => all(p).find(fn);
   const input = find(panel, e => e.tag === "input");
-  const list = find(panel, e => e.attrs.id === "ts-discovercars-suggestions");
+  const list = find(panel, e => e.attrs.id === "ts-suggest-pickup");
   const note = find(panel, e => e.attrs.id === "ts-note-discovercars");
   const link = find(panel, e => e.tag === "a");
   context.travelEl = { querySelectorAll: selector => selector === "a.ts-search[data-partner]" ? [link] : all(panel).filter(e => e.className === "ts-hint") };
@@ -320,7 +320,7 @@ test("DiscoverCars suggestions, selection and fallback note update the labelled 
   type("Malaga");
   assert.equal(list.hidden, false);
   assert.equal(input.attrs["aria-expanded"], "true");
-  assert.deepEqual(list.children.map(o => o.children[0].textContent), ["Malaga", "Malaga Airport"]);
+  assert.deepEqual(list.children.map(o => o.children[0].textContent), ["Malaga, Spain", "Malaga Airport, Spain"]);
   assert.equal(link.attrs.href, dcFixture[0].url);
   assert.equal(note.hidden, true);
   checkLink(link);
