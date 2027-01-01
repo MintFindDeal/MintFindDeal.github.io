@@ -442,7 +442,7 @@ export function renderDigest(deals, ctx) {
   const allUrl = escapeHtml(withUtm(SITE + "/deals/", campaign, "all"));
   const vars = {
     title: weekday + "\u2019s deals",
-    preheader: n + " hand-picked UK deal" + (n === 1 ? "" : "s") + ", starting at 15% off. Every price checked in the last 7 days.",
+    preheader: (n === 1 ? "1 checked UK deal" : n + " UK deals, every one checked") + ", starting at 15% off. Every price checked in the last 7 days.",
     week_label: londonLabel(now),
     heading: weekday + "\u2019s shortlist.",
     intro: INTRO,
