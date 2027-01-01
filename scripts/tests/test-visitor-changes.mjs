@@ -36,7 +36,7 @@ test("every page opens in light mode unless a choice is already stored", () => {
     assert.doesNotMatch(s, /prefers-color-scheme/, p);
     assert.match(s, /localStorage\.getItem\("mf-theme-choice"\)/, p);
     assert.match(s, /localStorage\.removeItem\("mintfind\.theme"\)/, p);
-    assert.match(s, /dedupe\.js\?v=20270101e/, p);
+    assert.match(s, /dedupe\.js\?v=20270101f/, p);
     const dedupeAt = s.indexOf("/js/dedupe.js");
     const liveAt = s.indexOf("/js/live-deals.js");
     assert.ok(dedupeAt > 0 && dedupeAt < liveAt, p);

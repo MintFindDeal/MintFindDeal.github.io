@@ -2291,7 +2291,7 @@
           { headers: headers }, true);
       }
       var pending = cached.catch(function () {
-        return airaloRead("/assets/airalo-esim.json?v=20270101e", {}, false);
+        return airaloRead("/assets/airalo-esim.json?v=20270101f", {}, false);
       });
       airaloPromise = pending;
       pending.then(function (data) { if (airaloPromise === pending) airaloLoaded = data; }, function () {});
@@ -2462,6 +2462,565 @@
     ]);
   }
 
+
+  /* Tiqets city IDs from Travelpayouts' "Tiqets product and venue IDs" sheet, Cities tab.
+     The widget's locale parameter is this city ID (data-city-id). Duplicate names are omitted. */
+  var TIQETS_CITY_IDS = {
+    "aarhus": "65338",
+    "abu dhabi": "60013",
+    "akureyri": "71389",
+    "albufeira": "76558",
+    "alicante": "66088",
+    "alphen aan den rijn": "75064",
+    "amboise": "97582",
+    "amneville": "97579",
+    "amsterdam": "75061",
+    "angers": "67158",
+    "antalya": "78987",
+    "antigua guatemala": "68016",
+    "antwerp": "60863",
+    "aosta": "72022",
+    "apeldoorn": "75059",
+    "arequipa": "75334",
+    "arnhem": "75058",
+    "astorga": "95315",
+    "athens": "99239",
+    "atlanta": "79980",
+    "auburn hills": "80986",
+    "avignon": "184100",
+    "ayutthaya": "78545",
+    "bakewell": "186855",
+    "balchik": "85333",
+    "baltimore": "80176",
+    "banff": "87579",
+    "bangkok": "78586",
+    "barcelona": "66342",
+    "bari": "210005",
+    "bariloche": "60331",
+    "bath": "67623",
+    "belfast": "67614",
+    "benalmadena": "66061",
+    "benidorm": "66059",
+    "bergamo": "71991",
+    "berlin": "65144",
+    "bethlehem": "76477",
+    "bilbao": "66335",
+    "birmingham": "67597",
+    "blackpool": "67591",
+    "blankenberge": "60852",
+    "bodrum": "78967",
+    "bogota": "81",
+    "bologna": "71986",
+    "bordeaux": "67101",
+    "boston": "80874",
+    "boulogne sur mer": "67098",
+    "bournemouth": "67582",
+    "braga": "76598",
+    "brampton": "98490",
+    "bran": "115866",
+    "brasov": "260938",
+    "brescia": "71978",
+    "brighton": "67570",
+    "bruges": "60844",
+    "brussels": "60843",
+    "bucharest": "76753",
+    "budapest": "68199",
+    "buenos aires": "60189",
+    "burgas": "60950",
+    "caen": "67081",
+    "cagliari": "71473",
+    "cairns": "60466",
+    "calgary": "62338",
+    "canakkale": "183",
+    "cancun": "24",
+    "capri": "105984",
+    "carcassonne": "67073",
+    "cardiff": "67545",
+    "caserta": "105064",
+    "castel di lama": "106390",
+    "catania": "71461",
+    "cesky krumlov": "90598",
+    "chamonix mont blanc": "97278",
+    "champs sur marne": "67054",
+    "chantilly": "97268",
+    "charleston": "80045",
+    "charlotte": "80353",
+    "chaumont sur loire": "182857",
+    "cherbourg en cotentin": "67038",
+    "chicago": "80816",
+    "chichen itza": "74049",
+    "chinon": "97220",
+    "clermont": "79784",
+    "cluny": "182711",
+    "coevorden": "111536",
+    "coimbra": "76595",
+    "cologne": "64765",
+    "como": "71894",
+    "constanta": "260939",
+    "copenhagen": "113",
+    "cordoba": "27",
+    "cork": "1841",
+    "cozumel": "370",
+    "cusco": "75323",
+    "dachau": "65070",
+    "dallas": "80608",
+    "de panne": "85055",
+    "delft": "75020",
+    "delhi": "70505",
+    "denpasar": "68506",
+    "derinkuyu": "120725",
+    "derry": "199867",
+    "dorgali": "105708",
+    "dortmund": "65045",
+    "dresden": "65042",
+    "dubai": "60005",
+    "dublin": "68616",
+    "durham": "126",
+    "dusseldorf": "65037",
+    "edinburgh": "21",
+    "eindhoven": "75003",
+    "eisenstadt": "83806",
+    "el calafate": "83553",
+    "emmen": "74999",
+    "enkhuizen": "74998",
+    "essen": "64998",
+    "fairbanks": "82344",
+    "fatima": "114807",
+    "ferney voltaire": "97034",
+    "figueres": "66292",
+    "florence": "71854",
+    "flores": "67993",
+    "flu ir": "261005",
+    "fort lauderdale": "79817",
+    "frankfurt": "64980",
+    "funchal": "76533",
+    "genk": "60815",
+    "genoa": "71831",
+    "ghent": "60814",
+    "girona": "66285",
+    "giverny": "276",
+    "glasgow": "5",
+    "goreme": "120668",
+    "gothenburg": "78108",
+    "granada": "66003",
+    "graz": "60360",
+    "grindavik": "203923",
+    "grosseto": "71818",
+    "guadalajara": "74270",
+    "guatemala city": "68006",
+    "gurgaon": "70285",
+    "ha loch": "64872",
+    "haarlem": "74982",
+    "haines": "258507",
+    "hamburg": "64886",
+    "harderwijk": "74980",
+    "hasselt": "60807",
+    "healy": "258629",
+    "helsinki": "66544",
+    "hofn": "203903",
+    "hong kong": "34",
+    "honolulu": "82342",
+    "houston": "80638",
+    "huelva": "65996",
+    "husafell": "260972",
+    "husavik": "203902",
+    "innsbruck": "60358",
+    "interlaken": "88270",
+    "inverness": "29",
+    "istanbul": "79079",
+    "izmir": "1343",
+    "jasper": "322",
+    "jerusalem": "68627",
+    "kaatsheuvel": "952",
+    "kahului": "82330",
+    "kansas city": "80090",
+    "katoomba": "60435",
+    "kauai island": "1246",
+    "kayenta": "125517",
+    "kearny": "81190",
+    "key west": "79844",
+    "kiel": "64775",
+    "kissimmee": "79846",
+    "klaipeda": "73367",
+    "ko samui": "78483",
+    "koflach": "83755",
+    "krakow": "46",
+    "kuala lumpur": "74416",
+    "kusadas": "78863",
+    "kutna hora": "64187",
+    "kyoto": "72420",
+    "la fleche": "66907",
+    "la rochelle": "66897",
+    "langkawi": "772",
+    "laren": "111406",
+    "las vegas": "82073",
+    "lausanne": "62666",
+    "lauterbrunnen": "137907",
+    "le mont saint michel": "260936",
+    "leeuwarden": "74943",
+    "leiden": "74942",
+    "leipzig": "64715",
+    "lelystad": "74940",
+    "les diablerets": "261269",
+    "les epesses": "180481",
+    "les sables d olonne": "66864",
+    "leticia": "63843",
+    "liberia": "63976",
+    "lido di jesolo": "71809",
+    "lille": "66858",
+    "lima": "75306",
+    "lisbon": "76528",
+    "lisse": "260931",
+    "liverpool": "67463",
+    "livorno": "71786",
+    "ljubljana": "78133",
+    "london": "67458",
+    "los angeles": "81810",
+    "loxahatchee": "248469",
+    "lucca": "71784",
+    "lyon": "66838",
+    "maastricht": "74931",
+    "macau": "47",
+    "madrid": "66254",
+    "malaga": "32",
+    "mallorca": "471",
+    "manchester": "67441",
+    "manta": "207794",
+    "marmaris": "78854",
+    "marseille": "66825",
+    "matera": "71760",
+    "mechelen": "60769",
+    "medellin": "63829",
+    "melaka": "74395",
+    "melbourne": "60426",
+    "memphis": "80554",
+    "metz": "66814",
+    "mexico city": "74040",
+    "miami": "79868",
+    "milan": "71749",
+    "minneapolis": "81094",
+    "modena": "71744",
+    "monaco": "73505",
+    "monterosso al mare": "207409",
+    "monteux": "96478",
+    "montevideo": "82413",
+    "montpellier": "66788",
+    "montreal": "25",
+    "moscow": "77231",
+    "munich": "31",
+    "muscat": "75189",
+    "myrtle beach": "80512",
+    "naantali": "95595",
+    "nantes": "66776",
+    "naples": "71720",
+    "nara": "72353",
+    "nashville": "82353",
+    "nerja": "65926",
+    "nevsehir": "78844",
+    "new orleans": "80162",
+    "new york": "260932",
+    "newcastle": "185710",
+    "niagara on the lake": "982",
+    "nice": "66770",
+    "nijmegen": "74919",
+    "nuenen": "74916",
+    "nusajaya": "194489",
+    "ocho rios": "106481",
+    "oludeniz": "245910",
+    "oostende": "60750",
+    "orlando": "79889",
+    "orvieto": "71696",
+    "osaka": "28",
+    "oslo": "75084",
+    "ottawa": "62431",
+    "oxford": "67381",
+    "padua": "138",
+    "padula": "105173",
+    "palermo": "71428",
+    "palm springs": "79898",
+    "parabiago": "71684",
+    "paris": "66746",
+    "pattaya": "48",
+    "peaugres": "179024",
+    "perugia": "71679",
+    "philadelphia": "80492",
+    "phoenix": "81637",
+    "pigeon forge": "124347",
+    "pisa": "260935",
+    "playa del carmen": "73927",
+    "poitiers": "66735",
+    "poole": "67363",
+    "portland": "80975",
+    "portsmouth": "67358",
+    "potsdam": "64529",
+    "pozza di fassa": "206622",
+    "prague": "64162",
+    "puerto iguazu": "30",
+    "puerto vallarta": "74201",
+    "puno": "75296",
+    "quimbaya": "63796",
+    "quito": "65652",
+    "reykholt": "1320",
+    "reykjavik": "22",
+    "riga": "73383",
+    "rimini": "71634",
+    "rio de janeiro": "61535",
+    "rome": "71631",
+    "ronda": "65896",
+    "rotterdam": "74895",
+    "rovaniemi": "66502",
+    "s hertogenbosch": "74887",
+    "saint augustine": "122690",
+    "saint emilion": "177951",
+    "saint petersburg": "77061",
+    "sainte mere l eglise": "177952",
+    "salisbury": "67309",
+    "salta": "60240",
+    "salzburg": "60346",
+    "samut songkhram": "78528",
+    "san antonio": "248671",
+    "san clemente del tuyu": "83245",
+    "san diego": "81920",
+    "san francisco": "1772",
+    "san giovanni la punta": "71409",
+    "san jose": "81926",
+    "san sebastian": "66172",
+    "santa cruz": "898",
+    "santander": "66168",
+    "sapanta": "232513",
+    "sau arkrokur": "104177",
+    "savannah": "80026",
+    "seattle": "82304",
+    "segovia": "66160",
+    "seoul": "73067",
+    "sevenum": "784",
+    "seville": "65870",
+    "sezana": "119195",
+    "sharjah": "60007",
+    "siem reap": "72961",
+    "siena": "71558",
+    "sighisoara": "76778",
+    "sinaia": "115342",
+    "singapore": "78125",
+    "sintra": "76496",
+    "siracusa": "71400",
+    "skagway": "292",
+    "slagharen": "839",
+    "sliema": "108895",
+    "sliven": "60916",
+    "sofia": "60914",
+    "somersby": "261071",
+    "sonoma": "126046",
+    "sorrento": "71552",
+    "south kuta": "261236",
+    "split": "68069",
+    "squamish": "301",
+    "stavelot": "84775",
+    "stockholm": "1638",
+    "stoke on trent": "67269",
+    "stratford upon avon": "97844",
+    "sydney": "60400",
+    "taipei": "79181",
+    "tallinn": "65702",
+    "tampa": "79946",
+    "tarragona": "66154",
+    "tel aviv": "68635",
+    "teruel": "66150",
+    "the hague": "74889",
+    "tilburg": "74872",
+    "tivoli": "71537",
+    "tokyo": "72181",
+    "toledo": "170113",
+    "toronto": "62492",
+    "torquay": "83942",
+    "toulouse": "66619",
+    "tours": "66615",
+    "tredozio": "205342",
+    "treviso": "71524",
+    "tulum": "109113",
+    "turin": "71534",
+    "ubud": "68270",
+    "ungersheim": "176560",
+    "urbino": "71518",
+    "ushuaia": "60210",
+    "utrecht": "74866",
+    "valencia": "65847",
+    "valletta": "73787",
+    "vancouver": "62496",
+    "vantaa": "66489",
+    "varenna": "205179",
+    "varese": "71514",
+    "varna": "60906",
+    "venice": "71510",
+    "veracruz": "73840",
+    "verbania": "72048",
+    "verona": "71506",
+    "victoria": "62501",
+    "vienna": "60335",
+    "vik": "71390",
+    "vilnius": "73352",
+    "viterbo": "71494",
+    "volendam": "74851",
+    "wailuku": "82338",
+    "waimanalo": "1036",
+    "wangetti": "261137",
+    "warsaw": "485",
+    "washington d c": "79751",
+    "waterford": "68596",
+    "wattens": "83662",
+    "weymouth": "67236",
+    "williamsburg": "260937",
+    "windermere": "97691",
+    "windsor": "67223",
+    "wolfsburg": "64249",
+    "yonkers": "81390",
+    "yorba linda": "82014",
+    "york": "67204",
+    "zaandam": "74827",
+    "zator": "228605",
+    "zundert": "74819"
+  };
+  function tiqetsCityId(destination) {
+    var text = String(destination || "").trim();
+    if (!text) return "";
+    var comma = text.indexOf(",");
+    if (comma >= 0) text = text.slice(0, comma).trim();
+    var key = kiwiNormalise(text);
+    if (!key || !Object.prototype.hasOwnProperty.call(TIQETS_CITY_IDS, key)) return "";
+    return TIQETS_CITY_IDS[key];
+  }
+  function tiqetsWidgetUrl(cityId, layout, cards) {
+    if (!cityId) return "";
+    return "https://tpwidg.com/content?currency=GBP&trs=628065&shmarker=832656&language=en&locale=" +
+      encodeURIComponent(cityId) + "&layout=" + encodeURIComponent(layout || "horizontal") +
+      "&cards=" + encodeURIComponent(String(cards || 4)) +
+      "&powered_by=true&campaign_id=89&promo_id=3947";
+  }
+  var tiqetsWidgetSeq = 0;
+  var tiqetsActive = null;
+  var tiqetsInFlight = null;
+  var tiqetsObserver = null;
+  var TIQETS_PARTS = 'script[src*="tpwidg.com/content"], script[src*="widgets.tiqets.com/loader.js"], iframe[src*="tiqets.com/widgets"], [data-tiqets-widget], [id^="powered_by_3947_"], [id^="tiqets_widget_wrapper"], .tp_powered_by';
+
+  function tiqetsDrop(node) {
+    if (node && node.parentNode) node.parentNode.removeChild(node);
+  }
+  function tiqetsEmpty(node) {
+    if (!node) return;
+    while (node.firstChild) node.removeChild(node.firstChild);
+  }
+  function tiqetsContains(parent, node) {
+    for (var n = node; n; n = n.parentNode) if (n === parent) return true;
+    return false;
+  }
+  function tiqetsQuery() {
+    if (!document.querySelectorAll) return [];
+    return Array.prototype.slice.call(document.querySelectorAll(TIQETS_PARTS + ", .ts-tiqets-widget"));
+  }
+  /* Travelpayouts adds a separate credit, and repeated loads can add more than one. */
+  function tidyTiqets() {
+    var current = tiqetsActive && tiqetsWidgetSeq === tiqetsActive.token ? tiqetsActive : null;
+    var credits = 0, iframes = 0, widgets = 0;
+    tiqetsQuery().forEach(function (node) {
+      if (!node.parentNode) return;
+      if (!current || !tiqetsContains(current.box, node)) {
+        tiqetsDrop(node);
+        return;
+      }
+      if (node.className === "tp_powered_by") {
+        if (credits++) tiqetsDrop(node);
+      } else if (node.tagName === "IFRAME" || node.tag === "iframe") {
+        if (iframes++) tiqetsDrop(node);
+      } else if (node.getAttribute("data-tiqets-widget")) {
+        if (widgets++) tiqetsDrop(node);
+      }
+    });
+  }
+  function destroyTiqetsWidget() {
+    tiqetsWidgetSeq++;
+    var old = tiqetsActive;
+    tiqetsActive = null;
+    if (old) {
+      /* Do not let any remaining uninitialised script claim a later widget. */
+      if (!old.settled) old.script.setAttribute("script-initialized", "true");
+      tiqetsEmpty(old.slot);
+      tiqetsDrop(old.script);
+      tiqetsDrop(old.box);
+    }
+    tiqetsQuery().forEach(tiqetsDrop);
+  }
+  function startTiqetsWidget() {
+    var item = tiqetsActive;
+    if (!item || item.started || tiqetsInFlight || item.token !== tiqetsWidgetSeq) return;
+    item.started = true;
+    tiqetsInFlight = item;
+    function finish(e) {
+      if (item.settled) return;
+      item.settled = true;
+      item.failed = !!(e && e.type === "error");
+      if (tiqetsInFlight === item) tiqetsInFlight = null;
+      if (tiqetsActive !== item || item.token !== tiqetsWidgetSeq) {
+        tiqetsEmpty(item.slot);
+        tiqetsDrop(item.script);
+        tiqetsDrop(item.box);
+        tidyTiqets();
+      } else {
+        tidyTiqets();
+      }
+      startTiqetsWidget();
+    }
+    item.script.addEventListener("load", finish);
+    item.script.addEventListener("error", finish);
+    /* A cancelled first script still reads this setting when it arrives. */
+    if (typeof window !== "undefined") {
+      if (!window.TP_POWERED_BY_SETTINGS) window.TP_POWERED_BY_SETTINGS = {};
+      if (!window.TP_POWERED_BY_SETTINGS["3947"]) {
+        window.TP_POWERED_BY_SETTINGS["3947"] = { marker: "832656", show: "true", locale: "", idIndex: 0 };
+      }
+    }
+    item.slot.appendChild(item.script);
+  }
+  function mountTiqetsWidget(host, cityId) {
+    if (!host || !cityId || typeof document === "undefined") return;
+    if (tiqetsActive && tiqetsActive.cityId === cityId && !tiqetsActive.failed) {
+      if (tiqetsActive.box.parentNode !== host) host.appendChild(tiqetsActive.box);
+      tiqetsActive.host = host;
+      return;
+    }
+    destroyTiqetsWidget();
+    tiqetsEmpty(host);
+    var token = ++tiqetsWidgetSeq;
+    var box = h("section", { class: "ts-tiqets-widget", "aria-label": "Popular tours from Tiqets", "data-tiqets-token": String(token) }, [
+      h("p", { class: "ts-tiqets-widget-label" }, [
+        h("span", { class: "ts-ad", text: "Ad" }),
+        h("span", { text: " Prices shown by Tiqets in £. Prices may change." })
+      ])
+    ]);
+    var slot = h("div", { class: "ts-tiqets-widget-slot" });
+    box.appendChild(slot);
+    host.appendChild(box);
+    var script = document.createElement("script");
+    script.async = true;
+    script.charset = "utf-8";
+    script.src = tiqetsWidgetUrl(cityId, "horizontal", 4);
+    script.setAttribute("data-tiqets-loader", String(token));
+    tiqetsActive = { token: token, cityId: cityId, host: host, box: box, slot: slot, script: script, started: false, settled: false, failed: false };
+    if (!tiqetsObserver && typeof MutationObserver === "function" && document.body) {
+      tiqetsObserver = new MutationObserver(function (records) {
+        var relevant = records.some(function (record) {
+          return Array.prototype.some.call(record.addedNodes, function (node) {
+            return node.nodeType === 1 && (node.matches(TIQETS_PARTS + ", .ts-tiqets-widget") ||
+              (tiqetsActive && tiqetsContains(tiqetsActive.box, node)) || !!node.querySelector(TIQETS_PARTS));
+          });
+        });
+        if (relevant) tidyTiqets();
+      });
+      tiqetsObserver.observe(document.body, { childList: true, subtree: true });
+    }
+    /* A removed script still executes when it arrives. The next script waits for it,
+       because Travelpayouts initialises whichever widget script it finds first. */
+    startTiqetsWidget();
+  }
   var TOUR_CHIPS = ["Paris", "Barcelona", "Rome", "Amsterdam", "London", "Edinburgh", "Dublin", "New York"];
   function tourChips() {
     var row = h("div", { class: "ts-tour-chips", role: "group", "aria-label": "Popular destinations" });
@@ -2513,11 +3072,16 @@
   var tourResultsHost = null;
   function fillTourResults(host) {
     if (!host) return;
-    while (host.firstChild) host.removeChild(host.firstChild);
     var dest = String(travelValues.destination || "").trim();
+    var cityId = dest ? tiqetsCityId(dest) : "";
+    if (cityId && tiqetsActive && tiqetsActive.cityId === cityId && !tiqetsActive.failed &&
+        tiqetsActive.host === host && tiqetsActive.box.parentNode === host) return;
+    if (tiqetsActive && (!cityId || tiqetsActive.cityId !== cityId || tiqetsActive.failed)) destroyTiqetsWidget();
+    while (host.firstChild) host.removeChild(host.firstChild);
     if (!dest) host.appendChild(tourChips());
     else {
-      host.appendChild(h("p", { class: "ts-note", text: "Activity prices are not available here yet. Search Tiqets or Klook for " + dest + "." }));
+      if (cityId) mountTiqetsWidget(host, cityId);
+      else host.appendChild(h("p", { class: "ts-note", text: "Activity prices are not available here yet. Search Tiqets or Klook for " + dest + "." }));
     }
   }
   function refreshTourResults() {
@@ -2713,6 +3277,7 @@
         body.appendChild(h("p", { class: "ts-note", text: "No booking partner is available for this search." }));
       }
     }
+    if (travelTab !== "tours" && tiqetsActive) destroyTiqetsWidget();
     content.appendChild(body);
     content.appendChild(foot);
     panel.appendChild(content);

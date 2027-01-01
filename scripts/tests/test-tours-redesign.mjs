@@ -97,6 +97,7 @@ test("no sample tour cards exist in the build, even with the old preview flag", 
     vm.runInContext('travelValues.destination = "Paris"', context);
     const panel = context.renderTab("tours");
     assert.doesNotMatch(panel.textContent, /Sample mock-up/, location.hostname + location.search);
-    assert.match(panel.textContent, /Activity prices are not available here yet/);
+    assert.match(panel.textContent, /Prices shown by Tiqets in £\. Prices may change\./);
+    assert.doesNotMatch(panel.textContent, /Activity prices are not available here yet/);
   }
 });

@@ -2074,3 +2074,11 @@ a.ts-deal-link, a.ts-deal-link:visited { display: inline-flex; align-items: cent
 :root[data-theme="light"] .ts-tour-sample, :root[data-theme="light"] .ts-tour-banner { color: #3D3424; }
 :root[data-theme="light"] .ts-tour-offer, :root[data-theme="light"] .ts-tour-offer:visited { background: #FBF6EA; border-color: #886F30; color: #1A1814; }
 :root[data-theme="light"] .ts-tour-price { color: #3D3424; }
+
+/* Tiqets Popular Tours widget, framed for both themes. */
+.ts-tiqets-widget { display: grid; gap: 8px; padding: 10px; border: 1px solid #C4A574; border-radius: 14px; background: #1C1B18; overflow: hidden; }
+.ts-tiqets-widget-label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; color: #E4D2A8; font-size: 16px; line-height: 1.35; }
+.ts-tiqets-widget-slot { min-width: 0; overflow: hidden; border-radius: 10px; background: #fff; }
+.ts-tiqets-widget-slot iframe { max-width: 100%; }
+:root[data-theme="light"] .ts-tiqets-widget { background: #FFFFFF; border-color: #886F30; }
+:root[data-theme="light"] .ts-tiqets-widget-label { color: #3D3424; }
