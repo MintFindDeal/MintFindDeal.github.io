@@ -2661,6 +2661,11 @@
   window.MintFindBrowse = { go: function (patch) { go(patch); window.scrollTo({ top: 0 }); } };
 
   state = readUrl();
+  /* Help shortcuts can open a particular travel tab: ?category=travel&tab=car_hire */
+  var requestedTab = new URLSearchParams(location.search).get("tab");
+  if (state.category === "travel" && TRAVEL_TABS.some(function (t) { return t[0] === requestedTab; })) {
+    travelTab = requestedTab;
+  }
   if (state.category === "luggage" && new URLSearchParams(location.search).get("category") === "travel") {
     history.replaceState(null, "", urlFor(state));
   }
