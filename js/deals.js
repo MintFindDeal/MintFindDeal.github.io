@@ -1371,6 +1371,31 @@
       });
     });
   }
+  function placesBuiltin(term, kind, fuzzy) {
+    return kind === "car" ? builtinCarPlaces(term) : builtinFlightPlaces(term, fuzzy);
+  }
+  /* If neither the API nor the built-in list finds "London, UK", retry with "London". */
+  function placesFetchWithComma(term, ctrl, kind) {
+    var first = placesFetch(term, ctrl);
+    var text = String(term || "");
+    var comma = text.indexOf(",");
+    var prefix = comma >= 0 ? text.slice(0, comma).trim() : "";
+    if (prefix.length < 2) return first;
+    function retry(res) {
+      if (ctrl && ctrl.signal && ctrl.signal.aborted && res.aborted) return res;
+      if ((res.ok && res.results.length) || placesBuiltin(term, kind, true).length) return res;
+      function finish(second) {
+        var results = second.ok ? second.results : [];
+        if (!results.length) results = placesBuiltin(prefix, kind, true);
+        if (!results.length) return res;
+        return { ok: true, results: results };
+      }
+      var second = placesFetch(prefix, ctrl && ctrl.signal && ctrl.signal.aborted ? (typeof AbortController === "function" ? new AbortController() : null) : ctrl);
+      return second && typeof second.then === "function" ? second.then(finish) : finish(second);
+    }
+    return first && typeof first.then === "function" ? first.then(retry) : retry(first);
+  }
+
   function placesEditDistance(a, b) {
     var m = a.length, n = b.length, prev = [], cur = [], i, j;
     for (j = 0; j <= n; j++) prev[j] = j;
@@ -2005,7 +2030,7 @@
       function run() {
         timer = null;
         if (typeof AbortController === "function") ctrl = new AbortController();
-        var pending = placesFetch(term, ctrl);
+        var pending = placesFetchWithComma(term, ctrl, opts.kind);
         if (pending && typeof pending.then === "function") {
           pending.then(function (res) {
             if (my !== seq) return;
@@ -2086,7 +2111,7 @@
       return !travelAutoState(key);
     }).map(function (key) {
       var term = String(travelValues[key] || "").trim();
-      return placesFetch(term, typeof AbortController === "function" ? new AbortController() : null).then(function (res) {
+      return placesFetchWithComma(term, typeof AbortController === "function" ? new AbortController() : null, key === "pickup" ? "car" : "flight").then(function (res) {
         var kind = key === "pickup" ? "car" : "flight";
         var results = res.ok ? res.results : [];
         if (!results.length) results = kind === "car" ? builtinCarPlaces(term) : builtinFlightPlaces(term, true);

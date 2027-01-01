@@ -201,3 +201,109 @@ test("an empty API answer is unmatched only when the built-in list also fails", 
   assert.equal(h.context.api.kiwiResolvedCode("to"), "AGP");
   assert.equal(h.context.api.kiwiUnresolved("to"), false);
 });
+
+
+const commaCases = [
+  { name: "Flights From", tab: "flights", index: 0, key: "from", text: "London  , UK, England", prefix: "London" },
+  { name: "Flights To", tab: "flights", index: 1, key: "to", text: "Malaga, Unlisted country", prefix: "Malaga" },
+  { name: "DiscoverCars", tab: "car_hire", index: 0, key: "pickup", text: "Malaga, Unlisted country", prefix: "Malaga" },
+  { name: "Economybookings", tab: "car_hire", partner: "economybookings", index: 0, key: "pickup", text: "Malaga, Unlisted country", prefix: "Malaga" },
+  { name: "Tours", tab: "tours", index: 0, key: "destination", text: "Malaga, Unlisted country", prefix: "Malaga" }
+];
+
+for (const c of commaCases) {
+  test(c.name + " retries unmatched comma text with the part before the first comma", async () => {
+    const calls = [];
+    const h = harness(url => {
+      const term = new URL(url).searchParams.get("term");
+      calls.push(term);
+      return jsonResponse(places[term.toLowerCase()] && !term.includes(",") ? places[term.toLowerCase()] : []);
+    });
+    if (c.partner) {
+      const initial = h.context.renderTab(c.tab);
+      all(initial).find(e => e.attrs && e.attrs.id === "ts-pick-" + c.partner).listeners.click();
+    }
+    const panel = h.context.renderTab(c.tab);
+    const inputs = all(panel).filter(e => e.tag === "input");
+    const input = inputs[c.index];
+    input.value = c.text;
+    input.listeners.input();
+    h.flushTimers(200);
+    await flush();
+    assert.deepEqual(calls, [c.text, c.prefix]);
+    assert.equal(h.context.api.travelAuto[c.key].place.name, c.prefix);
+    assert.equal(input.value, c.text);
+    const list = all(panel).find(e => e.attrs && e.attrs.id === "ts-suggest-" + c.key);
+    assert.equal(list.hidden, false);
+    assert.match(list.textContent, new RegExp(c.prefix));
+  });
+}
+
+test("submitting London, UK to Malaga, Spain resolves both before opening Kiwi", async () => {
+  const calls = [];
+  const h = harness(url => {
+    const term = new URL(url).searchParams.get("term");
+    calls.push(term);
+    return jsonResponse(term === "London" ? places.london : term === "Malaga" ? places.malaga : []);
+  });
+  Object.assign(h.context.api.travelValues, { from: "London, UK", to: "Malaga, Spain", out: "2027-01-02", back: "2027-01-09" });
+  await h.context.api.travelResolvePending("kiwi");
+  assert.equal(h.context.api.kiwiResolvedCode("from"), "LON");
+  assert.equal(h.context.api.kiwiResolvedCode("to"), "AGP");
+  assert.deepEqual(calls.sort(), ["London", "London, UK", "Malaga", "Malaga, Spain"]);
+});
+
+test("comma retry is skipped when the API or built-in list already finds the full text", async () => {
+  const calls = [];
+  const h = harness(url => {
+    const term = new URL(url).searchParams.get("term");
+    calls.push(term);
+    return jsonResponse(term === "Somewhere, UK" ? places.london : []);
+  });
+  h.context.api.travelValues.from = "Somewhere, UK";
+  h.context.api.travelValues.to = "London (all airports),";
+  await h.context.api.travelResolvePending("kiwi");
+
+  const c = harness(url => {
+    calls.push(new URL(url).searchParams.get("term"));
+    return jsonResponse([]);
+  });
+  c.context.api.travelValues.pickup = "Malaga, Spain";
+  await c.context.api.travelResolvePending("discovercars");
+  assert.deepEqual(calls, ["Somewhere, UK", "London (all airports),", "Malaga, Spain"]);
+  assert.equal(c.context.api.discoverCarsUrl(), "https://www.discovercars.com/uk/spain/malaga?a_aid=Mintfind&currency=gbp");
+});
+
+test("comma retry uses the built-in list offline and leaves unknown places unmatched", async () => {
+  const h = harness(() => Promise.reject(new Error("offline")));
+  Object.assign(h.context.api.travelValues, { from: "London, UK", to: "Malaga, Spain", pickup: "Lanzarote, Unlisted country" });
+  await h.context.api.travelResolvePending("kiwi");
+  await h.context.api.travelResolvePending("discovercars");
+  assert.equal(h.context.api.kiwiResolvedCode("from"), "LON");
+  assert.equal(h.context.api.kiwiResolvedCode("to"), "AGP");
+  assert.match(h.context.api.discoverCarsUrl(), /lanzarote/);
+
+  const calls = [];
+  const u = harness(url => {
+    calls.push(new URL(url).searchParams.get("term"));
+    return jsonResponse([]);
+  });
+  Object.assign(u.context.api.travelValues, { from: "Unknown village, Somewhere", to: ", UK", pickup: "London, UK" });
+  await u.context.api.travelResolvePending("kiwi");
+  assert.deepEqual(calls, ["Unknown village, Somewhere", ", UK", "Unknown village"]);
+  assert.equal(u.context.api.kiwiResolvedCode("from"), "");
+  assert.equal(u.context.api.kiwiResolvedCode("to"), "");
+});
+
+test("comma retry also resolves pending car hire and tour searches", async () => {
+  const h = harness(url => {
+    const term = new URL(url).searchParams.get("term");
+    return jsonResponse(term === "Malaga" ? places.malaga : []);
+  });
+  h.context.api.travelValues.pickup = "Malaga, Unlisted country";
+  h.context.api.travelValues.destination = "Malaga, Unlisted country";
+  await h.context.api.travelResolvePending("economybookings");
+  await h.context.api.travelResolvePending("tiqets");
+  assert.match(h.context.api.economybookingsUrl(), /idpick=Malaga/);
+  assert.match(h.context.api.tiqetsUrl(), /q=Malaga/);
+});
