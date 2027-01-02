@@ -283,3 +283,46 @@ test("the site reads the daily cache and falls back to the committed snapshot", 
   assert.equal(staleCache.plans.length, 3);
   assert.equal(staleCache.calls.length, 2);
 });
+
+test("MintFind picks sit below the search buttons and disclosure in every travel tab", () => {
+  const { context } = renderer();
+  const views = [
+    ["flights", null, null],
+    ...["discovercars", "economybookings", "getrentacar"].map(p => ["car_hire", "car_hire", p]),
+    ["tours", null, null],
+    ...["yesim", "airalo"].map(p => ["extras", "esims", p]),
+    ["extras", "extra", "transfers"], ["extras", "extra", "claims"]
+  ];
+  for (const [tab, group, partner] of views) {
+    if (group === "extra") vm.runInContext("travelExtra=" + JSON.stringify(partner), context);
+    else if (group) {
+      vm.runInContext("travelPartnerChoice[" + JSON.stringify(group) + "]=" + JSON.stringify(partner), context);
+      if (group === "esims") vm.runInContext('travelExtra="esims"', context);
+    }
+    const els = all(context.renderTab(tab));
+    const buttons = els.flatMap((e, i) => String(e.className).split(" ").includes("ts-search") ? [i] : []);
+    const disclosures = els.flatMap((e, i) => e.className === "ts-partner" ? [i] : []);
+    const tips = els.flatMap((e, i) => e.className === "ts-pick-tip" ? [i] : []);
+    assert.ok(buttons.length && disclosures.length && tips.length, tab + " " + partner);
+    for (const t of tips) {
+      assert.ok(t > Math.max(...buttons), tab + " " + partner + ": pick after search");
+      assert.ok(t > Math.max(...disclosures), tab + " " + partner + ": pick after disclosure");
+    }
+  }
+});
+
+test("empty flight dates show the UK placeholder", () => {
+  const { context } = renderer();
+  let panel = context.renderTab("flights");
+  const date = all(panel).find(e => e.tag === "input" && e.attrs.type === "date");
+  assert.ok(date);
+  date.value = "";
+  date.listeners.change();
+  const shown = all(panel).filter(e => e.className === "ts-date-shown");
+  assert.equal(shown[0].textContent, "dd/mm/yyyy");
+  assert.equal(shown[0].attrs["data-empty"], "true");
+  date.value = "2027-03-25";
+  date.listeners.change();
+  assert.equal(shown[0].textContent, "25/03/2027");
+  assert.equal(shown[0].attrs["data-empty"], undefined);
+});

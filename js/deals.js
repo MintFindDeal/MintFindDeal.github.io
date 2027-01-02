@@ -1784,15 +1784,19 @@
     input.addEventListener("input", save);
     input.addEventListener("change", save);
     var shown = null;
-    function paintUkDate() { if (shown) shown.textContent = ukDateText(input.value); }
+    function paintUkDate() {
+      if (!shown) return;
+      shown.textContent = ukDateText(input.value);
+      if (String(input.value || "")) shown.removeAttribute("data-empty");
+      else shown.setAttribute("data-empty", "true");
+    }
     if (isDate) {
       shown = h("span", { class: "ts-date-shown", "aria-hidden": "true" });
       paintUkDate();
     }
     return h("div", { class: "ts-field" + (isDate ? " ts-field-date" : "") }, [
       h("label", { class: "ts-label", for: id }, [travelIcon(icon), h("span", { text: label })]),
-      input,
-      shown
+      isDate ? h("div", { class: "ts-date-control" }, [input, shown]) : input
     ]);
   }
   function travelPair(a, b) { return h("div", { class: "ts-pair" }, [a, b]); }
@@ -1842,8 +1846,7 @@
         change
       ]),
       row,
-      group === "esims" ? airaloHint : null,
-      travelPick(chosen)
+      group === "esims" ? airaloHint : null
     ]);
   }
   function travelExtrasChoice() {
@@ -3130,10 +3133,10 @@
     tourResultsHost = h("div", { class: "ts-tour-results", "aria-live": "polite" });
     fillTourResults(tourResultsHost);
     body.appendChild(tourResultsHost);
-    body.appendChild(travelPick("tiqets"));
-    body.appendChild(travelPick("klook"));
     body.appendChild(tourFallback());
     body.appendChild(h("p", { class: "ts-partner", text: "You book directly with the partner. MintFind may earn a commission." }));
+    body.appendChild(travelPick("tiqets"));
+    body.appendChild(travelPick("klook"));
   }
 
   function travelPanel(c) {
@@ -3198,8 +3201,8 @@
           body.appendChild(travelPair(outField, backField));
           if (travelMode !== "flights") body.appendChild(travelGuestsField(travelMode));
           var dateNote = h("p", { class: "ts-note", id: hotel ? "ts-date-note" : "ts-flight-note", role: "status", "aria-live": "polite" });
-          outField.children[1].setAttribute("aria-describedby", dateNote.getAttribute("id"));
-          backField.children[1].setAttribute("aria-describedby", dateNote.getAttribute("id"));
+          outField.children[1].children[0].setAttribute("aria-describedby", dateNote.getAttribute("id"));
+          backField.children[1].children[0].setAttribute("aria-describedby", dateNote.getAttribute("id"));
           var updateDates = function () {
             var msg = "";
             var unmatchedFrom = !hotel && kiwiUnresolved("from");
@@ -3231,8 +3234,8 @@
           };
           if (!hotel) updateSharedFlightNote = updateDates;
           [outField, backField].forEach(function (field) {
-            field.children[1].addEventListener("input", updateDates);
-            field.children[1].addEventListener("change", updateDates);
+            field.children[1].children[0].addEventListener("input", updateDates);
+            field.children[1].children[0].addEventListener("change", updateDates);
           });
           updateDates();
           body.appendChild(dateNote);
@@ -3274,7 +3277,6 @@
         }
       }
       if (partner) {
-        if (partner === "kiwi" || partner === "kiwitaxi" || partner === "airhelp") body.appendChild(travelPick(partner));
         var partnerLink = travelSearchLink(partner, {
           text: partner === "airhelp" ? "Check your flight on AirHelp" : null
         });
@@ -3305,6 +3307,7 @@
           ? "You go directly to the partner. MintFind may earn a commission."
           : "You book directly with the partner. MintFind may earn a commission.";
         foot.appendChild(h("p", { class: "ts-partner", text: disclosure }));
+        foot.appendChild(travelPick(partner));
       } else if (travelTab === "flights") {
         body.appendChild(h("p", { class: "ts-note", text: "No booking partner is available for this search." }));
       }

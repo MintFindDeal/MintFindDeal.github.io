@@ -2138,16 +2138,17 @@ a.ts-deal-link, a.ts-deal-link:visited { display: inline-flex; align-items: cent
 .browse-head.is-travel-hero .travel-search { margin-top: 26px; }
 
 .browse-head.is-travel-hero .ts-tabs {
-  display: flex; gap: 4px; padding: 8px 8px 10px; margin: 0;
+  display: flex; gap: 3px; padding: 8px 6px 10px; margin: 0;
   overflow: visible; border-bottom: 1px solid var(--hair);
 }
 .browse-head.is-travel-hero .ts-tabs::-webkit-scrollbar { display: none; }
 .browse-head.is-travel-hero .ts-tab,
 .browse-head.is-travel-hero .ts-tab.is-on {
-  flex: 1 1 0; min-width: 0; min-height: 46px; padding: 0 4px; gap: 0;
+  flex: 1 1 auto; min-width: 44px; min-height: 46px; padding: 0 6px; gap: 0;
+  box-sizing: border-box; justify-content: center; align-items: center;
   border: 1px solid #8a8174; border-radius: 999px;
   background: transparent; color: var(--ink);
-  font: 500 13px/1 var(--sans); white-space: nowrap; box-shadow: none;
+  font: 500 12px/1 var(--sans); letter-spacing: -.015em; white-space: nowrap; box-shadow: none;
 }
 .browse-head.is-travel-hero .ts-tab-icon { display: none; }
 .browse-head.is-travel-hero .ts-tab-icon svg { width: 16px; height: 16px; }
@@ -2212,22 +2213,69 @@ a.ts-deal-link, a.ts-deal-link:visited { display: inline-flex; align-items: cent
 .browse-head.is-travel-hero .crumb { min-width: 0; }
 
 .ts-field-date { position: relative; }
-.ts-date-uk { color: transparent; caret-color: transparent; }
+/* Wrap only the date control so the UK display lines up with the native input. */
+.ts-date-control { position: relative; display: block; width: 100%; min-width: 0; }
+.ts-input.ts-date-uk,
+.ts-input.ts-date-uk:focus,
+.ts-input.ts-date-uk:active {
+  color: transparent !important; -webkit-text-fill-color: transparent !important;
+  caret-color: transparent; text-shadow: none !important; color-scheme: light;
+}
 .ts-date-uk::-webkit-datetime-edit,
 .ts-date-uk::-webkit-datetime-edit-fields-wrapper,
 .ts-date-uk::-webkit-datetime-edit-text,
 .ts-date-uk::-webkit-datetime-edit-month-field,
 .ts-date-uk::-webkit-datetime-edit-day-field,
-.ts-date-uk::-webkit-datetime-edit-year-field { color: transparent; }
-.ts-date-shown {
-  position: absolute; left: 14px; bottom: 0; height: 54px; display: flex; align-items: center;
-  pointer-events: none; font-size: 16px; color: var(--ink);
+.ts-date-uk::-webkit-datetime-edit-year-field {
+  color: transparent !important; -webkit-text-fill-color: transparent !important;
+  background: transparent !important; text-shadow: none !important; opacity: 0 !important;
 }
-.browse-head.is-travel-hero .ts-input { position: relative; }
-
-.ts-date-shown { color: #1a1814; }
-:root[data-theme="dark"] .ts-date-shown { color: #1a1814; }
+.ts-date-shown {
+  position: absolute; left: 2px; right: 42px; top: 2px; bottom: 2px;
+  display: flex; align-items: center; padding-left: 12px;
+  pointer-events: none; font-size: 16px; line-height: 1; white-space: nowrap;
+  background: #fff; color: #1a1814; border-radius: 10px 0 0 10px; z-index: 1;
+}
+.ts-date-shown[data-empty="true"] { color: #5c564c; }
 @media (max-width: 380px) {
   .browse-head.is-travel-hero .ts-tab,
   .browse-head.is-travel-hero .ts-tab.is-on { font-size: 11px; padding: 0 2px; letter-spacing: -.01em; }
+}
+
+@media (max-width: 380px) {
+  .browse-head.is-travel-hero .ts-tabs { gap: 2px; padding-left: 4px; padding-right: 4px; }
+  .browse-head.is-travel-hero .ts-tab,
+  .browse-head.is-travel-hero .ts-tab.is-on {
+    font-size: 11px; padding: 0 3px; letter-spacing: -.025em;
+  }
+}
+.browse-head.is-travel-hero .ts-foot > .ts-pick-tip { margin-top: 12px; }
+
+@media (max-width: 600px) {
+  .browse-head.is-travel-hero .travel-hero { height: 246px; }
+  .browse-head.is-travel-hero .crumb { padding-top: 2px; }
+  .browse-head.is-travel-hero h1.travel-hero-title { margin-top: 4px; font-size: clamp(2.6rem, 11.8vw, 3.2rem); }
+  .browse-head.is-travel-hero .travel-search { margin-top: 14px; }
+  .browse-head.is-travel-hero .ts-panel { padding-top: 12px; }
+  .browse-head.is-travel-hero .ts-body { gap: 10px; }
+  .browse-head.is-travel-hero .ts-heading { font-size: 25px; }
+  .browse-head.is-travel-hero .ts-field { gap: 3px; }
+  .browse-head.is-travel-hero .ts-label { font-size: 16px; line-height: 1.25; }
+  .browse-head.is-travel-hero .ts-input { min-height: 48px; padding-top: 7px; padding-bottom: 7px; box-sizing: border-box; }
+}
+/* Keep the date, calendar and focus ring apart on narrow phones. */
+.browse-head.is-travel-hero .ts-field-date { gap: 6px; }
+.browse-head.is-travel-hero .ts-input.ts-date-uk { padding-left: 10px; padding-right: 8px; }
+.browse-head.is-travel-hero .ts-date-uk::-webkit-calendar-picker-indicator { width: 24px; height: 24px; margin: 0; padding: 2px; }
+.browse-head.is-travel-hero .ts-date-shown { right: 36px; padding-left: 10px; font-size: 15px; overflow: hidden; }
+.browse-head.is-travel-hero .ts-date-uk:focus-visible { outline: 3px solid #886F30; outline-offset: 0; }
+:root[data-theme="dark"] .browse-head.is-travel-hero .ts-date-uk:focus-visible { outline-color: #E4D2A8; }
+@media (max-width: 380px) {
+  .browse-head.is-travel-hero .ts-pair { gap: 8px; }
+  .browse-head.is-travel-hero .ts-input.ts-date-uk { padding-left: 8px; padding-right: 6px; }
+  .browse-head.is-travel-hero .ts-date-uk::-webkit-calendar-picker-indicator { width: 22px; height: 22px; }
+  .browse-head.is-travel-hero .ts-date-shown { right: 32px; padding-left: 8px; font-size: 14px; }
+}
+@media (max-width: 359px) {
+  .browse-head.is-travel-hero .ts-pair { grid-template-columns: minmax(0, 1fr); }
 }
