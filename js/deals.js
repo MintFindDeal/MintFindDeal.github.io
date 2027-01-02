@@ -2291,7 +2291,7 @@
           { headers: headers }, true);
       }
       var pending = cached.catch(function () {
-        return airaloRead("/assets/airalo-esim.json?v=20270101f", {}, false);
+        return airaloRead("/assets/airalo-esim.json?v=20270102a", {}, false);
       });
       airaloPromise = pending;
       pending.then(function (data) { if (airaloPromise === pending) airaloLoaded = data; }, function () {});
@@ -3290,6 +3290,11 @@
     travelEl.appendChild(h("p", { class: "travel-gear-link" }, [
       "Packing for your trip? ",
       h("a", { href: "/deals/?category=luggage", text: "Shop luggage and travel gear" })
+    ]));
+    travelEl.appendChild(h("p", { class: "travel-guide-links" }, [
+      h("a", { href: "/esim/spain/", text: "Cheap eSIM for Spain" }),
+      " · ",
+      h("a", { href: "/car-hire-spain-portugal/", text: "Car hire in Spain and Portugal: tips" })
     ]));
   }
   var travelCounts = null;

@@ -33,7 +33,7 @@ test("no service worker is shipped or registered", () => {
 });
 
 test("every page opens in light mode by default and ignores the legacy theme key", () => {
-  assert.equal(pages.length, 14);
+  assert.equal(pages.length, 17);
   for (const p of pages) {
     const s = read(p);
     assert.match(s, /^<html lang="en-GB">/m, p);

@@ -30,13 +30,13 @@ const newsletter = read("js/newsletter.js");
 const Codes = require("../../js/codes.js");
 
 test("every page opens in light mode unless a choice is already stored", () => {
-  assert.equal(pages.length, 14);
+  assert.equal(pages.length, 17);
   for (const p of pages) {
     const s = read(p);
     assert.doesNotMatch(s, /prefers-color-scheme/, p);
     assert.match(s, /localStorage\.getItem\("mf-theme-choice"\)/, p);
     assert.match(s, /localStorage\.removeItem\("mintfind\.theme"\)/, p);
-    assert.match(s, /dedupe\.js\?v=20270101f/, p);
+    assert.match(s, /dedupe\.js\?v=20270102a/, p);
     const dedupeAt = s.indexOf("/js/dedupe.js");
     const liveAt = s.indexOf("/js/live-deals.js");
     assert.ok(dedupeAt > 0 && dedupeAt < liveAt, p);

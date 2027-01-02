@@ -26,7 +26,7 @@ const css = read("css/styles.css");
 const deals = read("js/deals.js");
 
 test("no page renders an All / New / Used condition tab bar or a ?condition= link", () => {
-  assert.equal(pages.length, 14);
+  assert.equal(pages.length, 17);
   for (const p of pages) {
     const s = read(p);
     assert.doesNotMatch(s, /aria-label="Condition"/, p);
@@ -79,13 +79,13 @@ test("discount codes page stays: 15% floor, active and expiry checks", () => {
   assert.match(read("index.html"), /href="\/codes\/"/);
 });
 
-test("cache busting: every page loads CSS and JS with ?v=20270101f and nothing older", () => {
+test("cache busting: every page loads CSS and JS with ?v=20270102a and nothing older", () => {
   let n = 0;
   for (const p of pages) {
     const s = read(p);
     const refs = [...s.matchAll(/(?:href|src)="\/(?:css|js)\/[a-z-]+\.(?:css|js)(\?[^"]*)?"/g)];
     assert.ok(refs.length > 0, p);
-    for (const m of refs) { assert.equal(m[1], "?v=20270101f", p + " " + m[0]); n++; }
+    for (const m of refs) { assert.equal(m[1], "?v=20270102a", p + " " + m[0]); n++; }
   }
   assert.ok(n >= 14 * 7);
 });

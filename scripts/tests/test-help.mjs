@@ -95,7 +95,7 @@ function render() {
 
 test("every website page loads the help script", () => {
   const pages = htmlPages();
-  assert.equal(pages.length, 14);
+  assert.equal(pages.length, 17);
   for (const p of pages) {
     const matches = read(p).match(/<script src="\/js\/help\.js\?v=[^"]+" defer>/g) || [];
     assert.equal(matches.length, 1, p);

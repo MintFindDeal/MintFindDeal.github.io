@@ -61,7 +61,7 @@ test("Top deals with no category can mix shelves", () => {
 
 test("All in the category row is a real link home, and the homepage marks it current", () => {
   const pages = htmlPages();
-  assert.equal(pages.length, 14);
+  assert.equal(pages.length, 17);
   for (const p of pages) {
     const s = read(p);
     assert.match(s, /data-cat="all" href="\/"/, p);

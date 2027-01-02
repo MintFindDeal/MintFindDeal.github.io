@@ -1,0 +1,31 @@
+.seo-disclosure {
+  border-left: 3px solid var(--gold);
+  padding: .7rem .9rem;
+  margin: 0 0 1.4rem;
+  background: color-mix(in srgb, var(--gold) 10%, transparent);
+}
+.seo-table { width: 100%; border-collapse: collapse; margin: .6rem 0 1rem; font-size: .95rem; }
+.seo-table th, .seo-table td { text-align: left; padding: .55rem .4rem; border-bottom: 1px solid color-mix(in srgb, var(--gold) 35%, transparent); vertical-align: top; }
+.seo-table th { color: var(--gold); font-weight: 600; }
+.ad-label { display: inline-block; margin-left: .25rem; padding: .05rem .35rem; border: 1px solid var(--gold); border-radius: 999px; font-size: .72rem; letter-spacing: .04em; color: var(--gold); }
+.seo-cta { display: inline-flex; align-items: center; gap: .3rem; }
+.seo-destinations, .seo-deals, .seo-links { padding-left: 1.1rem; }
+.seo-deals { list-style: none; padding-left: 0; }
+.seo-deals li { padding: .7rem 0; border-bottom: 1px solid color-mix(in srgb, var(--gold) 28%, transparent); }
+.seo-deals a { font-weight: 600; }
+.seo-deals p { margin: .25rem 0 0; }
+.seo-note { margin-top: 1.4rem; }
+.seo-status:empty { display: none; }
+@media (max-width: 520px) {
+  .seo-table { display: block; overflow-x: auto; }
+}
+.seo-table { table-layout: auto; }
+.seo-table th, .seo-table td { white-space: nowrap; }
+
+.seo-checked { display: block; font-size: .78rem; margin-top: .2rem; }
+.seo-table th, .seo-table td { white-space: nowrap; }
+
+.seo-plans { list-style: none; padding: 0; margin: .4rem 0 1rem; }
+.seo-plans li { padding: .85rem 0; border-bottom: 1px solid color-mix(in srgb, var(--gold) 32%, transparent); }
+.seo-plan-title { margin: 0; font-weight: 650; }
+.seo-plan-meta { margin: .2rem 0 .35rem; }
