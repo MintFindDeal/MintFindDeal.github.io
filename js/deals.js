@@ -1103,6 +1103,67 @@
     render(true);
   }
 
+  /* Category photo heroes reuse the Travel hero element, layers and styles. */
+  var CATEGORY_HEROES = {
+    "all": {"file": "all", "sub": "Browse every category of new and used items.", "credit": "Photo: Robert Grant / Pexels"},
+    "luggage": {"file": "luggage", "sub": "Suitcases, bags and holiday essentials.", "credit": "Photo: Daka / Pexels"},
+    "clothing": {"file": "clothing", "sub": "Everyday clothes, outerwear and shoes.", "credit": "Photo: MART PRODUCTION / Pexels"},
+    "home": {"file": "home", "sub": "Furniture, lighting and things for your home.", "credit": "Photo: Sharath G. / Pexels"},
+    "electricals": {"file": "electricals", "sub": "Audio, phones, computers and home appliances.", "credit": "Photo: Daniel Reche / Pexels"},
+    "jewellery": {"file": "jewellery", "sub": "Rings, necklaces, earrings and watches.", "credit": "Photo: Jacob Yavin / Pexels"},
+    "outdoor": {"file": "outdoor", "sub": "Camping equipment and gear for the outdoors.", "credit": "Photo: Lukas Seitz / Pexels"},
+    "sports": {"file": "sports", "sub": "Training equipment, sportswear and sports gear.", "credit": "Photo: Arbiansyah Sulud / Pexels"},
+    "beauty": {"file": "beauty", "sub": "Fragrance, skincare, makeup and hair care.", "credit": "Photo: hani almuzaini / Pexels"},
+    "office": {"file": "office", "sub": "Furniture, equipment and stationery for your desk.", "credit": "Photo: Hilal Cavus / Pexels"}
+  };
+  function categoryHeroKey() {
+    if (state.saved || state.category === "travel") return null;
+    if (!state.category) return "all";
+    return Object.prototype.hasOwnProperty.call(CATEGORY_HEROES, state.category) ? state.category : null;
+  }
+  function clearCategoryHero() {
+    var head = document.querySelector(".browse-head");
+    if (!head || !head.classList.contains("is-category-hero")) return;
+    head.classList.remove("is-category-hero");
+    head.classList.remove("is-travel-hero");
+    var hero = document.getElementById("travel-hero");
+    if (hero) { clear(hero); hero.hidden = true; }
+    var credit = document.getElementById("footer-photo-credit");
+    if (credit) credit.hidden = true;
+    els.lede.hidden = false;
+  }
+  function setCategoryHero() {
+    var key = categoryHeroKey();
+    var head = document.querySelector(".browse-head");
+    var hero = document.getElementById("travel-hero");
+    if (!head || !hero) return;
+    if (!key) { clearCategoryHero(); return; }
+    var ph = CATEGORY_HEROES[key];
+    var tag = "category_" + key;
+    head.classList.add("is-travel-hero");
+    head.classList.add("is-category-hero");
+    els.title.classList.remove("travel-hero-title");
+    hero.setAttribute("data-photo", tag);
+    var existing = hero.querySelector(".travel-hero-layer");
+    var layers = hero.querySelectorAll(".travel-hero-layer");
+    if (!existing || layers.length !== 1 || existing.getAttribute("data-photo") !== tag) {
+      clear(hero);
+      var pic = h("picture", { class: "travel-hero-layer is-on", "data-photo": tag });
+      var source = document.createElement("source");
+      source.type = "image/webp";
+      source.srcset = "/assets/category-heroes/" + ph.file + ".webp";
+      pic.appendChild(source);
+      pic.appendChild(h("img", { src: "/assets/category-heroes/" + ph.file + ".jpg", alt: "", width: "1000", height: "600", fetchpriority: "high", decoding: "async" }));
+      /* Append the picture after its source and image are together, so the browser picks WebP first. */
+      hero.appendChild(pic);
+    }
+    hero.hidden = false;
+    els.lede.textContent = state.q ? "Showing matches for “" + state.q + "”." : ph.sub;
+    els.lede.hidden = false;
+    var credit = document.getElementById("footer-photo-credit");
+    if (credit) { credit.textContent = ph.credit; credit.hidden = false; }
+  }
+
   function setHead() {
     var d = state.category ? dept(state.category) : null;
     var sec = state.section ? sectionMeta(state.section) : null;
@@ -1139,6 +1200,7 @@
       var on = !!(d && a.getAttribute("data-cat") === d.key);
       a.setAttribute("aria-current", on ? "true" : "false");
     });
+    setCategoryHero();
   }
 
   /* Quick filters above the results: Under £10 / £20 / £30 / £40 / £50 (total you pay) and "Shop for"
@@ -2326,7 +2388,7 @@
           { headers: headers }, true);
       }
       var pending = cached.catch(function () {
-        return airaloRead("/assets/airalo-esim.json?v=20270102b", {}, false);
+        return airaloRead("/assets/airalo-esim.json?v=20270102c", {}, false);
       });
       airaloPromise = pending;
       pending.then(function (data) { if (airaloPromise === pending) airaloLoaded = data; }, function () {});
@@ -3369,6 +3431,8 @@
   function setTravelHero(on) {
     var head = document.querySelector(".browse-head");
     if (!head) return;
+    if (!on && categoryHeroKey()) { setCategoryHero(); return; }
+    if (on) clearCategoryHero();
     head.classList.toggle("is-travel-hero", !!on);
     var hero = document.getElementById("travel-hero");
     if (hero) hero.hidden = !on;

@@ -2279,3 +2279,67 @@ a.ts-deal-link, a.ts-deal-link:visited { display: inline-flex; align-items: cent
 @media (max-width: 359px) {
   .browse-head.is-travel-hero .ts-pair { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Category photo heroes: shared Travel hero component, with stronger contrast over bright photos. */
+.browse-head.is-travel-hero.is-category-hero { padding: 0; margin-bottom: 16px; }
+.browse-head.is-travel-hero.is-category-hero .travel-hero { bottom: 0; height: auto; }
+.browse-head.is-travel-hero.is-category-hero .wrap {
+  display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start;
+  min-height: 240px; padding-bottom: 20px; box-sizing: border-box;
+}
+.browse-head.is-travel-hero.is-category-hero .crumb { padding-top: 2px; margin-bottom: 0; }
+.browse-head.is-travel-hero.is-category-hero h1#browse-title {
+  margin: auto 0 0; padding-top: 4px; max-width: none;
+  font-family: var(--serif); font-weight: 500; font-size: clamp(2.6rem, 12vw, 3.2rem);
+  line-height: .98; letter-spacing: -.015em; color: #fffaf0; overflow-wrap: anywhere;
+}
+.browse-head.is-travel-hero.is-category-hero #browse-lede {
+  display: block; position: static; width: auto; height: auto; max-width: 60ch;
+  margin: 10px 0 0; padding: 0; overflow: visible; clip-path: none; white-space: normal;
+  font-size: 16px; line-height: 1.35; color: #fffaf0; overflow-wrap: anywhere;
+}
+.browse-head.is-travel-hero .crumb a:focus-visible { outline: 3px solid #fffaf0; outline-offset: 2px; }
+@media (min-width: 720px) {
+  .browse-head.is-travel-hero.is-category-hero .wrap { min-height: 300px; padding-bottom: 32px; }
+  .browse-head.is-travel-hero.is-category-hero h1#browse-title { font-size: 4rem; }
+}
+.browse-head.is-travel-hero .travel-hero[data-photo="category_all"]::after {
+  background: linear-gradient(90deg, rgba(12,11,9,0.65) 0%, rgba(12,11,9,0.65) 80%, rgba(12,11,9,0.48) 100%);
+}
+.browse-head.is-travel-hero .travel-hero[data-photo="category_all"] img { object-position: 50% 50%; }
+.browse-head.is-travel-hero .travel-hero[data-photo="category_luggage"]::after {
+  background: linear-gradient(90deg, rgba(12,11,9,0.68) 0%, rgba(12,11,9,0.68) 80%, rgba(12,11,9,0.60) 100%);
+}
+.browse-head.is-travel-hero .travel-hero[data-photo="category_luggage"] img { object-position: 50% 50%; }
+.browse-head.is-travel-hero .travel-hero[data-photo="category_clothing"]::after {
+  background: linear-gradient(90deg, rgba(12,11,9,0.76) 0%, rgba(12,11,9,0.76) 65%, rgba(12,11,9,0.54) 100%);
+}
+.browse-head.is-travel-hero .travel-hero[data-photo="category_clothing"] img { object-position: 50% 50%; }
+.browse-head.is-travel-hero .travel-hero[data-photo="category_home"]::after {
+  background: linear-gradient(90deg, rgba(12,11,9,0.78) 0%, rgba(12,11,9,0.78) 65%, rgba(12,11,9,0.56) 100%);
+}
+.browse-head.is-travel-hero .travel-hero[data-photo="category_home"] img { object-position: 50% 50%; }
+.browse-head.is-travel-hero .travel-hero[data-photo="category_electricals"]::after {
+  background: linear-gradient(90deg, rgba(12,11,9,0.40) 0%, rgba(12,11,9,0.40) 65%, rgba(12,11,9,0.28) 100%);
+}
+.browse-head.is-travel-hero .travel-hero[data-photo="category_electricals"] img { object-position: 50% 50%; }
+.browse-head.is-travel-hero .travel-hero[data-photo="category_jewellery"]::after {
+  background: linear-gradient(90deg, rgba(12,11,9,0.65) 0%, rgba(12,11,9,0.65) 80%, rgba(12,11,9,0.48) 100%);
+}
+.browse-head.is-travel-hero .travel-hero[data-photo="category_jewellery"] img { object-position: 25% 50%; }
+.browse-head.is-travel-hero .travel-hero[data-photo="category_outdoor"]::after {
+  background: linear-gradient(90deg, rgba(12,11,9,0.60) 0%, rgba(12,11,9,0.60) 80%, rgba(12,11,9,0.48) 100%);
+}
+.browse-head.is-travel-hero .travel-hero[data-photo="category_outdoor"] img { object-position: 50% 50%; }
+.browse-head.is-travel-hero .travel-hero[data-photo="category_sports"]::after {
+  background: linear-gradient(90deg, rgba(12,11,9,0.65) 0%, rgba(12,11,9,0.65) 80%, rgba(12,11,9,0.48) 100%);
+}
+.browse-head.is-travel-hero .travel-hero[data-photo="category_sports"] img { object-position: 50% 50%; }
+.browse-head.is-travel-hero .travel-hero[data-photo="category_beauty"]::after {
+  background: linear-gradient(90deg, rgba(12,11,9,0.65) 0%, rgba(12,11,9,0.65) 80%, rgba(12,11,9,0.48) 100%);
+}
+.browse-head.is-travel-hero .travel-hero[data-photo="category_beauty"] img { object-position: 50% 50%; }
+.browse-head.is-travel-hero .travel-hero[data-photo="category_office"]::after {
+  background: linear-gradient(90deg, rgba(12,11,9,0.76) 0%, rgba(12,11,9,0.76) 65%, rgba(12,11,9,0.54) 100%);
+}
+.browse-head.is-travel-hero .travel-hero[data-photo="category_office"] img { object-position: 50% 50%; }
