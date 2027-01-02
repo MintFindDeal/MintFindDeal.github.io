@@ -30,7 +30,7 @@ test("each evergreen page has SEO tags, disclosure, last updated and shared chro
     assert.match(s, /newsletter\.js\?v=20270102a/, p);
     assert.match(s, /help\.js\?v=20270102a/, p);
     assert.doesNotMatch(s, /signup-form-v2/, p);
-    assert.doesNotMatch(s, /hand-checked/i, p);
+    assert.doesNotMatch(s, /hand[- ]*checked/i, p);
     assert.doesNotMatch(s, /best price|cheapest guaranteed|\bRRP\b/i, p);
     assert.match(s, /Every deal checked/, p);
     assert.match(s, /\/esim\/spain\//, p);

@@ -5,7 +5,7 @@ import { renderDigest } from "../deals-digest.mjs";
 
 const root = new URL("../../", import.meta.url);
 
-test("deals email uses checked wording without hand-picked claims", () => {
+test("deals email uses checked wording without old selection or checking claims", () => {
   const files = [
     "scripts/deals-digest.mjs", "scripts/send-deals-email.mjs",
     "scripts/build-weekly-email.mjs", "scripts/send-confirm-email.mjs",
