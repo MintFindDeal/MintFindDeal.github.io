@@ -27,8 +27,8 @@ test("each evergreen page has SEO tags, disclosure, last updated and shared chro
     assert.match(s, /theme-toggle/, p);
     assert.match(s, /site-header/, p);
     assert.match(s, /site-footer/, p);
-    assert.match(s, /newsletter\.js\?v=20270102a/, p);
-    assert.match(s, /help\.js\?v=20270102a/, p);
+    assert.match(s, /newsletter\.js\?v=20270102b/, p);
+    assert.match(s, /help\.js\?v=20270102b/, p);
     assert.doesNotMatch(s, /signup-form-v2/, p);
     assert.doesNotMatch(s, /hand[- ]*checked/i, p);
     assert.doesNotMatch(s, /best price|cheapest guaranteed|\bRRP\b/i, p);

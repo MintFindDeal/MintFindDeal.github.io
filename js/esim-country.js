@@ -64,7 +64,7 @@
       cached = read(String(cfg.SUPABASE_URL).replace(/\/+$/, "") + "/rest/v1/airalo_prices?id=eq.1&select=data", { headers: headers }, true);
     }
     return cached.catch(function () {
-      return read("/assets/airalo-esim.json?v=20270102a", {}, false);
+      return read("/assets/airalo-esim.json?v=20270102b", {}, false);
     });
   }
 

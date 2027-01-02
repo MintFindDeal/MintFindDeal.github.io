@@ -1121,7 +1121,7 @@
         els.note.hidden = false;
         clear(els.note);
         /* Short line only. The full travel pricing explanation stays on /how-we-price/. */
-        els.note.appendChild(document.createTextNode("Book flights, car hire, trips and travel extras. "));
+        els.note.appendChild(h("span", { class: "travel-note-lead", text: "Book flights, car hire, trips and travel extras. " }));
         els.note.appendChild(h("a", { href: "/how-we-price/", text: "How we price travel" }));
       } else {
         els.note.hidden = true;
@@ -1768,24 +1768,38 @@
   var ICON_PLANE = "M3 13.5 21 8l-5.2 9.2-2.2-4.2-4.6 1.6 1.2-2.6z";
   var ICON_CAR = "M4 15v-3l2-5h12l2 5v3M4 15h16M7 15v2M17 15v2";
   var ICON_GLOBE = "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z";
+  function ukDateText(iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ""));
+    return m ? m[3] + "/" + m[2] + "/" + m[1] : "dd/mm/yyyy";
+  }
   function travelField(label, icon, key, opts) {
     opts = opts || {};
     var id = "ts-field-" + (++travelFieldSeq);
-    var input = h("input", { class: "ts-input", id: id, type: opts.type || "text", autocomplete: "off",
+    var isDate = opts.type === "date";
+    var input = h("input", { class: "ts-input" + (isDate ? " ts-date-uk" : ""), id: id, type: opts.type || "text", autocomplete: "off",
+      lang: isDate ? "en-GB" : null,
       value: travelValues[key] || null, placeholder: opts.placeholder || null, min: opts.min || null, list: opts.list || null });
     input.value = travelValues[key] || "";
-    function save() { travelValues[key] = input.value; travelRefreshLinks(); if (key === "destination") refreshTourResults(); }
+    function save() { travelValues[key] = input.value; travelRefreshLinks(); if (key === "destination") refreshTourResults(); if (isDate) paintUkDate(); }
     input.addEventListener("input", save);
     input.addEventListener("change", save);
-    return h("div", { class: "ts-field" }, [
+    var shown = null;
+    function paintUkDate() { if (shown) shown.textContent = ukDateText(input.value); }
+    if (isDate) {
+      shown = h("span", { class: "ts-date-shown", "aria-hidden": "true" });
+      paintUkDate();
+    }
+    return h("div", { class: "ts-field" + (isDate ? " ts-field-date" : "") }, [
       h("label", { class: "ts-label", for: id }, [travelIcon(icon), h("span", { text: label })]),
-      input
+      input,
+      shown
     ]);
   }
   function travelPair(a, b) { return h("div", { class: "ts-pair" }, [a, b]); }
   function travelAirportList() {
     return h("datalist", { id: "ts-airports" }, KIWI_PLACE_NAMES.map(function (n) { return h("option", { value: n }); }));
   }
+  var travelChoiceOpen = {};
   /* Small "Search with" choice: radio pills, the first partner preselected. */
   function travelChoice(group, label) {
     var keys = TRAVEL_CHOICES[group];
@@ -1794,7 +1808,7 @@
       var on = travelPartnerChoice[group] === key;
       var b = h("button", { class: "ts-pill", type: "button", role: "radio", id: "ts-pick-" + key, "aria-checked": on ? "true" : "false",
         tabindex: on ? "0" : "-1", "data-choice": key }, [h("span", { text: TRAVEL_PARTNER_NAMES[key] })]);
-      function pick() { travelPartnerChoice[group] = key; redrawTravel(null, "ts-pick-" + key); }
+      function pick() { travelPartnerChoice[group] = key; travelChoiceOpen[group] = false; redrawTravel(null, "ts-change-" + group); }
       b.addEventListener("click", pick);
       b.addEventListener("keydown", function (e) {
         var i = keys.indexOf(travelPartnerChoice[group]), next = null;
@@ -1807,11 +1821,29 @@
       });
       row.appendChild(b);
     });
+    /* Compact picker: "Search with X" and a Change button. The partner pills stay in the page and open on Change. */
+    var chosen = travelPartnerChoice[group];
+    var open = !!travelChoiceOpen[group];
+    row.hidden = !open;
+    row.className += " ts-pills-compact";
+    row.id = "ts-choice-list-" + group;
+    var change = h("button", { class: "ts-change", type: "button", id: "ts-change-" + group,
+      "aria-expanded": open ? "true" : "false", "aria-controls": row.id,
+      "aria-label": "Change who you search with. Currently " + TRAVEL_PARTNER_NAMES[chosen] }, ["Change"]);
+    change.addEventListener("click", function () {
+      travelChoiceOpen[group] = !open;
+      redrawTravel(null, travelChoiceOpen[group] ? "ts-pick-" + chosen : "ts-change-" + group);
+    });
     return h("div", { class: "ts-choice" }, [
-      h("p", { class: "ts-choice-label", id: "ts-choice-" + group, text: label }),
+      h("div", { class: "ts-choice-head" }, [
+        h("p", { class: "ts-choice-label", id: "ts-choice-" + group }, [
+          label + " ", h("strong", { text: TRAVEL_PARTNER_NAMES[chosen] })
+        ]),
+        change
+      ]),
       row,
       group === "esims" ? airaloHint : null,
-      travelPick(travelPartnerChoice[group])
+      travelPick(chosen)
     ]);
   }
   function travelExtrasChoice() {
@@ -2291,7 +2323,7 @@
           { headers: headers }, true);
       }
       var pending = cached.catch(function () {
-        return airaloRead("/assets/airalo-esim.json?v=20270102a", {}, false);
+        return airaloRead("/assets/airalo-esim.json?v=20270102b", {}, false);
       });
       airaloPromise = pending;
       pending.then(function (data) { if (airaloPromise === pending) airaloLoaded = data; }, function () {});
@@ -3284,6 +3316,81 @@
     wrap.appendChild(panel);
     return wrap;
   }
+  var TRAVEL_HERO_PHOTOS = {
+    flights: { webp: "/assets/travel/flights-sunset.webp", jpg: "/assets/travel/flights-sunset.jpg", w: 1000, h: 600, credit: "Photo: Garrison Gao / Pexels" },
+    car_hire: { webp: "/assets/travel/coastal-road.webp", jpg: "/assets/travel/coastal-road.jpg", w: 1000, h: 866, credit: "Photo: Vaibhav Sahu / Pexels" },
+    tours: { webp: "/assets/travel/tours-colosseum.webp", jpg: "/assets/travel/tours-colosseum.jpg", w: 1000, h: 573, credit: "Photo: Gammel Knecht / Pexels" },
+    extras: { webp: "/assets/travel/extras-luggage.webp", jpg: "/assets/travel/extras-luggage.jpg", w: 1000, h: 810, credit: "Photo: Arturo A / Pexels" }
+  };
+  var travelHeroPreloaded = false;
+  function travelHeroLayer(tab, on) {
+    var ph = TRAVEL_HERO_PHOTOS[tab];
+    var pic = h("picture", { class: "travel-hero-layer" + (on ? " is-on" : ""), "data-photo": tab });
+    var src = document.createElement("source");
+    src.type = "image/webp";
+    src.srcset = ph.webp;
+    var img = h("img", { src: ph.jpg, alt: "", width: String(ph.w), height: String(ph.h), decoding: "async" });
+    pic.appendChild(src);
+    pic.appendChild(img);
+    return pic;
+  }
+  function preloadTravelHeroes() {
+    if (travelHeroPreloaded) return;
+    travelHeroPreloaded = true;
+    var hero = document.getElementById("travel-hero");
+    if (!hero || hero.hidden) return;
+    Object.keys(TRAVEL_HERO_PHOTOS).forEach(function (tab) {
+      if (hero.querySelector('[data-photo="' + tab + '"]')) return;
+      hero.appendChild(travelHeroLayer(tab, false));
+    });
+  }
+  function scheduleTravelHeroPreload() {
+    if (travelHeroPreloaded) return;
+    var run = function () { preloadTravelHeroes(); };
+    if (window.requestIdleCallback) window.requestIdleCallback(run, { timeout: 1800 });
+    else window.setTimeout(run, 400);
+  }
+  function setTravelHeroPhoto(tab) {
+    var hero = document.getElementById("travel-hero");
+    if (!hero || !TRAVEL_HERO_PHOTOS[tab]) return;
+    hero.setAttribute("data-photo", tab);
+    if (!hero.querySelector('[data-photo="' + tab + '"]')) hero.appendChild(travelHeroLayer(tab, false));
+    var layers = hero.querySelectorAll(".travel-hero-layer");
+    for (var j = 0; j < layers.length; j++) {
+      layers[j].classList.toggle("is-on", layers[j].getAttribute("data-photo") === tab);
+    }
+    var credit = document.getElementById("footer-photo-credit");
+    if (credit) credit.textContent = TRAVEL_HERO_PHOTOS[tab].credit;
+  }
+  /* Photo hero (variant A): shown only on the Travel & Holiday page. */
+  function setTravelHero(on) {
+    var head = document.querySelector(".browse-head");
+    if (!head) return;
+    head.classList.toggle("is-travel-hero", !!on);
+    var hero = document.getElementById("travel-hero");
+    if (hero) hero.hidden = !on;
+    if (on) { setTravelHeroPhoto(travelTab); scheduleTravelHeroPreload(); }
+    var credit = document.getElementById("footer-photo-credit");
+    if (credit) credit.hidden = !on;
+    var title = document.getElementById("browse-title");
+    var lede = document.getElementById("browse-lede");
+    if (!title) return;
+    if (on) {
+      if (!title.classList.contains("travel-hero-title")) {
+        title.classList.add("travel-hero-title");
+        clear(title);
+        title.appendChild(document.createTextNode("Where will you "));
+        title.appendChild(document.createElement("br"));
+        title.appendChild(h("em", { text: "go next?" }));
+      }
+      if (lede) lede.hidden = true;
+    } else if (title.classList.contains("travel-hero-title")) {
+      title.classList.remove("travel-hero-title");
+      if (lede) lede.hidden = false;
+      setHead();
+    }
+  }
+
   function appendTravelExtras() {
     var deals = travelDeals();
     if (deals) travelEl.appendChild(deals);
@@ -3305,10 +3412,10 @@
     var content = wrap.querySelector(".ts-form");
     if (content) content.className += " ts-fade";
     travelEl.appendChild(wrap);
-    if (state.category === "travel" && !state.saved) appendTravelExtras();
+    if (state.category === "travel" && !state.saved) { appendTravelExtras(); setTravelHeroPhoto(travelTab); }
     travelEl.hidden = false;
     var t = focusId ? document.getElementById(focusId) : focusKey && document.getElementById("ts-tab-" + focusKey);
-    if (t && focusId && (focusId.indexOf("ts-pick-") === 0 || focusId.indexOf("ts-mode-") === 0)) t.focus({ preventScroll: true });
+    if (t && focusId && (focusId.indexOf("ts-pick-") === 0 || focusId.indexOf("ts-mode-") === 0 || focusId.indexOf("ts-change-") === 0)) t.focus({ preventScroll: true });
     else if (t) { t.focus(); if (t.scrollIntoView) t.scrollIntoView({ block: "nearest", inline: "nearest" }); }
   }
 
@@ -3338,16 +3445,18 @@
         travelEl.appendChild(travelPanel(travelCounts));
         appendTravelExtras();
         travelEl.hidden = false;
+        setTravelHero(true);
       }
       return;
     }
-    if (!configured || state.saved && !favs.all().length) { quickEl.hidden = true; if (travelEl) { clear(travelEl); travelEl.hidden = true; } return; }
+    if (!configured || state.saved && !favs.all().length) { quickEl.hidden = true; if (travelEl) { clear(travelEl); travelEl.hidden = true; } setTravelHero(false); return; }
     fetchView(state).then(function (rows) {
       if (token !== quickToken) return;
       var c = quickCounts(rows, state);
       travelCounts = c;
       clear(quickEl);
       if (travelEl) { clear(travelEl); travelEl.hidden = true; }
+      setTravelHero(false);
       var under = UNDER.filter(function (n) { return c.under[n] > 0 || Number(state.under) === n; });
       var forceWho = !!(state.category && ALWAYS_FOR[state.category]);
       var who = forceWho ? AUDIENCE.slice() : AUDIENCE.filter(function (a) { return c.audience[a[0]] > 0 || state.for === a[0]; });

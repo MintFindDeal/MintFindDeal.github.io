@@ -34,7 +34,7 @@
   <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml">
   <script>(function(){var choice="";try{localStorage.removeItem("mintfind.theme");var s=localStorage.getItem("mf-theme-choice");if(s==="light"||s==="dark")choice=s;}catch(e){}var t=choice||"light";document.documentElement.setAttribute("data-theme",t);var metas=document.querySelectorAll('meta[name="theme-color"]');for(var i=0;i<metas.length;i++){metas[i].setAttribute("content",t==="light"?"#FAF8F4":"#0E0E0C");metas[i].removeAttribute("media");}})();</script>
   <script>(function(){try{if(!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches))document.documentElement.classList.add("mf-logo-play");}catch(e){}})();</script>
-  <link rel="stylesheet" href="/css/styles.css?v=20270102a">
+  <link rel="stylesheet" href="/css/styles.css?v=20270102b">
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
@@ -60,6 +60,44 @@
 </header>
 <main id="main">
   <div class="browse-head">
+    <div class="travel-hero" id="travel-hero" hidden data-photo="flights"></div>
+    <script>
+    (function () {
+      var hero = document.getElementById("travel-hero");
+      if (!hero) return;
+      var photos = {
+        flights: { webp: "/assets/travel/flights-sunset.webp", jpg: "/assets/travel/flights-sunset.jpg", w: 1000, h: 600 },
+        car_hire: { webp: "/assets/travel/coastal-road.webp", jpg: "/assets/travel/coastal-road.jpg", w: 1000, h: 866 },
+        tours: { webp: "/assets/travel/tours-colosseum.webp", jpg: "/assets/travel/tours-colosseum.jpg", w: 1000, h: 573 },
+        extras: { webp: "/assets/travel/extras-luggage.webp", jpg: "/assets/travel/extras-luggage.jpg", w: 1000, h: 810 }
+      };
+      var tab = "flights";
+      try {
+        var q = new URLSearchParams(location.search);
+        if (q.get("category") !== "travel") return;
+        var t = q.get("tab");
+        if (photos[t]) tab = t;
+      } catch (e) {}
+      hero.setAttribute("data-photo", tab);
+      var ph = photos[tab];
+      var pic = document.createElement("picture");
+      pic.className = "travel-hero-layer is-on";
+      pic.setAttribute("data-photo", tab);
+      var src = document.createElement("source");
+      src.type = "image/webp";
+      src.srcset = ph.webp;
+      var img = document.createElement("img");
+      img.src = ph.jpg;
+      img.alt = "";
+      img.width = ph.w;
+      img.height = ph.h;
+      img.setAttribute("fetchpriority", "high");
+      img.decoding = "async";
+      pic.appendChild(src);
+      pic.appendChild(img);
+      hero.appendChild(pic);
+    })();
+    </script>
     <div class="wrap">
       <nav aria-label="Breadcrumb"><ol class="crumb" id="browse-crumb"><li><a href="/">Home</a></li><li aria-current="page">All deals</li></ol></nav>
       <h1 id="browse-title">All deals</h1>
@@ -129,20 +167,21 @@
       <p>© 2026 MintFind</p>
       <p>We may earn a commission from some retailers. You do not pay more. As an Amazon Associate I earn from qualifying purchases. <a href="/affiliate-disclosure/">Read the disclosure</a>.</p>
     </div>
+    <p class="footer-photo-credit" id="footer-photo-credit" hidden>Photo: Garrison Gao / Pexels</p>
     <p class="footer-operator">MintFind is run by Nicola Barlow, a sole trader trading as MintFind. 55 Lullworth Road, Salford, M30 8WP. <a href="mailto:hello@mintfind.co.uk">hello@mintfind.co.uk</a></p>
   </div>
 </footer>
-<script src="/js/config.js?v=20270102a" defer></script>
-<script src="/js/travel.js?v=20270102a" defer></script>
-<script src="/js/affiliate.js?v=20270102a" defer></script>
-<script src="/js/dedupe.js?v=20270102a" defer></script>
-<script src="/js/live-deals.js?v=20270102a" defer></script>
-<script src="/js/motion.js?v=20270102a" defer></script>
-<script src="/js/main.js?v=20270102a" defer></script>
-<script src="/js/share.js?v=20270102a" defer></script>
-<script src="/js/suggest.js?v=20270102a" defer></script>
-<script src="/js/newsletter.js?v=20270102a" defer></script>
-<script src="/js/deals.js?v=20270102a" defer></script>
-<script src="/js/help.js?v=20270102a" defer></script>
+<script src="/js/config.js?v=20270102b" defer></script>
+<script src="/js/travel.js?v=20270102b" defer></script>
+<script src="/js/affiliate.js?v=20270102b" defer></script>
+<script src="/js/dedupe.js?v=20270102b" defer></script>
+<script src="/js/live-deals.js?v=20270102b" defer></script>
+<script src="/js/motion.js?v=20270102b" defer></script>
+<script src="/js/main.js?v=20270102b" defer></script>
+<script src="/js/share.js?v=20270102b" defer></script>
+<script src="/js/suggest.js?v=20270102b" defer></script>
+<script src="/js/newsletter.js?v=20270102b" defer></script>
+<script src="/js/deals.js?v=20270102b" defer></script>
+<script src="/js/help.js?v=20270102b" defer></script>
 </body>
 </html>
